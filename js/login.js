@@ -1,798 +1,98 @@
-"use strict";
-
-/* =========================================
-   ELEMENTOS
-   ========================================= */
-
-const loginModeButton = document.getElementById("login-mode-button");
-const registerModeButton = document.getElementById("register-mode-button");
-
-const loginPanel = document.getElementById("login-panel");
-const registerPanel = document.getElementById("register-panel");
-
-const loginForm = document.getElementById("login-form");
-const cadastroForm = document.getElementById("cadastroForm");
-
-const loginCpf = document.getElementById("login-cpf");
-const loginPassword = document.getElementById("login-password");
-const loginMessage = document.getElementById("login-message");
-
-const cadastroMessage = document.getElementById("cadastro-message");
-
-const passwordToggle = document.getElementById("password-toggle");
-const forgotPassword = document.getElementById("forgot-password");
-const googleLogin = document.getElementById("google-login");
-
-const bottomRegisterButton = document.getElementById("bottom-register-button");
-const bottomLoginButton = document.getElementById("bottom-login-button");
-
-
-/* =========================================
-   DESATIVA VALIDAÇÃO NATIVA DO NAVEGADOR
-   ========================================= */
-
-if (cadastroForm) {
-    cadastroForm.noValidate = true;
-}
-
-
-/* =========================================
-   ALTERNAR ENTRE LOGIN E CADASTRO
-   ========================================= */
-
-function mostrarLogin() {
-    loginPanel.classList.add("active");
-    registerPanel.classList.remove("active");
-
-    loginModeButton.classList.add("active");
-    registerModeButton.classList.remove("active");
-
-    limparMensagens();
-}
-
-
-function mostrarCadastro() {
-    loginPanel.classList.remove("active");
-    registerPanel.classList.add("active");
-
-    loginModeButton.classList.remove("active");
-    registerModeButton.classList.add("active");
-
-    limparMensagens();
-}
-
-
-/* =========================================
-   BOTÕES SUPERIORES
-   ========================================= */
-
-if (loginModeButton) {
-    loginModeButton.addEventListener("click", mostrarLogin);
-}
-
-if (registerModeButton) {
-    registerModeButton.addEventListener("click", mostrarCadastro);
-}
-
-
-/* =========================================
-   BOTÃO "QUERO ME CADASTRAR"
-   ========================================= */
-
-if (bottomRegisterButton) {
-    bottomRegisterButton.addEventListener("click", mostrarCadastro);
-}
-
-
-/* =========================================
-   BOTÃO "JÁ SOU ALUNO"
-   ========================================= */
-
-if (bottomLoginButton) {
-    bottomLoginButton.addEventListener("click", mostrarLogin);
-}
-
-
-/* =========================================
-   LIMPAR MENSAGENS
-   ========================================= */
-
-function limparMensagens() {
-
-    if (loginMessage) {
-        loginMessage.textContent = "";
-        loginMessage.className = "login-message";
+// Entrada pública única. Serviços da API são carregados somente ao autenticar
+// no modo integrado; cadastro interno permanece em template inerte no HTML.
+import {normalizarCpfEntrada,formatarCpfEntrada,ativarMascaraCpf} from '../shared/js/formatacao.js';
+export const normalizarCPF=normalizarCpfEntrada;
+export const formatarCPF=formatarCpfEntrada;
+export function validarCPF(valor) {
+    const cpf = normalizarCPF(valor);
+    if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
+    for (let tamanho = 9; tamanho <= 10; tamanho++) {
+        const soma = [...cpf.slice(0, tamanho)].reduce((total, digito, i) => total + Number(digito) * (tamanho + 1 - i), 0);
+        const resto = soma * 10 % 11;
+        if ((resto === 10 ? 0 : resto) !== Number(cpf[tamanho])) return false;
     }
+    return true;
+}
 
-    if (cadastroMessage) {
-        cadastroMessage.textContent = "";
-        cadastroMessage.className = "cadastro-message";
+const form = document.getElementById("login-form"), cpf = document.getElementById("login-cpf"), senha = document.getElementById("login-password");
+const mensagem = document.getElementById("login-message"), entrar = document.getElementById("login-submit"), olho = document.getElementById("password-toggle");
+let enviando = false;
+const {desenvolvimentoAtivo} = await import('../shared/js/ambiente.js');
+const servicoDemo = desenvolvimentoAtivo() ? (await import('../dev/login.js')).montarLoginDemo(form) : null;
+if(!document.getElementById('tipo-acesso')){
+// A escolha informa o destino pretendido; a API continua sendo a autoridade.
+// Nenhum perfil administrativo é inferido de Autoescola ou de parâmetros da URL.
+const ferramentasPerfil=document.createElement('div');ferramentasPerfil.className='local-login-tools';
+ferramentasPerfil.innerHTML='<label for="tipo-acesso">Tipo de acesso</label><select id="tipo-acesso"><option value="aluno">Aluno</option><option value="instrutor">Instrutor</option><option value="operador">Recepção — ADM 1</option><option value="gerencia">Gerência — ADM 2</option><option value="master">Acesso Master — ADM 3</option></select>';
+entrar.before(ferramentasPerfil);
+}
+
+function informar(texto, tipo = "error", campo) {
+    mensagem.textContent = texto; mensagem.className = `form-message ${texto ? `visible ${tipo}` : ""}`;
+    if (campo) { campo.setAttribute("aria-invalid", "true"); campo.focus(); }
+}
+ativarMascaraCpf(cpf);
+if(servicoDemo)senha.maxLength=128;
+ativarMascaraCpf(document.getElementById("recuperacao-cpf"));
+senha.addEventListener("input", () => senha.removeAttribute("aria-invalid"));
+olho.addEventListener("click", () => {
+    const mostrar = senha.type === "password"; senha.type = mostrar ? "text" : "password";
+    olho.setAttribute("aria-label", mostrar ? "Ocultar senha" : "Mostrar senha"); olho.setAttribute("aria-pressed", String(mostrar));
+    olho.querySelector("i").className = mostrar ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+});
+const destinos = Object.freeze({ Aluno: "/aluno/html/dashboard.html", Motorista: "/instrutor/html/instrutor.html", Autoescola: "/autoescola.html" });
+form.addEventListener("submit", async event => {
+    event.preventDefault(); if (enviando) return;
+    enviando = true; entrar.disabled = true; form.setAttribute("aria-busy", "true");
+    entrar.querySelector("span").textContent = "Entrando…";
+    entrar.querySelector("i").className = "fa-solid fa-spinner fa-spin";
+    let redirecionando = false;
+    try {
+        informar('');
+        if(cpf.value.replace(/\D/g,'').length!==11){informar('Informe os 11 dígitos do CPF.','error',cpf);return;}
+        if (servicoDemo) { await servicoDemo.entrar(normalizarCPF(cpf.value), senha.value); senha.value = ''; redirecionando = true; return; }
+        if (!validarCPF(cpf.value)) { informar('Informe um CPF válido.', 'error', cpf); return; }
+        if (!senha.value) { informar('Digite sua senha.', 'error', senha); return; }
+        const { login } = await import("../shared/js/services/authService.js");
+        const resposta = await login(normalizarCPF(cpf.value), senha.value);
+        const perfil = resposta?.perfil?.descricao;
+        const escolhido=document.getElementById('tipo-acesso').value;
+        const contrato={aluno:'Aluno',instrutor:'Motorista'};
+        if(!Object.hasOwn(contrato,escolhido)||contrato[escolhido]!==perfil){
+            const {limparSessao}=await import('../shared/js/sessao.js');limparSessao();
+            informar(Object.hasOwn(contrato,escolhido)?'A conta autenticada não possui o perfil selecionado.':'Este perfil administrativo aguarda o contrato de autenticação e autorização da API. Nenhum acesso foi concedido.','info');return;
+        }
+        if (!Object.hasOwn(destinos, perfil)) {
+            const { limparSessao } = await import("../shared/js/sessao.js"); limparSessao();
+            informar(perfil === "Motorista" ? "A interface do instrutor ainda aguarda integração. Nenhuma permissão administrativa foi concedida." : "O perfil retornado ainda não possui um painel integrado.", "info"); return;
+        }
+        redirecionando = true; informar("Login realizado. Abrindo seu painel…", "success");
+        window.location.assign(destinos[perfil]);
+    } catch (erro) {
+        informar(erro.status === 401 ? "CPF ou senha inválidos, ou conta indisponível." : erro.message || "Não foi possível concluir o acesso. Tente novamente.");
+    } finally {
+        if (!redirecionando) { enviando = false; entrar.disabled = false; form.removeAttribute("aria-busy"); entrar.querySelector("span").textContent = "Entrar"; entrar.querySelector("i").className = "fa-solid fa-arrow-right"; }
     }
+});
 
-    limparErrosCadastro();
-}
-
-
-/* =========================================
-   LIMPAR ERROS DOS CAMPOS
-   ========================================= */
-
-function limparErrosCadastro() {
-
-    document.querySelectorAll(".cadastro-field-error").forEach(function (campo) {
-        campo.classList.remove("cadastro-field-error");
-    });
-
-    document.querySelectorAll(".cadastro-error-message").forEach(function (erro) {
-        erro.remove();
-    });
-}
-
-
-/* =========================================
-   MOSTRAR ERRO EM UM CAMPO
-   ========================================= */
-
-function mostrarErroCampo(campo, mensagem) {
-
-    if (!campo) {
-        return;
+// Única configuração do contato: o destino já informado no link principal.
+const contato = document.getElementById("contato-recepcao");
+const urlContato = new URL(contato.href);
+urlContato.searchParams.set("text", "Olá! Estou tentando acessar minha conta no SIPA e preciso de ajuda da recepção.");
+contato.href = urlContato.href;
+document.querySelectorAll("[data-contato-copia]").forEach(link => { link.href = contato.href; });
+const recuperacao = document.getElementById("recuperar-acesso");
+document.getElementById("forgot-password").addEventListener("click", () => recuperacao.showModal());
+document.querySelector("[data-fechar-recuperacao]").addEventListener("click", () => recuperacao.close());
+document.querySelectorAll("[data-recuperacao]").forEach(botao => botao.addEventListener("click", () => {
+    const metodo = botao.dataset.recuperacao;
+    document.querySelectorAll("[data-recuperacao]").forEach(item => item.setAttribute("aria-pressed", String(item === botao)));
+    document.getElementById("recuperacao-presencial").hidden = metodo !== "presencial";
+    document.getElementById("recuperacao-digital").hidden = metodo === "presencial";
+    if (metodo !== "presencial") {
+        document.getElementById("recuperacao-metodo").textContent = metodo === "email" ? "Recuperação por e-mail" : "Recuperação pelo celular";
+        document.getElementById("recuperacao-pendente").textContent = `A recuperação ${metodo === "email" ? "por e-mail" : "pelo celular"} ainda não está disponível. Entre em contato com a recepção.`;
+        document.getElementById("recuperacao-cpf").focus();
     }
-
-    campo.classList.add("cadastro-field-error");
-
-    const campoContainer = campo.closest(".form-field");
-
-    if (!campoContainer) {
-        return;
-    }
-
-    const erroExistente = campoContainer.querySelector(
-        ".cadastro-error-message"
-    );
-
-    if (erroExistente) {
-        erroExistente.remove();
-    }
-
-    const mensagemErro = document.createElement("span");
-
-    mensagemErro.className = "cadastro-error-message";
-    mensagemErro.textContent = mensagem;
-
-    campoContainer.appendChild(mensagemErro);
-}
-
-
-/* =========================================
-   REMOVER ERRO AO DIGITAR
-   ========================================= */
-
-function ativarRemocaoDeErro(campo) {
-
-    if (!campo) {
-        return;
-    }
-
-    campo.addEventListener("input", function () {
-
-        campo.classList.remove("cadastro-field-error");
-
-        const campoContainer = campo.closest(".form-field");
-
-        if (!campoContainer) {
-            return;
-        }
-
-        const erro = campoContainer.querySelector(
-            ".cadastro-error-message"
-        );
-
-        if (erro) {
-            erro.remove();
-        }
-    });
-
-
-    campo.addEventListener("change", function () {
-
-        campo.classList.remove("cadastro-field-error");
-
-        const campoContainer = campo.closest(".form-field");
-
-        if (!campoContainer) {
-            return;
-        }
-
-        const erro = campoContainer.querySelector(
-            ".cadastro-error-message"
-        );
-
-        if (erro) {
-            erro.remove();
-        }
-    });
-}
-
-
-/* =========================================
-   FORMATAÇÃO DE CPF
-   ========================================= */
-
-function formatarCPF(valor) {
-
-    let cpf = valor.replace(/\D/g, "");
-
-    cpf = cpf.substring(0, 11);
-
-    if (cpf.length > 9) {
-        return cpf.replace(
-            /(\d{3})(\d{3})(\d{3})(\d{1,2})/,
-            "$1.$2.$3-$4"
-        );
-    }
-
-    if (cpf.length > 6) {
-        return cpf.replace(
-            /(\d{3})(\d{3})(\d{1,3})/,
-            "$1.$2.$3"
-        );
-    }
-
-    if (cpf.length > 3) {
-        return cpf.replace(
-            /(\d{3})(\d{1,3})/,
-            "$1.$2"
-        );
-    }
-
-    return cpf;
-}
-
-
-/* =========================================
-   CPF DO LOGIN
-   ========================================= */
-
-if (loginCpf) {
-
-    loginCpf.addEventListener("input", function () {
-        this.value = formatarCPF(this.value);
-    });
-}
-
-
-/* =========================================
-   CPF DO CADASTRO
-   ========================================= */
-
-const cadastroCpf = document.getElementById("cpf");
-
-if (cadastroCpf) {
-
-    cadastroCpf.addEventListener("input", function () {
-        this.value = formatarCPF(this.value);
-    });
-
-    ativarRemocaoDeErro(cadastroCpf);
-}
-
-
-/* =========================================
-   CAMPOS DO CADASTRO
-   ========================================= */
-
-const cadastroNome = document.getElementById("nome");
-const cadastroEmail = document.getElementById("email");
-const cadastroTelefone = document.getElementById("telefone");
-const cadastroCategoria = document.getElementById("categoria");
-const cadastroPacote = document.getElementById("pacote");
-const cadastroSenha = document.getElementById("senha");
-const cadastroConfirmarSenha = document.getElementById("confirmarSenha");
-
-
-ativarRemocaoDeErro(cadastroNome);
-ativarRemocaoDeErro(cadastroEmail);
-ativarRemocaoDeErro(cadastroTelefone);
-ativarRemocaoDeErro(cadastroCategoria);
-ativarRemocaoDeErro(cadastroPacote);
-ativarRemocaoDeErro(cadastroSenha);
-ativarRemocaoDeErro(cadastroConfirmarSenha);
-
-
-/* =========================================
-   FORMATAÇÃO DE TELEFONE
-   ========================================= */
-
-const cadastroTelefoneInput = document.getElementById("telefone");
-
-
-function formatarTelefone(valor) {
-
-    let telefone = valor.replace(/\D/g, "");
-
-    telefone = telefone.substring(0, 11);
-
-    if (telefone.length <= 10) {
-
-        return telefone.replace(
-            /(\d{2})(\d{4})(\d{0,4})/,
-            function (_, ddd, parte1, parte2) {
-
-                let resultado = `(${ddd}) ${parte1}`;
-
-                if (parte2) {
-                    resultado += `-${parte2}`;
-                }
-
-                return resultado;
-            }
-        );
-    }
-
-    return telefone.replace(
-        /(\d{2})(\d{5})(\d{0,4})/,
-        function (_, ddd, parte1, parte2) {
-
-            let resultado = `(${ddd}) ${parte1}`;
-
-            if (parte2) {
-                resultado += `-${parte2}`;
-            }
-
-            return resultado;
-        }
-    );
-}
-
-
-if (cadastroTelefoneInput) {
-
-    cadastroTelefoneInput.addEventListener("input", function () {
-
-        this.value = formatarTelefone(this.value);
-    });
-}
-
-
-/* =========================================
-   MOSTRAR / OCULTAR SENHA
-   ========================================= */
-
-if (passwordToggle && loginPassword) {
-
-    passwordToggle.addEventListener("click", function () {
-
-        if (loginPassword.type === "password") {
-
-            loginPassword.type = "text";
-            passwordToggle.textContent = "Ocultar";
-
-        } else {
-
-            loginPassword.type = "password";
-            passwordToggle.textContent = "Mostrar";
-        }
-    });
-}
-
-
-/* =========================================
-   LOGIN
-   ========================================= */
-
-if (loginForm) {
-
-    loginForm.addEventListener("submit", function (event) {
-
-        event.preventDefault();
-
-        limparMensagens();
-
-        const cpf = loginCpf.value.replace(/\D/g, "");
-        const senha = loginPassword.value.trim();
-
-
-        /* CPF */
-
-        if (cpf.length !== 11) {
-
-            loginMessage.textContent =
-                "Digite um CPF com 11 números.";
-
-            loginMessage.classList.add("error");
-
-            return;
-        }
-
-
-        /* SENHA */
-
-        if (!senha) {
-
-            loginMessage.textContent =
-                "Digite sua senha.";
-
-            loginMessage.classList.add("error");
-
-            return;
-        }
-
-
-        /* BUSCA ALUNO */
-
-        const alunoEncontrado = buscarAlunoPorCpf(cpf);
-
-
-        if (!alunoEncontrado) {
-
-            loginMessage.textContent =
-                "CPF não encontrado. Faça seu cadastro.";
-
-            loginMessage.classList.add("error");
-
-            return;
-        }
-
-
-        /* SENHA INCORRETA */
-
-        if (alunoEncontrado.senha !== senha) {
-
-            loginMessage.textContent =
-                "Senha incorreta.";
-
-            loginMessage.classList.add("error");
-
-            return;
-        }
-
-
-        /* SALVA ALUNO LOGADO */
-
-        sessionStorage.setItem(
-            "sipaAluno",
-            JSON.stringify(alunoEncontrado)
-        );
-
-
-        loginMessage.textContent =
-            "Login realizado com sucesso!";
-
-        loginMessage.classList.add("success");
-
-
-        /* DASHBOARD */
-
-        setTimeout(function () {
-
-            window.location.href = "dashboard.html";
-
-        }, 700);
-
-    });
-}
-
-
-/* =========================================
-   CADASTRO
-   ========================================= */
-
-if (cadastroForm) {
-
-    cadastroForm.addEventListener("submit", function (event) {
-
-        event.preventDefault();
-
-        limparErrosCadastro();
-
-
-        /* =====================================
-           CAMPOS
-           ===================================== */
-
-        const nome = cadastroNome.value.trim();
-
-        const cpf = cadastroCpf.value.replace(/\D/g, "");
-
-        const email = cadastroEmail.value.trim();
-
-        const telefone = cadastroTelefoneInput.value.replace(/\D/g, "");
-
-        const categoria = cadastroCategoria.value;
-
-        const pacote = Number(cadastroPacote.value);
-
-        const senha = cadastroSenha.value;
-
-        const confirmarSenha = cadastroConfirmarSenha.value;
-
-
-        let formularioValido = true;
-
-
-        /* =====================================
-           NOME
-           ===================================== */
-
-        if (nome.length < 3) {
-
-            mostrarErroCampo(
-                cadastroNome,
-                "Digite seu nome completo."
-            );
-
-            formularioValido = false;
-        }
-
-
-        /* =====================================
-           CPF
-           ===================================== */
-
-        if (cpf.length !== 11) {
-
-            mostrarErroCampo(
-                cadastroCpf,
-                "Digite um CPF com 11 números."
-            );
-
-            formularioValido = false;
-        }
-
-
-        /* =====================================
-           E-MAIL
-           ===================================== */
-
-        if (!email.includes("@") || !email.includes(".")) {
-
-            mostrarErroCampo(
-                cadastroEmail,
-                "Digite um e-mail válido."
-            );
-
-            formularioValido = false;
-        }
-
-
-        /* =====================================
-           TELEFONE
-           ===================================== */
-
-        if (telefone.length < 10) {
-
-            mostrarErroCampo(
-                cadastroTelefoneInput,
-                "Digite um telefone válido."
-            );
-
-            formularioValido = false;
-        }
-
-
-        /* =====================================
-           CATEGORIA
-           ===================================== */
-
-        if (!["A", "B", "AB"].includes(categoria)) {
-
-            mostrarErroCampo(
-                cadastroCategoria,
-                "Selecione uma categoria."
-            );
-
-            formularioValido = false;
-        }
-
-
-        /* =====================================
-           PACOTE
-           ===================================== */
-
-        if (![2, 5, 10, 15, 20].includes(pacote)) {
-
-            mostrarErroCampo(
-                cadastroPacote,
-                "Selecione um pacote válido."
-            );
-
-            formularioValido = false;
-        }
-
-
-        /* =====================================
-           SENHA
-           ===================================== */
-
-        if (senha.length < 6) {
-
-            mostrarErroCampo(
-                cadastroSenha,
-                "A senha deve ter pelo menos 6 caracteres."
-            );
-
-            formularioValido = false;
-        }
-
-
-        /* =====================================
-           CONFIRMAR SENHA
-           ===================================== */
-
-        if (senha !== confirmarSenha) {
-
-            mostrarErroCampo(
-                cadastroConfirmarSenha,
-                "As senhas não coincidem."
-            );
-
-            formularioValido = false;
-        }
-
-
-        /* =====================================
-           PARA SE EXISTIR ERRO
-           ===================================== */
-
-        if (!formularioValido) {
-            return;
-        }
-
-
-        /* =====================================
-           BUSCA ALUNOS
-           ===================================== */
-
-        const alunos = obterAlunosSipa();
-
-
-        /* =====================================
-           CPF DUPLICADO
-           ===================================== */
-
-        const cpfExiste = alunos.some(
-            aluno => aluno.cpf === cpf
-        );
-
-
-        if (cpfExiste) {
-
-            mostrarErroCampo(
-                cadastroCpf,
-                "Este CPF já está cadastrado."
-            );
-
-            return;
-        }
-
-
-        /* =====================================
-           GERA ID
-           ===================================== */
-
-        const ids = alunos.map(
-            aluno => Number(aluno.id) || 0
-        );
-
-        const maiorId =
-            ids.length > 0
-                ? Math.max(...ids)
-                : 0;
-
-        const novoId = maiorId + 1;
-
-
-        /* =====================================
-           NOVO ALUNO
-           ===================================== */
-
-        const novoAluno = {
-
-            id: novoId,
-
-            nome: nome,
-
-            cpf: cpf,
-
-            senha: senha,
-
-            categoria: categoria,
-
-            pacote: pacote,
-
-            aulasRestantes: pacote,
-
-            email: email,
-
-            telefone: telefone
-        };
-
-
-        /* =====================================
-           SALVA
-           ===================================== */
-
-        alunos.push(novoAluno);
-
-        salvarAlunosSipa(alunos);
-
-
-        /* =====================================
-           SUCESSO
-           ===================================== */
-
-        cadastroMessage.textContent =
-            "Cadastro realizado com sucesso!";
-
-        cadastroMessage.classList.add("success");
-
-
-        cadastroForm.reset();
-
-
-        /* =====================================
-           VOLTA PARA LOGIN
-           ===================================== */
-
-        setTimeout(function () {
-
-            mostrarLogin();
-
-            loginCpf.value = formatarCPF(cpf);
-
-            loginPassword.focus();
-
-        }, 1000);
-
-    });
-}
-
-
-/* =========================================
-   ESQUECI MINHA SENHA
-   ========================================= */
-
-if (forgotPassword) {
-
-    forgotPassword.addEventListener("click", function (event) {
-
-        event.preventDefault();
-
-        loginMessage.textContent =
-            "Entre em contato com a recepção para recuperar sua senha.";
-
-        loginMessage.classList.add("info");
-
-    });
-}
-
-
-/* =========================================
-   LOGIN COM GOOGLE
-   ========================================= */
-
-if (googleLogin) {
-
-    googleLogin.addEventListener("click", function () {
-
-        loginMessage.textContent =
-            "Login com Google disponível em uma futura versão.";
-
-        loginMessage.classList.add("info");
-
-    });
-}
-
-
-/* =========================================
-   ABRIR CADASTRO PELO LINK
-   ========================================= */
-
-const parametrosUrl =
-    new URLSearchParams(window.location.search);
-
-if (parametrosUrl.get("cadastro") === "true") {
-
-    mostrarCadastro();
-}
+}));
+if (new URLSearchParams(window.location.search).get("sessao") === "expirada") informar("Sua sessão expirou. Entre novamente.", "info");
