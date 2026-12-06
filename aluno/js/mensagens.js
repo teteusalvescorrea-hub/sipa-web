@@ -13,7 +13,9 @@ if(desenvolvimentoAtivo()){
  }catch{document.querySelector('main')?.replaceChildren();location.replace(new URL('../../login.html',import.meta.url).href);}
 }else{const {exigirLogin}=await import('../../shared/js/sessao.js');if(exigirLogin(['Aluno'])){const servico=(await import('./services/alunoIntegrado.js')).criarServicoAluno();document.querySelector('.sipa-sidebar-logout').onclick=e=>{e.preventDefault();servico.sair();};
  // 09/11/2026: a página é só o chat com a Recepção da unidade (e a Gerência, quando ela escreve). Sem os avisos.
- host.hidden=true;document.querySelector('[data-mensagens-abas]')?.setAttribute('hidden','');
+ // 06/12/2026 (junção com o Matheus): o esqueleto do chat (caixa) é o do topo; o subtítulo fica com o texto do Matheus.
+ host.hidden=true;host.replaceChildren();document.querySelector('[data-mensagens-abas]')?.setAttribute('hidden','');
+ const sub=document.querySelector('.profile-header p');if(sub)sub.textContent='Converse com a equipe da sua unidade.';
  try{
   if(caixa&&servico.conversas){
    const [{montarChat},{fonteAluno},{marcarIndicadorMensagens,atualizarIndicadorNovidades}]=await Promise.all([import('../../shared/components/chatWhats.js'),import('../../shared/js/chatFontes.js'),import('./components/mensagensAluno.js')]);

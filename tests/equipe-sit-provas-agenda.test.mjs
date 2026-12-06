@@ -32,7 +32,8 @@ test('Provas: campos obrigatórios, confirmação com resumo e ids no PUT',()=>{
  assert.match(fonte,/confirmarAcao\('Confira os dados antes de salvar\.'/);
  assert.match(fonte,/motoristaId:instrutor\.value,veiculoId:veiculo\.value/);
  assert.doesNotMatch(fonte,/'Sem instrutor'|'Sem veículo'/);
- assert.match(ler('shared/js/services/administracaoIntegrada.js'),/definirDiaProva\(data,\{maxManha,maxTarde,motoristaId,veiculoId\}\)/);
+ // 06/12/2026 (junção com o Matheus): a função ganhou o padrão ={} para aceitar a chamada só com a data.
+ assert.match(ler('shared/js/services/administracaoIntegrada.js'),/definirDiaProva\(data,\{maxManha,maxTarde,motoristaId,veiculoId\}(=\{\})?\)/);
  const confirmar=ler('shared/components/confirmarAcao.js');
  assert.match(confirmar,/sipa-confirmar-resumo/);
 });
@@ -45,7 +46,7 @@ test('Provas: o PUT reserva instrutor e veículo, o dia não fica sem eles',()=>
  assert.match(envio,/servico\.definirDiaProva\(/);
  assert.doesNotMatch(envio,/reservarInstrutorProva|reservarVeiculoProva/);
  assert.match(envio,/\['Reserva','Instrutor e veículo fora da agenda até 13:00'\]/);
- assert.match(fonte,/const podeLiberar=lista=>!marcado\|\|lista\.length>1/);
+ assert.match(fonte,/const podeLiberar=lista=>lista\.length>1;/);
  assert.match(fonte,/titulo:'Excluir dia de prova\?'/);
  assert.doesNotMatch(fonte,/!\(d\.instrutores\|\|\[\]\)\.length&&!\(d\.veiculos\|\|\[\]\)\.length\)\{const ex/);
 });

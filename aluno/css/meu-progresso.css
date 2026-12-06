@@ -1220,3 +1220,8 @@ html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova::before{backgro
 [data-sipa-aluno] .progress-pdf-prova-selo{flex:none;padding:2px 8px;border-radius:999px;background:#1769aa;color:#fff;font-size:11px;font-weight:700;line-height:1.4}
 html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova.progress-pdf-prova-proxima{background:#1b3248;border-color:#69a2ff;box-shadow:inset 3px 0 0 #69a2ff}
 html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova-selo{background:#69a2ff;color:#0f1d2c}
+
+/* 24/11/2026: o pedido de liberação para agendar, na etapa "Liberação para agendamento". */
+[data-sipa-aluno] .progress-liberacao-botao { justify-self:start; margin-top:8px; padding:8px 14px; border:0; border-radius:10px; background:#1769aa; color:#fff; font-weight:700; font-size:13px; cursor:pointer; }
+[data-sipa-aluno] .progress-liberacao-botao:disabled { opacity:.6; cursor:wait; }
+[data-sipa-aluno] .progress-liberacao-botao:focus-visible { outline:3px solid #8bc1ee; outline-offset:2px; }

@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="../css/unidade.css">
 <link rel="stylesheet" href="../../shared/css/agendas.css">
 <link rel="stylesheet" href="../../shared/css/escala.css">
+<!-- 25/11/2026: o estilo do chat já vem com a página (antes baixava no clique em Mensagens e a área ficava em branco). --><link rel="stylesheet" href="../../shared/css/chat-whats.css" data-chat-whats><link rel="stylesheet" href="../../shared/css/mensagens-equipe.css" data-css-mensagens-equipe>
 <!-- modulepreload:inicio (gerado por dev/modulepreload.mjs) -->
 <link rel="modulepreload" href="../js/operador-cfc.js">
 <link rel="modulepreload" href="../js/operadorIntegrado.js">
@@ -53,6 +54,7 @@
 <link rel="modulepreload" href="../js/servicoOperador.js">
 <link rel="modulepreload" href="../../shared/js/relatoriosAdministrativos.js">
 <link rel="modulepreload" href="../../shared/js/administracao.js">
+<link rel="modulepreload" href="../../aluno/js/domain/primeiraAula.js">
 <link rel="modulepreload" href="../../aluno/js/services/alunoIntegrado.js">
 <link rel="modulepreload" href="../../instrutor/js/agenda.js">
 <link rel="modulepreload" href="../../instrutor/js/services/instrutorIntegrado.js">
@@ -61,6 +63,7 @@
 <link rel="modulepreload" href="../js/components/uiOperador.js">
 <link rel="modulepreload" href="../../shared/components/formularioAdministrativo.js">
 <link rel="modulepreload" href="../../shared/components/excluirCadastro.js">
+<link rel="modulepreload" href="../../shared/components/confirmarAcao.js">
 <link rel="modulepreload" href="../../shared/components/senhaProvisoria.js">
 <link rel="modulepreload" href="../js/components/redefinirSenhaAluno.js">
 <link rel="modulepreload" href="../js/components/detalhesRecurso.js">
@@ -69,7 +72,6 @@
 <link rel="modulepreload" href="../../shared/js/ordenacaoTabela.js">
 <link rel="modulepreload" href="../../shared/components/avaliacoesInstrutorEquipe.js">
 <link rel="modulepreload" href="../js/components/fichaInstrutor.js">
-<link rel="modulepreload" href="../../shared/components/confirmarAcao.js">
 <link rel="modulepreload" href="../js/components/frotaVeiculo.js">
 <link rel="modulepreload" href="../js/components/realocacao.js">
 <link rel="modulepreload" href="../js/components/substituicao.js">
@@ -92,9 +94,11 @@
 <link rel="modulepreload" href="../../shared/components/menuAcoes.js">
 <link rel="modulepreload" href="../js/consultasOperador.js">
 <link rel="modulepreload" href="../../aluno/js/components/solicitacaoMedica.js">
+<link rel="modulepreload" href="../../shared/js/tiposAula.js">
 <link rel="modulepreload" href="../js/components/aulaOperador.js">
 <link rel="modulepreload" href="../../shared/components/selectComBusca.js">
 <link rel="modulepreload" href="../js/components/agendaOperador.js">
+<link rel="modulepreload" href="../js/components/atestadosAluno.js">
 <link rel="modulepreload" href="../js/components/unidadeOperador.js">
 <link rel="modulepreload" href="../../shared/js/avisoAntecipacao.js">
 <link rel="modulepreload" href="../../shared/js/avisoVerificacoes.js">
@@ -113,7 +117,7 @@
         <symbol id="op-gauge" viewBox="0 0 24 24"><path d="M4.5 18.5a9 9 0 1 1 15 0"/><path d="m12 13 4-4"/><circle cx="12" cy="13" r="1.4"/><path d="M7 13H5.5m13 0H17M12 7.5V6"/></symbol>
         <symbol id="op-car" viewBox="0 0 24 24"><path d="M5 17h14M6 17v2m12-2v2M4 13l2-5a2 2 0 0 1 1.9-1.4h8.2A2 2 0 0 1 18 8l2 5v4H4v-4Zm0 0h16M7.5 14.5h.01M16.5 14.5h.01"/></symbol>
         <symbol id="op-building" viewBox="0 0 24 24"><path d="M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 7h1m6 0h1M8 11h1m6 0h1M2 21h20"/></symbol>
-        <symbol id="op-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v2"/></symbol>
+        <symbol id="op-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v2"/></symbol><symbol id="op-unlock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V6a4 4 0 0 1 7.6-1.7M12 15v2"/></symbol>
         <symbol id="op-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
         <symbol id="op-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
         <symbol id="op-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -205,7 +209,7 @@
                 <article class="op-card op-student-selector"><div><h2>Acompanhamento das verificações</h2><p>Selecione um aluno da unidade antes de iniciar uma consulta.</p></div><button class="op-button op-button-outline" type="button" data-op-go="alunos">Consultar alunos <svg aria-hidden="true"><use href="#op-arrow"/></svg></button></article>
                 <div class="op-verifications"><article class="op-card"><span class="op-icon op-icon-amber"><svg aria-hidden="true"><use href="#op-check"/></svg></span><h2>Situação financeira · ICFC</h2><span class="op-badge">Integração pendente</span><p>Consulte se o aluno está em dia com suas obrigações financeiras antes de prosseguir com o atendimento.</p><dl class="op-fields"><div><dt>Situação</dt><dd>Não consultada</dd></div><div><dt>Última consulta</dt><dd>—</dd></div></dl><button class="op-button op-button-outline" type="button" disabled aria-describedby="icfc-pendente">Realizar primeira consulta</button><p id="icfc-pendente" class="op-help">O serviço ICFC ainda não está disponível. Nenhuma verificação financeira foi realizada.</p></article>
                     <article class="op-card"><span class="op-icon"><svg aria-hidden="true"><use href="#op-file"/></svg></span><h2>Prova teórica</h2><span class="op-badge">Informação pendente</span><p>Acompanhe a aprovação do aluno na prova teórica e a data de confirmação do resultado.</p><dl class="op-fields"><div><dt>Resultado</dt><dd>Não informado</dd></div><div><dt>Data da prova</dt><dd>—</dd></div></dl><button class="op-button op-button-outline" type="button" disabled>Consultar resultado</button><p class="op-help">A consulta do resultado ainda não está habilitada.</p></article>
-                    <article class="op-card"><span class="op-icon op-icon-purple"><svg aria-hidden="true"><use href="#op-file"/></svg></span><h2>Exames necessários</h2><span class="op-badge">Informação pendente</span><p>Confira os exames exigidos para a categoria pretendida e suas respectivas aprovações.</p><dl class="op-fields"><div><dt>Exame médico</dt><dd>Não informado</dd></div><div><dt>Avaliação psicológica</dt><dd>Não informada</dd></div></dl><button class="op-button op-button-outline" type="button" disabled>Consultar exames</button><p class="op-help">Nenhum exame foi consultado ou marcado como aprovado.</p></article></div>
+                    <article class="op-card"><span class="op-icon op-icon-purple"><svg aria-hidden="true"><use href="#op-file"/></svg></span><h2>Exames médicos necessários</h2><span class="op-badge">Informação pendente</span><p>Confira os exames exigidos para a categoria pretendida e suas respectivas aprovações.</p><dl class="op-fields"><div><dt>Exame médico</dt><dd>Não informado</dd></div><div><dt>Avaliação psicológica</dt><dd>Não informada</dd></div></dl><button class="op-button op-button-outline" type="button" disabled>Consultar exames</button><p class="op-help">Nenhum exame foi consultado ou marcado como aprovado.</p></article></div>
             </section>
 
             <section data-op-panel="acessos" aria-label="Gestão de acessos" hidden>

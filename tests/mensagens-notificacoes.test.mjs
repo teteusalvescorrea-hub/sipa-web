@@ -7,7 +7,17 @@ globalThis.localStorage={getItem:k=>guardado.get(k)??null,setItem:(k,v)=>guardad
 
 const {fonteAluno,linkReagendar}=await import('../shared/js/chatFontes.js');
 const {idReagendar}=await import('../aluno/js/components/reagendarPorLink.js');
-const {avisosNaoVistos,marcarAvisosVistos}=await import('../aluno/js/components/mensagensAluno.js');
+const {avisosNaoVistos,marcarAvisosVistos,aulaReagendavel}=await import('../aluno/js/components/mensagensAluno.js');
+
+// 06/12/2026 (junção com o Matheus): o aviso da AgIA também leva o id da aula; o link só vale para a aula que dá para reagendar.
+test('o "Reagendar esta aula" do aviso só aparece para a aula que ainda dá para reagendar',()=>{
+ const agora=Date.parse('2026-12-06T12:00:00-03:00'),futura='2026-12-10T08:00:00-03:00',passada='2026-12-01T08:00:00-03:00';
+ const aulas=[{id:'c',status:1,statusApi:1,inicio:futura},{id:'a',status:3,statusApi:3,inicio:futura},{id:'x',status:2,statusApi:2,inicio:passada},
+  {id:'f',status:6,statusApi:6,inicio:passada},{id:'o',status:2,statusApi:7,inicio:passada},{id:'r',status:5,statusApi:5,inicio:passada},{id:'p',status:1,statusApi:1,inicio:passada}];
+ assert.deepEqual(aulas.map(a=>a.id).filter(id=>aulaReagendavel(aulas,id,agora)),['c','a','x']);
+ assert.equal(aulaReagendavel(aulas,'sumiu',agora),false);
+ assert.equal(aulaReagendavel(undefined,'c',agora),false);
+});
 
 test('a mensagem da diretoria com a aula ganha o link de reagendar; as outras não',async()=>{
  const servico={mensagensConversa:async()=>[

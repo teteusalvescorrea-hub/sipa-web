@@ -2877,3 +2877,7 @@ html[data-theme=dark] .lesson-reschedule-dialog button.lesson-reschedule-opcao[a
 html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-fora{background:#3a2b31;border-left-color:#e07a84;color:#ecd9dc}
 html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-erro{color:#f3b3b9}
 html[data-theme=dark] .lesson-reschedule-dialog [data-reschedule-confirm]{background:#1f78c1!important;border-color:#1f78c1!important;color:#fff!important}
+/* 25/11/2026: o botão "Enviar atestado" no aviso da falta (abono por atestado em até 72 horas). */
+[data-sipa-aluno] .lessons-main .local-lesson-falta-info .local-lesson-atestado{display:inline-flex;align-items:center;margin-left:8px;padding:3px 10px;border:1px solid #b42318;border-radius:6px;background:#fff;color:#b42318;font:600 12.5px/1.4 inherit;cursor:pointer}
+[data-sipa-aluno] .lessons-main .local-lesson-falta-info .local-lesson-atestado:hover{background:#b42318;color:#fff}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .local-lesson-falta-info .local-lesson-atestado{background:transparent!important;border-color:#ff9d93!important;color:#ff9d93!important}

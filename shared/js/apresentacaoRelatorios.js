@@ -7,7 +7,8 @@ export function dataRelatorio(valor){
  return s;
 }
 // 06/12/2026: + os totais da ocupação por hora (aulas, frota e capacidade com instrutor).
-export const ROTULOS_RESUMO={excecoes:'Operações excepcionais',agendadas:'Aulas agendadas',realizadas:'Aulas realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Aulas canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução',aulasQueOcupam:'Aulas que ocupam o veículo',frotaOperacional:'Frota operacional (veículo × hora)',capacidadeInstrutor:'Capacidade com instrutor'};
+// 06/12/2026 (junção com o Matheus): + os totais do relatório de frequência (remuneráveis, A.T. e faltas abonadas).
+export const ROTULOS_RESUMO={excecoes:'Operações excepcionais',agendadas:'Aulas agendadas',realizadas:'Aulas realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Aulas canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução',aulasQueOcupam:'Aulas que ocupam o veículo',frotaOperacional:'Frota operacional (veículo × hora)',capacidadeInstrutor:'Capacidade com instrutor',remuneraveis:'Aulas remuneráveis',reposicoesDeAtestado:'Reposições de atestado (A.T.)',faltasAbonadas:'Faltas com atestado aprovado'};
 // 06/12/2026 (ocupação por hora): coluna com "(%)" no fim guarda a taxa em número; aparece com vírgula e "%" ("—" sem frota).
 const TAXA_COLUNA=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
 export const colunaDeTaxa=c=>/\(%\)$/.test(String(c??''));

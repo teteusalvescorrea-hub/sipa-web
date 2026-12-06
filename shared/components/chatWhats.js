@@ -11,9 +11,14 @@
 import {confirmarAcao,avisarErro} from './confirmarAcao.js';
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!=null)n.textContent=texto;if(classe)n.className=classe;return n;};
 const CSS=new URL('../css/chat-whats.css',import.meta.url).href;
-export function carregarCssChat(){carregarCss();}
-// Devolve o <link> do CSS (o que já estava na página, quando a página o traz no <head>).
-function carregarCss(){let l=document.querySelector('link[data-chat-whats]')||[...document.querySelectorAll('link[rel=stylesheet]')].find(x=>x.href===CSS);if(!l){l=document.createElement('link');l.rel='stylesheet';l.href=CSS;l.dataset.chatWhats='';document.head.append(l);}return l;}
+// 25/11/2026 (pedido do usuário): o estilo do chat vira uma promessa; quem monta o chat o deixa invisível até ele chegar
+// (antes, ao abrir Mensagens, aparecia por um instante o texto cru, sem estilo). O painel também o pede ao abrir.
+// 06/12/2026 (junção com o Matheus): um mecanismo só para esperar o estilo (esta promessa, no lugar do nosso <link>
+// com 1,5 s); do nosso fica achar o <link> que a página já traz no <head> mesmo sem o data-chat-whats.
+let cssPronto=null;
+export function carregarCssChat(){return carregarCss();}
+function carregarCss(){if(cssPronto)return cssPronto;const existente=document.querySelector('link[data-chat-whats]')||[...document.querySelectorAll('link[rel=stylesheet]')].find(x=>x.href===CSS);if(existente&&existente.sheet)return cssPronto=Promise.resolve();const l=existente||document.createElement('link');cssPronto=new Promise(r=>{l.addEventListener('load',()=>r(),{once:true});l.addEventListener('error',()=>r(),{once:true});setTimeout(r,4000);});if(!existente){l.rel='stylesheet';l.href=CSS;l.dataset.chatWhats='';document.head.append(l);}return cssPronto;}
+function esconderAteOEstilo(host,pronto){if(!pronto||host.dataset.estiloPronto)return;host.style.visibility='hidden';pronto.then(()=>{host.style.visibility='';host.dataset.estiloPronto='';});}
 // 18/11/2026 (pedido do usuário): esqueleto até os dados chegarem, no lugar do chat vazio que piscava antes do real.
 function esqueletoLista(n=6){const itens=[];for(let i=0;i<n;i++){const li=el('li',null,'chat-wa-esq-item');li.setAttribute('aria-hidden','true');const meio=el('span',null,'chat-wa-esq-meio');meio.append(el('span',null,'chat-wa-esq-linha'),el('span',null,'chat-wa-esq-linha curta'));li.append(el('span',null,'chat-wa-esq-avatar'),meio);itens.push(li);}return itens;}
 function esqueletoMensagens(){const area=document.createDocumentFragment();for(const [lado,largura] of [['',46],[' minha',34],['',58],[' minha',40],['',30]]){const b=el('div',null,'chat-wa-esq-bolha'+lado);b.style.width=largura+'%';b.setAttribute('aria-hidden','true');area.append(b);}return area;}
@@ -26,10 +31,26 @@ function horaCurta(d){d=dataDe(d);if(!d||isNaN(d))return '';const hoje=new Date(
 const iniciais=n=>String(n||'?').split(/\s+/).filter(p=>/\p{L}/u.test(p)).slice(0,2).map(p=>p.match(/\p{L}/u)[0]).join('').toUpperCase()||'?';
 const COR={'Pedidos de aulas':'pedido',Alunos:'aluno',Aluno:'aluno',Grupos:'grupo',Grupo:'grupo','Recepção':'recepcao','Gerência':'gerencia',Master:'master',Instrutores:'instrutor',Instrutor:'instrutor'};
 
-export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirUnica=false}={}){
- const css=carregarCss();host.replaceChildren();host.classList.add('chat-wa');host.setAttribute('aria-busy','true');
- // Sem o CSS ainda, a caixa fica invisível (sem o salto de layout); com ele, o esqueleto aparece.
- if(!css.sheet){host.style.visibility='hidden';const mostrar=()=>{host.style.visibility='';};css.addEventListener('load',mostrar,{once:true});css.addEventListener('error',mostrar,{once:true});setTimeout(mostrar,1500);}
+// 25/11/2026 (pedido do usuário): nas telas de Mensagens, o chat preenche toda a área ao lado do menu (de cima a baixo e
+// de ponta a ponta, sem as margens e o rodapé), igual em todos os painéis. Ele fica fixo abaixo do cabeçalho da página;
+// a posição é recalculada quando a janela muda de tamanho ou a seção aparece. No celular, começa na borda da tela.
+function preencherArea(host){
+ const marcador=document.createElement('div');marcador.className='chat-wa-marcador';marcador.setAttribute('aria-hidden','true');host.before(marcador);
+ host.classList.add('chat-wa-cheio');
+ const ajustar=()=>{
+  if(!host.isConnected){parar();return;}
+  if(!marcador.getClientRects().length)return;
+  const m=marcador.getBoundingClientRect(),menu=[...document.querySelectorAll('.sipa-sidebar,.in-sidebar,.op-sidebar')].map(x=>x.getBoundingClientRect()).find(r=>r.width>0&&r.left<=1&&r.right>0&&r.right<innerWidth/2);
+  host.style.top=Math.max(0,Math.round(m.top))+'px';host.style.left=(innerWidth>820&&menu?Math.round(menu.right):0)+'px';
+ };
+ const obs=new ResizeObserver(()=>requestAnimationFrame(ajustar));obs.observe(document.body);if(host.parentElement)obs.observe(host.parentElement);
+ addEventListener('resize',ajustar);addEventListener('scroll',ajustar,{passive:true});
+ const parar=()=>{obs.disconnect();removeEventListener('resize',ajustar);removeEventListener('scroll',ajustar);};
+ requestAnimationFrame(ajustar);setTimeout(ajustar,300);
+}
+export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirUnica=false,telaCheia=true}={}){
+ // Sem o CSS ainda, a caixa fica invisível (sem o texto cru nem o salto de layout); com ele, o esqueleto aparece.
+ esconderAteOEstilo(host,carregarCss());host.replaceChildren();host.classList.add('chat-wa');host.setAttribute('aria-busy','true');if(telaCheia&&!host.classList.contains('chat-wa-cheio'))preencherArea(host);
  const visivel=()=>document.visibilityState==='visible'&&host.isConnected&&host.getClientRects().length>0;
  const lista=el('section',null,'chat-wa-lista'),painel=el('section',null,'chat-wa-conversa');
  const topo=el('header',null,'chat-wa-topo');topo.append(el('h2',titulo));
@@ -43,7 +64,7 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
  itens.append(...esqueletoLista());
  if(abreSozinha){const area=el('div',null,'chat-wa-mensagens chat-wa-esq');area.append(esqueletoMensagens());painel.append(el('div',null,'chat-wa-esq-cabecalho'),area);}else painel.append(vazio);
  host.append(lista,painel);
- let jaAbriu=false,carregou=false,todos=[],filtro='Tudo',aberto=null,mensagens=[],ultimoCarregado=null,ocupado=false,versao=0,lendo=false,ultimaAssinatura='';
+ let jaAbriu=false,carregou=false,todos=[],filtro='Tudo',aberto=null,mensagens=[],ultimoCarregado=null,ocupado=false,versao=0,lendo=false,ultimaAssinatura=null;
  chips();
 
  function chips(){
@@ -68,7 +89,9 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
    meio.append(linha1,linha2);b.append(av,meio);b.setAttribute('aria-label',i.nome+(i.naoLidas?', '+i.naoLidas+' não lidas':''));b.onclick=()=>abrir(i);li.append(b);return li;}));
  }
  async function recarregarLista(){
-  try{todos=await fonte.listar();}catch(e){if(!carregou){carregou=true;host.removeAttribute('aria-busy');if(painel.querySelector('.chat-wa-esq'))painel.replaceChildren(vazio);}itens.replaceChildren(el('li',e.message||'Não foi possível carregar as conversas.','chat-wa-nada'));return;}
+  // 06/12/2026 (junção com o Matheus): no erro, a assinatura zera (do Matheus) para a lista voltar a ser desenhada no
+  // lugar do aviso de erro quando a consulta seguinte der certo.
+  try{todos=await fonte.listar();}catch(e){ultimaAssinatura=null;if(!carregou){carregou=true;host.removeAttribute('aria-busy');if(painel.querySelector('.chat-wa-esq'))painel.replaceChildren(vazio);}itens.replaceChildren(el('li',e.message||'Não foi possível carregar as conversas.','chat-wa-nada'));return;}
   const primeira=!carregou;carregou=true;host.removeAttribute('aria-busy');
   // 18/11/2026 (pedido do usuário): a conversa aberta e à vista não conta como não lida (o balão some na hora). Se o
   // servidor ainda a tem como não lida (a mensagem chegou com a seção escondida e o atualizarAberta desenhou sem ler),

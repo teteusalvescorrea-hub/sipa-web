@@ -6,7 +6,9 @@ import {dataBrasilia,horaBrasilia} from '../../../shared/js/calendario.js';
 
 export const OBSERVACAO_MIN=5,OBSERVACAO_MAX=1000;
 
-export function podeResolverPendencia(servico){return !!servico?.resolverPendencia&&(servico.identidade?.nivel??0)>=2;}
+// 06/12/2026 (junção com o Matheus): o Administrador de Frotas (nível 3) fica sem o botão, porque a rota da API não é
+// da frota (403). Se o João liberar, entra o TambemFrota na rota e sai a conferência do perfil daqui.
+export function podeResolverPendencia(servico){return !!servico?.resolverPendencia&&(servico.identidade?.nivel??0)>=2&&servico.identidade?.perfil!=='frota';}
 
 export function textoResolucao(x){
  const em=x?.resolvidoEm||x?.concluidaEm,quem=x?.resolvidoPor||x?.resolvidaPor,obs=x?.resolucao;

@@ -4,7 +4,7 @@ import {el,botao,campo,entrada,select,modal} from './uiOperador.js';
 import {confirmarAcao,avisarErro} from '../../../shared/components/confirmarAcao.js';
 import {formatarData,hojeBrasil,dataBrasilia,horaBrasilia} from '../../../shared/js/calendario.js';
 import {listaChecklists} from './checklists.js';
-import {botaoPendenciaResolvida,textoResolucao} from './pendenciaResolvida.js';
+import {botaoPendenciaResolvida,podeResolverPendencia,textoResolucao} from './pendenciaResolvida.js';
 import {UNIDADES_INSTITUCIONAIS} from '../../../shared/js/catalogoUnidades.js';
 import {tornarOrdenavel} from '../../../shared/js/ordenacaoTabela.js';
 
@@ -88,7 +88,7 @@ export function montarFrotaVeiculo(dialogo,acoes,r,{raiz,servico,podeAlterar,aoA
    formulario(raiz,'Alterar status do veículo',[['Status',s],['Motivo',motivo],['Previsão de conclusão (obrigatória na manutenção reativa)',previsao],['KM atual (opcional)',kmAtual]],async()=>{await servico.alterarStatusVeiculo(r.id,{status:s.value,descricao:motivo.value,previsao:previsao.value,km:kmAtual.value});await aoAtualizar('Status do veículo atualizado.');});});
   alterar.dataset.opAlterarStatus='';acoes.append(alterar);
   // 18/11/2026 (tarefa 17): o veículo com defeito/pendência (em manutenção): "Pendência resolvida" com o que foi feito.
-  if(servico.resolverPendencia&&(m||/^Manutenção/.test(status)))acoes.append(botaoPendenciaResolvida(raiz,servico,{veiculoId:r.id,nomeVeiculo:r.nome},()=>aoAtualizar('Pendência resolvida. O veículo voltou a Ativo.')));
+  if(podeResolverPendencia(servico)&&(m||/^Manutenção/.test(status)))acoes.append(botaoPendenciaResolvida(raiz,servico,{veiculoId:r.id,nomeVeiculo:r.nome},()=>aoAtualizar('Pendência resolvida. O veículo voltou a Ativo.')));
   if(m){const andamento=botao('Registrar andamento',()=>{const texto=el('textarea'),previsao=entrada('date',m.previsao||'');texto.rows=2;texto.maxLength=1000;texto.required=true;texto.minLength=3;previsao.min=hojeBrasil();
    formulario(raiz,'Andamento da manutenção',[['O que foi feito ou mudou',texto],['Nova previsão (opcional)',previsao]],async()=>{await servico.registrarAndamento(r.id,{texto:texto.value,previsao:previsao.value!==m.previsao?previsao.value:''});await aoAtualizar('Andamento registrado.');});});andamento.dataset.opRegistrarAndamento='';acoes.append(andamento);}
   const preventiva=botao('Configurar preventiva',()=>{const dias=entrada('number',p?.dias??''),kmP=entrada('number',p?.km??''),ultimaEm=entrada('date',p?.ultimaEm||''),ultimaKm=entrada('number',p?.ultimaKm??''),kmAtual=entrada('number',p?.kmAtual??'');for(const c of [dias,kmP,ultimaKm,kmAtual])c.min='0';ultimaEm.max=hojeBrasil();

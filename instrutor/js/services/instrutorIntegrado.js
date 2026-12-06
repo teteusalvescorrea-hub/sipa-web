@@ -31,7 +31,9 @@ export function adaptarAulaInstrutor(a){
   ...(a.local&&cat==='B'?{localReal:{nome:a.local.nome,endereco:a.local.endereco,mapsUrl:a.local.mapsUrl}}:{}),
   endereco:a.local?.endereco||a.localAula||'',historico:(a.historico||[]).map(adaptarEvento),
   // 17/11/2026: a aula é reposição de uma aula abonada por atestado.
-  ...(a.reposicao?{reposicao:{aulaOrigemInicio:comFusoBrasil(a.reposicao.aulaOrigemInicio)}}:{})};
+  ...(a.reposicao?{reposicao:{aulaOrigemInicio:comFusoBrasil(a.reposicao.aulaOrigemInicio)}}:{}),
+  // 24/11/2026: o tipo da aula e se ela remunera (a reposição de atestado não remunera).
+  ...(numero(a.tipoAula)?{tipoAula:Number(numero(a.tipoAula)),remunera:a.remunera!==false}:{})};
 }
 
 export function adaptarInstrutor(me,veiculos=[]){
@@ -124,6 +126,9 @@ export function criarServicoInstrutor(){
  const meusChecklists=async()=>{try{return (await api.Get('motoristas/me/checklists'))||[];}catch(e){throw comoErro(e);}};
  // 09/11/2026: os alunos de prova nos dias em que o veículo do instrutor foi reservado para a prova.
  const provas=async({de,ate}={})=>{const q=new URLSearchParams();if(de)q.set('de',de);if(ate)q.set('ate',ate);const s=q.toString();try{return (await api.Get('motoristas/me/provas'+(s?'?'+s:'')))||[];}catch(e){throw comoErro(e);}};
+ // 24/11/2026: o resultado da prova (3 aprovado, 4 reprovado, 6 faltou).
+ const registrarResultadoProva=async(tentativaId,statusProvaId)=>{try{return await api.Post('motoristas/me/provas/'+tentativaId+'/resultado',{statusProvaId});}catch(e){throw comoErro(e);}};
  // 18/11/2026 (tarefa 8): o instrutor não vê mais as próprias avaliações (só Gerência e Master; a API responde 403).
- return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
+ // 06/12/2026 (junção com o Matheus): vale a tarefa 8; o quadro quinzenal do Matheus (24/11) fica de fora até o João decidir.
+ return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,registrarResultadoProva,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
 }

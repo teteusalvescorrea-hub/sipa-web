@@ -125,3 +125,9 @@ html[data-theme=dark] .chat-wa-tique.lida { color: #6cc0ff; }
 .chat-wa-link { display: inline-flex; align-items: center; margin-top: 8px; min-height: 32px; padding: 0 14px; border-radius: 16px; background: var(--wa-chip-ativo); color: #fff; font-size: 12.5px; font-weight: 600; text-decoration: none; }
 .chat-wa-link:hover { filter: brightness(1.08); }
 .chat-wa-link:focus-visible { outline: 2px solid var(--wa-azul); outline-offset: 2px; }
+
+/* 25/11/2026 (pedido do usuário): nas telas de Mensagens, o chat preenche toda a área ao lado do menu (de cima a baixo e
+   de ponta a ponta), sem as margens, o cartão arredondado e o rodapé; o JS (preencherArea) acerta o topo e a esquerda. */
+.chat-wa.chat-wa-cheio{position:fixed;right:0;bottom:0;z-index:5;height:auto;min-height:0;margin:0;border-width:1px 0 0 1px;border-radius:0;box-shadow:none}
+html body .chat-wa.chat-wa-cheio{height:auto}
+.chat-wa-marcador{height:0;margin:0;padding:0}

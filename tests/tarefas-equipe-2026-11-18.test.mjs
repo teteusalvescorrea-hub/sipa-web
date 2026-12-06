@@ -49,6 +49,9 @@ test('tarefa 17: texto da resolução e o botão só para Gerência e Master',as
  assert.equal(podeResolverPendencia({...servico,identidade:{nivel:1}}),false);
  assert.equal(podeResolverPendencia({...servico,identidade:{nivel:2}}),true);
  assert.equal(podeResolverPendencia({identidade:{nivel:3}}),false);
+ // 06/12/2026 (junção com o Matheus): o Administrador de Frotas (nível 3) não tem a rota (403), então fica sem o botão.
+ assert.equal(podeResolverPendencia({...servico,identidade:{nivel:3,perfil:'master'}}),true);
+ assert.equal(podeResolverPendencia({...servico,identidade:{nivel:3,perfil:'frota'}}),false);
  assert.match(ler('shared/js/services/administracaoIntegrada.js'),/veiculos\/\$\{id\}\/pendencia-resolvida`,\{observacao:/);
 });
 
