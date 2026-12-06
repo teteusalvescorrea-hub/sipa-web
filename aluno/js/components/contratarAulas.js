@@ -4,6 +4,13 @@
 import {LINK_CONTRATAR_AULAS} from '../domain/contatoRecepcao.js';
 const ANCORA='#contratar';
 const PASSOS=['Peça pelo chat ou fale com a Recepção pelo WhatsApp.','A Recepção registra o pacote ou as aulas avulsas.','As aulas entram no seu saldo e você já pode agendar.'];
+// 06/12/2026 (Adriano 7.5): um pedido por vez, mesmo com o pop-up fechado e aberto de novo durante o envio. O back também
+// confere (o pedido e a mensagem do chat dentro da trava da conversa).
+let pedidoEmAndamento=null;
+export function enviarPedidoDeAulas(enviar=async()=>(await import('../../../shared/js/api.js')).Post('alunos/me/pedidos-aulas',{})){
+ if(!pedidoEmAndamento)pedidoEmAndamento=Promise.resolve().then(enviar).finally(()=>{pedidoEmAndamento=null;});
+ return pedidoEmAndamento;
+}
 
 export function abrirContratarAulas(origem){
  if(document.querySelector('.lesson-hire-dialog'))return;
@@ -23,8 +30,8 @@ export function abrirContratarAulas(origem){
  const whatsapp=opcao('a','lesson-hire-opcao-wpp',ICONE_WPP,'Falar no WhatsApp','Abre o WhatsApp da Recepção em uma nova aba.');whatsapp.href=LINK_CONTRATAR_AULAS;whatsapp.target='_blank';whatsapp.rel='noopener noreferrer';whatsapp.dataset.hireWhatsapp='';
  const opcoes=el('div',undefined,'lesson-hire-opcoes');opcoes.append(pedir,whatsapp);
  const retorno=el('p',undefined,'lesson-hire-note');retorno.setAttribute('role','status');
- pedir.onclick=async()=>{pedir.disabled=true;retorno.classList.remove('lesson-hire-erro');
-  try{const api=await import('../../../shared/js/api.js');await api.Post('alunos/me/pedidos-aulas',{});
+ pedir.onclick=async()=>{if(pedir.disabled)return;pedir.disabled=true;retorno.classList.remove('lesson-hire-erro');
+  try{await enviarPedidoDeAulas();
    pedir.classList.add('lesson-hire-opcao-ok');pedir.querySelector('strong').textContent='Pedido enviado';pedir.querySelector('small').textContent='A mensagem chegou à Recepção. Acompanhe em Mensagens.';pedir.querySelector('.lesson-hire-opcao-seta').textContent='✓';
    retorno.textContent='';const ir=el('a','Abrir Mensagens','lesson-hire-ir');ir.href=new URL('../../html/mensagens.html',import.meta.url).href;retorno.append(ir);}
   catch(e){pedir.disabled=false;retorno.classList.add('lesson-hire-erro');retorno.textContent=e?.message||'Não foi possível enviar o pedido. Use o WhatsApp.';}};

@@ -1,6 +1,7 @@
 import {mensagensDoAluno} from '../../../shared/js/mensagensAluno.js';
 import {dataRelatorio} from '../../../shared/js/apresentacaoRelatorios.js';
 import {nomeUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
+import {linkReagendar} from '../../../shared/js/chatFontes.js';
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!==undefined)n.textContent=texto;if(classe)n.className=classe;return n;};
 export function indicadorMensagens(aluno){marcarIndicadorMensagens(mensagensDoAluno(aluno).filter(m=>!m.lidaEm).length);}
 // Sino e item Mensagens do menu: total dos avisos ainda não lidos.
@@ -16,7 +17,16 @@ export function marcarIndicadorNovidades(total){
  a.setAttribute('aria-label','Minhas aulas'+(n?' — '+n+' novidade(s)':''));let badge=a.querySelector('.sipa-message-count');
  if(!badge){badge=el('span',undefined,'sipa-message-count');badge.setAttribute('aria-hidden','true');a.append(badge);}badge.textContent=n>99?'99+':String(n);badge.hidden=!n;badge.title=n?n+' novidade(s) em Minhas aulas':'';
 }
-export function atualizarIndicadorNovidades(servico){if(!servico?.avisosNaoLidos)return Promise.resolve(null);return servico.avisosNaoLidos().then(l=>{marcarIndicadorNovidades(l.length);return l;},()=>null);}
+// 18/11/2026 (pedido do usuário): o balão some quando o aluno vê o aviso. Abrir a aba "Avisos e ofertas" marca os avisos
+// não lidos de agora como vistos (neste navegador); o balão conta só os que chegaram depois. O aviso continua em
+// "Recebidas" até ser descartado (a leitura na API não muda). A chave do visto leva o atualizadoEm: a API reaproveita a
+// mesma mensagem quando a oferta vira negativa ou é reaberta (volta a ser não lida), e aí o balão volta.
+const CHAVE_VISTOS='sipa.aluno.avisosVistos';
+const chaveVisto=m=>String(m.id)+(m.atualizadoEm?'@'+m.atualizadoEm:'');
+function lerVistos(){try{return new Set(JSON.parse(localStorage.getItem(CHAVE_VISTOS)||'[]'));}catch{return new Set();}}
+export function avisosNaoVistos(lista){const vistos=lerVistos();return (lista||[]).filter(m=>!vistos.has(chaveVisto(m)));}
+export function marcarAvisosVistos(lista){try{const vistos=[...lerVistos(),...(lista||[]).map(chaveVisto)];localStorage.setItem(CHAVE_VISTOS,JSON.stringify([...new Set(vistos)].slice(-300)));}catch{}}
+export function atualizarIndicadorNovidades(servico){if(!servico?.avisosNaoLidos)return Promise.resolve(null);return servico.avisosNaoLidos().then(l=>{marcarIndicadorNovidades(avisosNaoVistos(l).length);return l;},()=>null);}
 export function atualizarIndicadorMensagens(servico,aluno){if(servico.totalNaoLidas)return servico.totalNaoLidas().then(marcarIndicadorMensagens,()=>{});indicadorMensagens(aluno);}
 // aoContar(n): avisos não lidos, para o contador da aba "Avisos".
 export async function montarMensagensAluno(host,servico,{aoContar}={}){
@@ -53,13 +63,18 @@ export async function montarMensagensAluno(host,servico,{aoContar}={}){
   caixa.append(vaga,el('p','Este horário foi preenchido por outro aluno.','oferta-nota'),el('p','Deseja continuar na espera deste horário?','oferta-pergunta'));corpo.append(caixa);rodape.append(cancelar,continuar);p.append(h,corpo,erro,rodape);
   const responder=async(acao,titulo,texto)=>{if(enviando)return;enviando=true;cancelar.disabled=continuar.disabled=true;erro.textContent='';if(!chaves.has(acao))chaves.set(acao,crypto.randomUUID());
    try{await servico.responderOferta(interesseId,acao,undefined,chaves.get(acao));p.close();await mostrarConfirmacao(titulo,texto);}catch(e){erro.textContent=e.message;cancelar.disabled=continuar.disabled=false;}finally{enviando=false;}};
-  continuar.onclick=()=>responder('continuar','Você continua na espera','Se este horário voltar a ficar livre, a Recepção poderá enviar uma nova oferta.');
+  continuar.onclick=()=>responder('continuar','Você continua na espera','Se este horário vagar de novo, você recebe uma mensagem perguntando se ainda tem interesse.');
   cancelar.onclick=()=>responder('descartar','Espera cancelada','Você não está mais na espera deste horário. Suas aulas foram mantidas.');
   p.addEventListener('cancel',e=>{if(enviando)e.preventDefault();});p.addEventListener('close',()=>{p.remove();botoes[vista]?.focus();},{once:true});document.body.append(p);p.showModal();h.focus();
  }
  async function abrir(m,aluno){const d=el('dialog',undefined,'mensagem-dialog'),h=el('h2',m.assunto),corpo=el('div',undefined,'mensagem-conteudo'),erro=el('p'),fechar=el('button','Fechar'),ler=el('button','Descartar aviso');h.id='mensagem-assunto';h.tabIndex=-1;d.setAttribute('aria-labelledby',h.id);d.dataset.mensagemAberta=m.id;fechar.type=ler.type='button';fechar.onclick=()=>d.close();ler.hidden=!!m.lidaEm;erro.setAttribute('role','alert');
   const registrarLeitura=async()=>{ler.disabled=true;try{await servico.marcarMensagemLida(m.id);d.close();await atualizar(true);}catch(e){erro.textContent=e.message;ler.hidden=false;ler.disabled=false;}};ler.onclick=registrarLeitura;
-  corpo.append(el('p',(m.remetente||'Recepção')+' — '+nomeUnidadeInstitucional(m.unidade||aluno.unidadePrincipal||aluno.unidade),'mensagem-origem'),el('p',m.texto,'mensagem-texto'));const rodape=el('footer');rodape.append(ler,fechar);d.append(h,corpo,erro,rodape);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();h.focus();
+  corpo.append(el('p',(m.remetente||'Recepção')+' — '+nomeUnidadeInstitucional(m.unidade||aluno.unidadePrincipal||aluno.unidade),'mensagem-origem'),el('p',m.texto,'mensagem-texto'));const rodape=el('footer');rodape.append(ler,fechar);
+  // 18/11/2026 (pedido do usuário): o aviso automático sobre uma aula (cancelada, confirmada ou antecipada) leva direto ao
+  // reagendamento dela em Minhas aulas (#reagendar=<id>). A oferta tem o fluxo próprio; o atestado não muda aula.
+  const tipo=Number(m.tipo?.valor??m.tipo)||0;
+  if(m.agendamentoId&&!m.interesseAntecipacaoId&&(tipo===1||tipo===3)){const reagendar=el('a','Reagendar esta aula','mensagem-reagendar');reagendar.href=linkReagendar(m.agendamentoId).href;reagendar.onclick=()=>d.close();rodape.prepend(reagendar);}
+  d.append(h,corpo,erro,rodape);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();h.focus();
   if(m.interesseAntecipacaoId&&servico.ofertaAntecipacao){
    const ofertaBox=el('section',undefined,'oferta-acoes'),estado=el('p','Consultando oferta…');ofertaBox.append(estado);corpo.append(ofertaBox);
    try{

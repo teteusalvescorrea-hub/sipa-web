@@ -1,8 +1,9 @@
 // Exportação do relatório em .xlsx gerado no próprio navegador, sem biblioteca: uma planilha (SpreadsheetML)
 // dentro de um ZIP sem compressão. Mesmas colunas e linhas do PDF; datas como data e quantidades como número.
-import {apresentarRelatorio,dataRelatorio,ROTULOS_RESUMO} from './apresentacaoRelatorios.js';
+import {apresentarRelatorio,dataRelatorio,ROTULOS_RESUMO,colunaDeTaxa} from './apresentacaoRelatorios.js';
 export const TIPO_XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const COLUNAS_DATA=['Data','Cancelada em','Solicitação'],COLUNAS_NUMERO=['Aulas','Agendadas','Realizadas','Presenças','Faltas','Canceladas','Elegíveis','Ocupados','Disponíveis','Ocupação %'];
+// 06/12/2026: + a frota e a capacidade com instrutor da ocupação por hora (as taxas "(%)" saem como percentual).
+const COLUNAS_DATA=['Data','Cancelada em','Solicitação'],COLUNAS_NUMERO=['Aulas','Agendadas','Realizadas','Presenças','Faltas','Canceladas','Elegíveis','Ocupados','Disponíveis','Ocupação %','Frota','Capacidade com instrutor'];
 const OBSERVACAO='Observação: Ocupação calculada pela configuração atual de jornada e calendário. O filtro de situação afeta os horários ocupados. Configurações históricas não são reconstruídas.';
 // Índices de cellXfs em styles.xml.
 export const ESTILO={titulo:1,negrito:2,cabecalho:3,texto:4,data:5,dataHora:6,numero:7,percentual:8};
@@ -25,6 +26,7 @@ const livre=(v,estilo=0)=>({...texto(v,estilo),livre:true});
 function celula(coluna,bruto,apresentado,tipo){
  if(COLUNAS_DATA.includes(coluna)||coluna==='Agrupamento'&&tipo==='dias'){const d=dataExcel(bruto);if(d)return d;}
  if(COLUNAS_NUMERO.includes(coluna)){const n=numero(bruto);if(n!=null)return {n,estilo:coluna==='Ocupação %'?ESTILO.percentual:ESTILO.numero};}
+ if(colunaDeTaxa(coluna)){const n=numero(bruto);if(n!=null)return {n,estilo:ESTILO.percentual};}
  return texto(apresentado,ESTILO.texto);
 }
 // Cabeçalho como o do PDF, filtros, tabela com TODAS as linhas, resumo do período e observação.
@@ -38,7 +40,8 @@ export function linhasPlanilha(relatorio,meta={},agora=new Date()){
  relatorio.linhas.forEach((l,i)=>linhas.push(r.colunas.map((c,j)=>celula(c,l[j],r.linhas[i][j],tipo))));
  linhas.push([],[texto('Resumo do período',ESTILO.negrito)]);
  for(const [k,v] of Object.entries(r.totais||{}))linhas.push([texto(ROTULOS_RESUMO[k]||k,ESTILO.texto),v==null?texto('Sem horários disponíveis no período',ESTILO.texto):typeof v==='number'?{n:v,estilo:k==='ocupacao'?ESTILO.percentual:ESTILO.numero}:texto(v,ESTILO.texto)]);
- linhas.push([],[livre(OBSERVACAO)]);
+ // 06/12/2026: meta.observacao troca a observação padrão (a ocupação por hora leva o critério dela).
+ linhas.push([],[livre(meta.observacao?'Observação: '+meta.observacao:OBSERVACAO)]);
  return {linhas,inicioTabela,colunas:r.colunas};
 }
 function larguraCelula(c){if(!c||c.livre)return 0;if(c.n!=null)return c.estilo===ESTILO.dataHora?17:c.estilo===ESTILO.data?12:8;return c.t.length+2;}

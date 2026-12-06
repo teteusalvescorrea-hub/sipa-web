@@ -2839,3 +2839,41 @@ html[data-theme=dark] .lessons-main :is(.student-interests,.student-medical-requ
 .medical-request-abonadas ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px}
 [data-theme="dark"] .medical-request-abonadas{background:rgba(19,124,67,.14);border-color:rgba(19,124,67,.45)}
 [data-theme="dark"] .medical-request-abonadas strong{color:#6fd39b}
+/* 18/11/2026 (pedido do usuário): "Reagendar aula" ao lado do "Cancelar aula" e a janela do reagendamento. */
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar{margin:0 0 0 auto;min-height:30px;padding:0 14px;border:1px solid #1769aa;border-radius:8px;background:#fff;color:#1769aa;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;flex-shrink:0}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar+.local-lesson-cancel{margin-left:0}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar:not(:disabled):hover{background:#e8f1fa}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar:focus-visible{outline:3px solid #8cc4ee;outline-offset:2px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:767px){html body [data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar,html body[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar{flex:1 1 100%;width:100%;min-height:36px;margin:0}}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar{background:transparent;border-color:#7cc0ff;color:#7cc0ff}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar:not(:disabled):hover{background:#13304a}
+.lesson-reschedule-dialog .lesson-reschedule-atual{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:10px 12px;border:1px solid #d8e5f0;border-radius:10px;background:#f7fafd}
+.lesson-reschedule-dialog .lesson-reschedule-atual span{font-size:12px;color:var(--sipa-texto-neutro)}
+.lesson-reschedule-dialog .lesson-reschedule-atual strong{overflow-wrap:anywhere}
+.lesson-reschedule-dialog h3{margin:14px 0 6px;font-size:13px}
+.lesson-reschedule-dialog .lesson-reschedule-campo{display:grid;gap:6px;max-width:240px}
+.lesson-reschedule-dialog .lesson-reschedule-campo span{font-size:13px;font-weight:600}
+.lesson-reschedule-dialog .lesson-reschedule-campo input{min-height:42px;padding:8px 10px;border:1px solid #b8cfe3;border-radius:8px;background:#fff;color:var(--sipa-texto-neutro);font:inherit}
+.lesson-reschedule-dialog .lesson-reschedule-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
+.lesson-reschedule-dialog .lesson-reschedule-lista{display:grid;gap:6px}
+.lesson-reschedule-dialog button.lesson-reschedule-opcao{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:40px;padding:8px 12px;text-align:left}
+.lesson-reschedule-dialog button.lesson-reschedule-hora{align-items:center;padding:8px 6px;font-weight:700}
+.lesson-reschedule-dialog button.lesson-reschedule-opcao span{font-size:12px;color:var(--sipa-texto-neutro)}
+.lesson-reschedule-dialog button.lesson-reschedule-opcao[aria-pressed=true]{border:2px solid #1769aa;background:#e8f1fa}
+.lesson-reschedule-dialog .lesson-reschedule-resumo{display:grid;gap:2px;margin:12px 0 0}
+.lesson-reschedule-dialog .lesson-reschedule-resumo:empty{display:none}
+.lesson-reschedule-dialog .lesson-reschedule-resumo span{font-weight:600}
+.lesson-reschedule-dialog .lesson-reschedule-resumo small{color:var(--sipa-texto-neutro)}
+.lesson-reschedule-dialog .lesson-reschedule-vazio,.lesson-reschedule-dialog .lesson-reschedule-ajuda{color:var(--sipa-texto-neutro);font-size:13px}
+.lesson-reschedule-dialog .lesson-reschedule-fora{padding:10px 12px;border-left:3px solid #c4505a;border-radius:6px;background:#fbefef;color:#7d1f28}
+.lesson-reschedule-dialog .lesson-reschedule-erro{color:#b4232d;font-weight:600}
+.lesson-reschedule-dialog .lesson-reschedule-erro:empty{display:none}
+.lesson-reschedule-dialog [data-reschedule-confirm]{color:#fff;background:#1769aa;border-color:#1769aa}
+@media(max-width:480px){.lesson-reschedule-dialog .lesson-reschedule-campo{max-width:none}.lesson-reschedule-dialog footer button{flex:1 1 100%}}
+html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-atual{background:#0f1d2b;border-color:#2b4157}
+html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-campo input{background:#0f1d2b;border-color:#2b4157;color:inherit;color-scheme:dark}
+html[data-theme=dark] .lesson-reschedule-dialog button.lesson-reschedule-opcao[aria-pressed=true]{background:#13304a!important;border-color:#7cc0ff!important}
+html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-fora{background:#3a2b31;border-left-color:#e07a84;color:#ecd9dc}
+html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-erro{color:#f3b3b9}
+html[data-theme=dark] .lesson-reschedule-dialog [data-reschedule-confirm]{background:#1f78c1!important;border-color:#1f78c1!important;color:#fff!important}

@@ -9,7 +9,7 @@ import {Get,ComParams,Post as PostApi,Put as PutApi,Patch as PatchApi,Delete as 
 import {servicoOperador} from '../../../nivel-1-operador/js/servicoOperador.js';
 import * as regras from '../../../nivel-1-operador/js/dominioOperador.js';
 import {NIVEIS,permissoesDoPerfil,exigirCapacidade,escopoPermitido} from '../permissoesAdministrativas.js';
-import {obterUnidadeInstitucional} from '../catalogoUnidades.js';
+import {obterUnidadeInstitucional,registrarUnidadesDaApi} from '../catalogoUnidades.js';
 import {hojeBrasil,somarDias,comFusoBrasil,formatarData} from '../calendario.js';
 import {fimDaAula,definirDiasBloqueados,definirExcecoesUnidades} from '../disponibilidade.js';
 import {localCarro} from '../operacaoCarro.js';
@@ -21,6 +21,7 @@ import {identificarMotivo,MOTIVOS_CANCELAMENTO} from '../../../aluno/js/domain/a
 import {adaptarSolicitacao} from '../../../aluno/js/services/alunoIntegrado.js';
 import {textoErro} from '../apiErro.js';
 import {adaptarEvento} from '../../../instrutor/js/services/instrutorIntegrado.js';
+import {tomarPreCarga,rotasDaLeitura,ROTA_UNIDADES} from '../preCargaEquipe.js';
 
 const numero=v=>v?.valor??v??null;
 const descricao=v=>v?.descricao??(typeof v==='string'?v:null);
@@ -109,8 +110,11 @@ export function capacidadesDoMembro(me,perfil){
 // (back antigo), vale o painel escolhido no login e o servidor barra o resto.
 export async function carregarIdentidadeEquipe(perfil,{unidadeEscolhida}={}){
  const nivel=NIVEIS[perfil];if(!nivel)throw new Error('Perfil administrativo inválido.');
- const [me,unidadesApi]=await Promise.all([chamar(Get('equipe/me')),chamar(Get(ComParams('unidades',{todas:true})))]);
+ // 19/11/2026 (desempenho): a pré-carga do HTML do painel (preCargaEquipe.js) já pediu as duas; sem ela, pede aqui.
+ const [me,unidadesApi]=await Promise.all([chamar(tomarPreCarga('equipe/me')||Get('equipe/me')),chamar(tomarPreCarga(ROTA_UNIDADES)||Get(ROTA_UNIDADES))]);
  const painel=numero(me?.painel);if(painel!=null&&painel!==nivel)throw Object.assign(new Error('Sua conta não possui acesso a este painel administrativo.'),{status:403});
+ // 18/11/2026 (tarefa 19): a unidade nova (fora do catálogo fixo) entra no catálogo e na lista do operador.
+ for(const nova of registrarUnidadesDaApi(lista(unidadesApi)))if(!regras.UNIDADES.some(([id])=>id===nova.id))regras.UNIDADES.push([nova.id,nova.nome]);
  const u=mapaUnidades(lista(unidadesApi)),proprias=(me.unidades||[]).map(u.chave).filter(Boolean);
  const base=proprias[0]||(nivel===3?u.chaves[0]:null);if(!base||!regras.UNIDADES.some(([id])=>id===base))throw new Error('Conta sem unidade vinculada. Solicite o ajuste ao Master.');
  // 13/11/2026: quem não é Master e tem mais de uma unidade (ex.: Santa Rita e Itaparica) atende uma por vez, a escolhida
@@ -125,6 +129,13 @@ export async function carregarIdentidadeEquipe(perfil,{unidadeEscolhida}={}){
 // ---------------------------------------------------------------- conversões
 // Fase 2: o pedido de realocação (origem e destino por instrutor e/ou veículo, período em horário de Brasília).
 function corpoRealocacao(d){return {motoristaOrigemId:d.motoristaOrigemId||null,veiculoOrigemId:d.veiculoOrigemId||null,de:d.de,ate:d.ate,motoristaDestinoId:d.motoristaDestinoId||null,veiculoDestinoId:d.veiculoDestinoId||null,motivo:String(d.motivo||'').trim()||null};}
+// 04/12/2026 (ponta solta da tarefa 19): o endereço dos formulários de unidade e de ponto de encontro (EnderecoCreateDto),
+// o corpo do ponto de encontro (LocalAulaCreateDto e LocalAulaSubstituirDto, sem categoria, dia e motivo) e o ponto lido
+// (LocalAulaReadDto) no formato da tela. A unidade vem pela chave do catálogo ou pelo Guid.
+function enderecoDoFormulario(d){return {cep:digitos(d.cep),logradouro:String(d.logradouro||'').trim(),numero:String(d.numero||'').trim(),complemento:String(d.complemento||'').trim()||null,bairro:String(d.bairro||'').trim(),cidadeId:Number(d.cidadeId)||null,cidadeNome:d.cidadeNome||null};}
+export function corpoPontoDeEncontro(d){const usar=d?.usarEnderecoDaUnidade===true;return {usarEnderecoDaUnidade:usar,endereco:usar?null:enderecoDoFormulario(d),nome:String(d?.nome||'').trim()||null,mapsUrl:String(d?.mapsUrl||'').trim()||null};}
+export function adaptarPontoDeEncontro(l){const dia=numero(l?.diaSemana);return {id:l?.id,categoria:LETRA[numero(l?.categoria)]||'',dia:dia??null,diaNome:dia?descricao(l.diaSemana)||'Dia '+dia:'Todos os dias',nome:l?.nome||'',endereco:l?.endereco?.texto||'',mapsUrl:l?.mapsUrl||'',mesmoEnderecoDaUnidade:l?.mesmoEnderecoDaUnidade===true};}
+const guidDaUnidade=(u,unidade)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(unidade))?String(unidade):u.guid(unidade);
 // 16/11/2026: todas as categorias do aluno, em ordem (o "AB" de categoriaMatricula deixava o ônibus de fora).
 function todasAsCategorias(lista){const c=new Set(lista.map(categoria).filter(Boolean));return ['A','B','D'].filter(x=>c.has(x));}
 function categoriaMatricula(lista){const c=new Set(lista.map(categoria).filter(Boolean));return c.has('A')&&c.has('B')?'AB':['B','A','D'].find(x=>c.has(x))||'';}
@@ -144,6 +155,8 @@ export function adaptarAlunoEquipe(a,u){
   observacoes:a.observacoes||'',bloqueioAdministrativo:{ativo:(m.bloqueioAdministrativo??a.bloqueioAdministrativo)===true},
   // Fase 1: o contrato e a validação do cadastro pela Recepção.
   contrato:m.contrato?{tipoCnh:String(numero(m.contrato.tipoCnh)||''),tipoCnhNome:descricao(m.contrato.tipoCnh)||'',dataContrato:m.contrato.dataContrato||'',validade:m.contrato.validadeContrato||'',km:u.chave(m.contrato.km)||'',temArquivo:m.contrato.temArquivo===true,validadoEm:m.contrato.validadoEm||null,validadoPor:m.contrato.validadoPor||''}:null,
+  // 06/12/2026 (Adriano 6.1): o que falta para agendar, como o back calcula (só exibição). Sem matrícula, não vem.
+  ...(Array.isArray(a.pendencias)?{pendencias:a.pendencias.map(String)}:{}),
   acesso:acesso.possuiConta===false?'Sem conta de acesso':(acesso.deveTrocarSenha??a.deveTrocarSenha)?'Conta criada · primeiro acesso pendente':'Ativo',contaId:acesso.possuiConta===false?null:a.id,ultimoAcessoEm:acesso.ultimoAcessoEm||null,
   // Contratações da ficha (GET alunos/{id}): pacote (ou avulsa), aulas, categorias e situação da aprovação.
   ...(Array.isArray(a.contratacoes)?{contratacoes:a.contratacoes.map(c=>({id:c.id,pacote:c.pacoteNome||'',quantidade:c.quantidadeAulas,categorias:(c.categorias||[]).map(categoria).filter(Boolean),status:descricao(c.status)}))}:{}),
@@ -175,6 +188,13 @@ function jornadaLocal(j,categorias){
 // GET vinculos (status 2) → instrutores e veículos do front.
 // 11/11/2026: CNH e credenciamento do instrutor (só quando a recepção preencheu algum campo).
 const documentosInstrutor=d=>d?.cnhNumero||d?.cnhValidade||d?.credenciamentoNumero||d?.credenciamentoValidade?{cnhNumero:digitos(d.cnhNumero)||null,cnhValidade:d.cnhValidade||null,credenciamentoNumero:String(d.credenciamentoNumero||'').trim()||null,credenciamentoUf:d.credenciamentoUf||null,credenciamentoValidade:d.credenciamentoValidade||null}:{};
+// 18/11/2026 (tarefa 10): a correção do CPF, do e-mail e do telefone do instrutor (só o que mudou; "" tira o contato).
+// A identificação (código) nunca vai: a API não a recebe.
+export const contatoInstrutor=(d,r)=>{const s={};
+ if(Object.hasOwn(d||{},'cpf')&&digitos(d.cpf)&&digitos(d.cpf)!==digitos(r?.cpf))s.cpf=digitos(d.cpf);
+ if(Object.hasOwn(d||{},'email')&&String(d.email??'').trim()!==String(r?.email??'').trim())s.email=String(d.email??'').trim();
+ if(Object.hasOwn(d||{},'telefone')&&digitos(d.telefone)!==digitos(r?.telefone))s.telefone=digitos(d.telefone);
+ return s;};
 export function adaptarRecursos(vinculos,u,daAutoescola=[]){
  const recursos=new Map();
  for(const v of vinculos){
@@ -191,8 +211,8 @@ export function adaptarRecursos(vinculos,u,daAutoescola=[]){
  // Veículos da autoescola (GET veiculos/da-autoescola), inclusive os sem instrutor (decisão do João em 03/11).
  // Fase 2: status, manutenção aberta e preventiva. Só o veículo Ativo recebe agendamento novo (disponivel false).
  // 18/11/2026: o veículo com instrutor vem antes pelo vínculo (sem a situação); o desativado (ativo false) vale daqui.
- for(const x of daAutoescola){const id=x.id,frota=frotaDoVeiculo(x);if(recursos.has(id)){Object.assign(recursos.get(id),frota,x.ativo===false?{ativo:false}:{},{unidadeAdministrativa:u.chave(x.unidade)||''});continue;}const c=categoria(x.categoria);
-  recursos.set(id,{id,tipo:'Veículos',nome:x.modelo,modelo:x.modelo,placa:x.placa,identificacao:x.placa,categoria:c,...(c==='B'?{tipoCambio:CAMBIO[numero(x.tipoCambio)]??undefined}:{}),unidade:u.chave(x.unidade)||'',unidadeAdministrativa:u.chave(x.unidade)||'',instrutorId:x.motoristaId||null,ativo:x.ativo??true,disponivel:true,origem:'api',...frota});}
+ for(const x of daAutoescola){const id=x.id,frota=frotaDoVeiculo(x);if(recursos.has(id)){Object.assign(recursos.get(id),frota,x.ativo===false?{ativo:false}:{},{unidadeAdministrativa:u.chave(x.unidade)||'',daAutoescola:true});continue;}const c=categoria(x.categoria);
+  recursos.set(id,{id,tipo:'Veículos',nome:x.modelo,modelo:x.modelo,placa:x.placa,identificacao:x.placa,categoria:c,...(c==='B'?{tipoCambio:CAMBIO[numero(x.tipoCambio)]??undefined}:{}),unidade:u.chave(x.unidade)||'',unidadeAdministrativa:u.chave(x.unidade)||'',instrutorId:x.motoristaId||null,ativo:x.ativo??true,disponivel:true,origem:'api',daAutoescola:true,...frota});}
  return [...recursos.values()];
 }
 function frotaDoVeiculo(x){
@@ -226,8 +246,7 @@ const adaptarHistoricoAluno=itens=>lista(itens).map(h=>({id:h.id,tipo:h.grupo,ti
 function adaptarAuditoria(itens){
  return lista(itens).map(x=>({id:x.id,em:comFusoBrasil(x.quando??x.em),usuario:x.usuario?.id??x.usuario,responsavel:x.usuario?.id,responsavelNome:x.usuario?.nome,...(x.usuario?.id&&x.usuario.id===x.registroId?{contaNome:x.usuario.nome}:{}),tipo:[descricao(x.acao),x.tabela].filter(Boolean).join(' · ').toLowerCase()||'registro',unidade:x.unidade||'',referencia:x.registroId,justificativa:x.justificativa||''}));
 }
-// O "ate" da API é exclusivo (início < ate): a primeira janela vai até amanhã para trazer as aulas de hoje.
-const janelas=(hoje=hojeBrasil())=>[{de:somarDias(hoje,-91),ate:somarDias(hoje,1)},{de:somarDias(hoje,1),ate:somarDias(hoje,92)}];
+// As janelas de agendamentos da leitura (o "ate" da API é exclusivo) ficam em rotasDaLeitura (preCargaEquipe.js).
 const dataHora=(data,inicio)=>data+'T'+inicio+':00';
 
 // Horário liberado (HorarioLiberadoReadDto): o horário que vagou, os pares livres e quem marcou interesse,
@@ -256,8 +275,14 @@ export function adaptarConversaEquipe(c,u){
   // 17/11/2026: a conversa tem a mensagem da diretoria (aula cancelada pela autoescola).
   diretoria:c.comMensagemDaDiretoria===true};
 }
-// Por quanto tempo uma listagem lida da API é reaproveitada (ver GetCache).
-const VALIDADE_CACHE=15000;
+// Por quanto tempo uma listagem lida da API é reaproveitada (ver GetCache). 19/11/2026 (tarefa 18): 60 s (antes 15 s). As
+// leituras do retrato da tela (ler e auditoria) valem até 10 min depois de vencidas: a tela desenha na hora com a guardada e a
+// rota é relida em segundo plano; se vier diferente, quem assinou aoMudarDados redesenha. Os contadores que mudam sozinhos
+// (substituições, SIT) valem 10 s: só juntam os pedidos repetidos da mesma entrada.
+const VALIDADE_CACHE=60000,VALIDADE_VENCIDA=600000,VALIDADE_CURTA=10000;
+const SWR=Object.freeze({vencida:VALIDADE_VENCIDA}),CURTA=Object.freeze({validade:VALIDADE_CURTA});
+// Leitura complementar que falhou: sempre o mesmo vazio, para o retrato guardado continuar valendo (ver ler).
+const SEM_DADOS=Object.freeze([]);
 
 // ---------------------------------------------------------------- serviço
 export function criarServicoAdministrativoIntegrado(identidade,u){
@@ -269,29 +294,56 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
  // Patch, Delete) descarta o cache ao terminar, com sucesso ou erro: depois de salvar, a tela relê do servidor como antes.
  let cache=new Map();
  const descartarCache=()=>{cache=new Map();};
- function GetCache(rota){
-  const guardado=cache.get(rota);if(guardado&&Date.now()-guardado.em<VALIDADE_CACHE)return guardado.p;
-  const mapa=cache,p=Get(rota);mapa.set(rota,{p,em:Date.now()});p.catch(()=>{if(mapa.get(rota)?.p===p)mapa.delete(rota);});return p;
+ // 19/11/2026: a primeira leitura de cada rota reaproveita a pré-carga do HTML (preCargaEquipe.js).
+ function buscar(rota){
+  const mapa=cache,item={p:tomarPreCarga(rota)||Get(rota),em:Date.now()};mapa.set(rota,item);
+  item.p.then(()=>{item.pronto=true;},()=>{if(mapa.get(rota)===item)mapa.delete(rota);});return item.p;
+ }
+ function GetCache(rota,{validade=VALIDADE_CACHE,vencida=0}={}){
+  const guardado=cache.get(rota),idade=guardado?Date.now()-guardado.em:Infinity;
+  if(guardado&&idade<validade)return guardado.p;
+  if(guardado?.pronto&&idade<vencida){revalidar(rota,guardado);return guardado.p;}
+  return buscar(rota);
+ }
+ // Releitura em segundo plano (stale-while-revalidate). Igual: a guardada volta a valer. Diferente: entra no lugar e avisa.
+ // Um comando no meio (cache descartado) deixa a releitura de lado.
+ const ouvintesMudanca=new Set();let avisoMudanca=null;
+ function revalidar(rota,antigo){
+  if(antigo.relendo)return;antigo.relendo=true;const mapa=cache;
+  Get(rota).then(async novo=>{
+   if(cache!==mapa||mapa.get(rota)!==antigo)return;
+   const velho=await antigo.p;
+   if(JSON.stringify(velho)===JSON.stringify(novo)){antigo.em=Date.now();antigo.relendo=false;return;}
+   mapa.set(rota,{p:Promise.resolve(novo),em:Date.now(),pronto:true});
+   clearTimeout(avisoMudanca);avisoMudanca=setTimeout(()=>{for(const f of [...ouvintesMudanca]){try{f();}catch{}}},80);
+  },()=>{antigo.relendo=false;});
  }
  const comando=enviar=>(...args)=>{const p=enviar(...args);p.then(descartarCache,descartarCache);return p;};
  const Post=comando(PostApi),Put=comando(PutApi),Patch=comando(PatchApi),Delete=comando(DeleteApi);
- // Snapshot de leitura no formato do front, remontado a cada consulta (objetos novos: quem altera o retorno não suja o cache).
+ // Snapshot de leitura no formato do front (objetos novos: quem altera o retorno não suja o cache).
+ // 19/11/2026 (tarefa 18): adaptado uma vez por conjunto de respostas. Com as mesmas respostas do cache, o retrato guardado
+ // volta em cópia (listas e itens novos), sem readaptar todos os alunos e aulas a cada troca de seção.
+ let retratoGuardado=null;
+ const copiaRetrato=r=>({...r,alunos:r.alunos.map(a=>({...a})),recursos:r.recursos.map(x=>({...x})),aulas:r.aulas.map(a=>({...a})),excecoesAgenda:[],configuracoesUnidades:{}});
  async function ler(){
-  const [alunos,vinculos,solicitacoes,veiculosDaAutoescola,diasBloqueados,excecoesUnidades,diasProva,...aulas]=await Promise.all([
-   chamar(GetCache(ComParams('alunos',filtroUnidade()))),
-   chamar(GetCache(ComParams('vinculos',{status:2,...filtroUnidade()}))),
+  const rotas=rotasDaLeitura(filtroUnidade());
+  const respostas=await Promise.all([
+   chamar(GetCache(rotas.alunos,SWR)),
+   chamar(GetCache(rotas.vinculos,SWR)),
    // 16/11/2026: o papel sem a tela Atestados (a Central de agendamento) recebia 403 aqui e o painel inteiro não abria
    // ("Acesso ainda não habilitado"). Sem a permissão, os atestados vêm vazios e o resto do painel abre.
-   opcional(GetCache(ComParams('solicitacoes-medicas',{pagina:1,tamanho:100,...filtroUnidade()})),[]).catch(e=>{if(e?.status===403)return [];throw e;}),
+   opcional(GetCache(rotas.solicitacoes,SWR),SEM_DADOS).catch(e=>{if(e?.status===403)return SEM_DADOS;throw e;}),
    // Complemento (veículos sem instrutor): qualquer falha aqui não derruba a tela, os veículos dos vínculos continuam.
-   GetCache(ComParams('veiculos/da-autoescola',filtroUnidade())).catch(()=>[]),
-   GetCache('agenda/dias-bloqueados').catch(()=>[]),
-   GetCache('agenda/excecoes-unidades').catch(()=>[]),
+   GetCache(rotas.veiculos,SWR).catch(()=>SEM_DADOS),
+   GetCache(rotas.diasBloqueados,SWR).catch(()=>SEM_DADOS),
+   GetCache(rotas.excecoes,SWR).catch(()=>SEM_DADOS),
    // 13/11/2026: os veículos reservados para a prova (fora da agenda até 13:00 nesse dia).
-   GetCache('agenda/provas').catch(()=>[]),
-   ...janelas().map(j=>chamar(GetCache(ComParams('agendamentos',{...j,status:[1,2,3,4,5,6,7],...filtroUnidade()}))))]);
+   GetCache(rotas.provas,SWR).catch(()=>SEM_DADOS),
+   ...rotas.agendamentos.map(rota=>chamar(GetCache(rota,SWR)))]);
+  const [alunos,vinculos,solicitacoes,veiculosDaAutoescola,diasBloqueados,excecoesUnidades,diasProva,...aulas]=respostas;
   definirDiasBloqueados(lista(diasBloqueados).map(d=>String(d.data).slice(0,10)));
   definirExcecoesUnidades(lista(excecoesUnidades).map(e=>({unidade:u.chave(e.unidadeId),data:String(e.data).slice(0,10),fechada:e.fechada,justificativa:e.justificativa||''})));
+  if(retratoGuardado&&retratoGuardado.respostas.length===respostas.length&&retratoGuardado.respostas.every((r,i)=>r===respostas[i]))return copiaRetrato(retratoGuardado.retrato);
   const porId=new Map(lista(alunos).map(a=>[a.id,adaptarAlunoEquipe(a,u)]));
   const unicas=new Map(aulas.flatMap(lista).map(a=>[a.id,adaptarAulaEquipe(a,u)]));
   for(const s of lista(solicitacoes)){const sol=s.solicitacao??s,aulaId=sol.aulaIds?.[0]??sol.aulaId??s.aula?.id;let aula=unicas.get(aulaId);/* Aula em outra unidade (carro fora da base): a lista de agendamentos não a traz, mas o atestado é da base do aluno. */if(!aula&&s.aula?.id){aula=adaptarAulaEquipe({...s.aula,alunoId:sol.alunoId,alunoNome:s.aluno?.nome},u);unicas.set(aula.id,aula);}if(aula)aula.solicitacaoMedica=adaptarSolicitacao({...sol,aulaIds:sol.aulaIds||[aulaId]},aula.alunoId);}
@@ -301,7 +353,8 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   for(const d of lista(diasProva)){const dia=String(d.data).slice(0,10),marcar=r=>{if(r)(r.reservasProva||=[]).push({data:dia,ate:'13:00'});};
    for(const v of d.veiculos||[])marcar(recursos.find(x=>x.tipo==='Veículos'&&x.id===v.veiculoId));
    for(const i of d.instrutores||[])marcar(recursos.find(x=>x.tipo==='Instrutores'&&x.id===i.motoristaId));}
-  return {versao:2,alunos:[...porId.values()],recursos,aulas:[...unicas.values()],excecoesAgenda:[],configuracoesUnidades:{}};
+  const retrato={versao:2,alunos:[...porId.values()],recursos,aulas:[...unicas.values()],excecoesAgenda:[],configuracoesUnidades:{}};
+  retratoGuardado={respostas,retrato};return copiaRetrato(retrato);
  }
  const leitor=estado=>servicoOperador({ler:async()=>estado,...negado},op);
  const base=servicoOperador({ler,...negado},op);
@@ -362,6 +415,9 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
  }
  return {...base,
   identidade:op,senhaPeloServidor:true,
+  // 19/11/2026: avisa quando a releitura em segundo plano trouxe dados diferentes (a tela visível redesenha). Devolve o
+  // cancelamento da assinatura.
+  aoMudarDados(f){ouvintesMudanca.add(f);return ()=>ouvintesMudanca.delete(f);},
   // 13/11/2026: o "Meu perfil" editável (o Master): os dados de quem está logado, o CPF de acesso e a foto de identificação.
   async meuPerfil(){const me=await chamar(Get('equipe/me'));return {nome:me.nome||'',email:me.email||'',telefone:me.telefone||'',cpf:digitos(me.cpf)||'',temFoto:!!me.temFoto,emailConfirmado:me.emailConfirmado!==false};},
   async salvarMeuPerfil(d){await chamar(Put('equipe/me',{nome:String(d.nome||'').trim(),telefone:digitos(d.telefone)||'',email:String(d.email||'').trim()||null,senhaAtual:d.senhaAtual||null,cpf:d.cpf==null?null:(digitos(d.cpf)||'')}));},
@@ -372,8 +428,10 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   // ---- leituras
   consultar:base.consultar,
   async estado(){
-   const e=permitido(await ler());let auditoria=[];
-   if(master&&op.permissoes.includes('auditoria')){const hoje=hojeBrasil();auditoria=adaptarAuditoria(await opcional(GetCache(ComParams('auditoria',{de:somarDias(hoje,-30),ate:hoje,pagina:1,tamanho:100})),[]));}
+   // 19/11/2026: a auditoria do Master sai junto com a leitura, e não depois dela.
+   const hoje=hojeBrasil(),comAuditoria=master&&op.permissoes.includes('auditoria');
+   const [lido,registros]=await Promise.all([ler(),comAuditoria?opcional(GetCache(ComParams('auditoria',{de:somarDias(hoje,-30),ate:hoje,pagina:1,tamanho:100}),SWR),[]):null]);
+   const e=permitido(lido),auditoria=comAuditoria?adaptarAuditoria(registros):[];
    return {responsaveis:[],alunos:e.alunos,recursos:e.recursos,aulas:e.aulas,excecoesAgenda:[],configuracoesUnidades:{},auditoria};
   },
   async ficha(id){return leitor(await lerComAluno(id)).ficha(id);},
@@ -466,8 +524,12 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async arquivoContrato(id){return chamar(Get(`alunos/${id}/contrato/arquivo`,{binario:true}));},
   // 09/11/2026: "Meus documentos" do aluno (a ficha anexa; o aluno vê na conta dele).
   async documentosAluno(id){const r=await chamar(Get(`alunos/${id}/documentos`));return Array.isArray(r)?r:[];},
-  async anexarDocumentoAluno(id,{categoria,titulo,paraTodos,arquivo}){regras.autorizar(op,'anotar');if(!arquivo?.size)throw new Error('Escolha o arquivo (PDF, JPG ou PNG).');
+  // 22/11/2026 (tarefa 13): agendamentoDaProva = "Data de agendamento da prova": a data e o PDF são obrigatórios.
+  async anexarDocumentoAluno(id,{categoria,titulo,paraTodos,arquivo,agendamentoDaProva=false,dataProva='',horaProva=''}){regras.autorizar(op,'anotar');
+   if(agendamentoDaProva){if(!/^\d{4}-\d{2}-\d{2}$/.test(dataProva||''))throw new Error('Informe a data da prova.');if(!arquivo?.size)throw new Error('Anexe o PDF do agendamento da prova.');if(!/\.pdf$/i.test(arquivo.name||'')||(arquivo.type&&arquivo.type!=='application/pdf'))throw new Error('Nesta opção, envie o agendamento em PDF.');}
+   if(!arquivo?.size)throw new Error('Escolha o arquivo (PDF, JPG ou PNG).');
    const corpo=new FormData();corpo.append('arquivo',arquivo,arquivo.name||'documento');corpo.append('categoria',String(categoria));if(titulo)corpo.append('titulo',titulo);corpo.append('paraTodos',paraTodos?'true':'false');
+   if(agendamentoDaProva){corpo.append('agendamentoDaProva','true');corpo.append('dataProva',dataProva);if(horaProva)corpo.append('horaProva',String(horaProva).slice(0,5));}
    return chamar(Post(`alunos/${id}/documentos`,corpo));},
   async arquivoDocumentoAluno(id,documentoId){return chamar(Get(`alunos/${id}/documentos/${documentoId}/arquivo`,{binario:true}));},
   async removerDocumentoAluno(id,documentoId){regras.autorizar(op,'anotar');await chamar(Post(`alunos/${id}/documentos/${documentoId}/remover`,{}));},
@@ -498,16 +560,22 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async atendimentoChat(){return chamar(Get('equipe/atendimento'));},
   async definirAtendimentoChat(d){return chamar(Put('equipe/atendimento',d));},
   // Fase 7 (4.2): o relatório diário do SIT (as 2 primeiras aulas de cada aluno marcadas no dia) e o "Lançado no SIT".
-  async relatorioSit(data){return chamar(Get(ComParams('agenda/relatorio-sit',{data:data||undefined})));},
+  // 18/11/2026 (tarefa 15): o painel de BI do Início da Gerência, da unidade atendida (null = rota ainda não publicada).
+  async painelGerencia(f={}){exigirCapacidade(op,'relatorios');return opcional(Get(ComParams('painel/gerencia',{dias:f.dias??30,categoria:f.categoria||undefined,unidadeId:u.guid(op.unidadeConsulta||op.unidade)||undefined})));},
+  // 06/12/2026 (pedido do João): a ocupação por hora, por unidade do escopo e geral (a conta e o escopo são da API).
+  // f: inicio, fim, categoria (A, B ou D; sem ela, B) e unidade (chave do catálogo; vazia = todas). null = rota ausente.
+  async ocupacaoPorHora(f={}){exigirCapacidade(op,'relatorios');return opcional(Get(ComParams('relatorios/ocupacao-por-hora',{de:f.inicio,ate:f.fim,categoria:NUMERO[f.categoria||'B'],unidadeId:f.unidade?u.guid(f.unidade):undefined})));},
+  // 19/11/2026: o contador do menu e o cartão do SIT pedem o mesmo dia: um pedido só (10 s; o lançamento descarta o cache).
+  async relatorioSit(data){return chamar(GetCache(ComParams('agenda/relatorio-sit',{data:data||undefined}),CURTA));},
   // 16/11/2026: os dias do período com aulas do SIT (total, lançadas e pendentes), para o calendário da tela.
-  async diasSit(de,ate){return chamar(Get(ComParams('agenda/relatorio-sit/dias',{de:de||undefined,ate:ate||undefined})));},
+  async diasSit(de,ate){return chamar(GetCache(ComParams('agenda/relatorio-sit/dias',{de:de||undefined,ate:ate||undefined}),CURTA));},
   async lancarSit(agendamentoId){return chamar(Post(`agenda/relatorio-sit/${agendamentoId}/lancamento`,{}));},
   async desfazerSit(agendamentoId){return chamar(Delete(`agenda/relatorio-sit/${agendamentoId}/lancamento`));},
   // Fase 6 (3.4): o PDF do agendamento da prova (o aluno recebe no app), o dia de prova e o veículo da prova.
   async anexarAgendamentoProva(id,tentativaId,arquivo){if(!arquivo?.size)throw new Error('Escolha o PDF do agendamento.');const corpo=new FormData();corpo.append('arquivo',arquivo,arquivo.name||'agendamento.pdf');await chamar(Post(`alunos/${id}/provas/${tentativaId}/agendamento`,corpo));},
   async agendamentoProva(id,tentativaId){return chamar(Get(`alunos/${id}/provas/${tentativaId}/agendamento`,{binario:true}));},
   async diasProva(f={}){return lista(await chamar(Get(ComParams('agenda/provas',Object.fromEntries(Object.entries(f).filter(([,v])=>v))))));},
-  async definirDiaProva(data,{maxManha,maxTarde}){const n=v=>v===''||v==null?null:Number(v);return chamar(Put(`agenda/provas/${data}`,{maxManha:n(maxManha),maxTarde:n(maxTarde)}));},
+  async definirDiaProva(data,{maxManha,maxTarde,motoristaId,veiculoId}){const n=v=>v===''||v==null?null:Number(v);return chamar(Put(`agenda/provas/${data}`,{maxManha:n(maxManha),maxTarde:n(maxTarde),motoristaId:motoristaId||null,veiculoId:veiculoId||null}));},
   async reservarVeiculoProva(data,veiculoId){return chamar(Post(`agenda/provas/${data}/veiculos`,{veiculoId}));},
   async liberarVeiculoProva(data,veiculoId){return chamar(Delete(`agenda/provas/${data}/veiculos/${veiculoId}`));},
   // 18/11/2026: exclui o dia de prova vazio (sem aluno, veículo e instrutor).
@@ -575,7 +643,7 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
    if(Object.hasOwn(d,'novaUnidade')&&(d.novaUnidade||'')!==(r.unidade||'')){if(op.nivel<2)throw new Error('Somente a Gerência e o Master alteram a unidade do instrutor.');if(!r.vinculoId)throw new Error('Instrutor sem vínculo com a autoescola.');
     await chamar(Put('vinculos/'+r.vinculoId+'/unidades',{unidadeIds:d.novaUnidade?[u.guid(d.novaUnidade)]:[]}));}
    // 11/11/2026: "ativo" só quando a tela muda a situação (o r.ativo daqui vem dos documentos e desativava o vínculo).
-   await chamar(Put(`motoristas/${id}/pela-autoescola`,{nome:String(d.nome??r.nome).trim(),categorias:categoriasId(d.categoria??r.categorias.join('')),ativo:d.ativo??null,justificativa:d.justificativa||null,...documentosInstrutor(d)}));
+   await chamar(Put(`motoristas/${id}/pela-autoescola`,{nome:String(d.nome??r.nome).trim(),categorias:categoriasId(d.categoria??r.categorias.join('')),ativo:d.ativo??null,justificativa:d.justificativa||null,...documentosInstrutor(d),...contatoInstrutor(d,r)}));
    if(r.vinculoId)await chamar(Put(`vinculos/${r.vinculoId}/operacao`,{horarioAlmoco:d.alterarAlmoco?ALMOCO_LEGADO[d.horarioAlmoco]||d.horarioAlmoco:ALMOCO_LEGADO[r.horarioAlmoco]||r.horarioAlmoco,jornadaInicio:d.inicio??r.disponibilidade?.[1]?.[0]?.inicio??null,jornadaFim:d.fim??r.disponibilidade?.[1]?.[0]?.fim??null,disponivel:d.disponivel??r.disponivel,observacoes:String(d.observacoes??r.observacoes??'').trim()}));
    // 12/11/2026: o "Veículo" do Editar instrutor (não é fixo). Solta os outros veículos dele (com aula marcada, a API recusa e
    // nada muda naquele veículo) e liga o escolhido (a API leva junto as aulas futuras dele). Vai por último: o resto já foi salvo.
@@ -712,18 +780,43 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   // Fase 3: só a Gerência cancela; a Recepção pede a substituição e marca a falta com ônus.
   async substituirAluno(id,{novoAlunoId,motivo,credito}){return chamar(Post(`agendamentos/${id}/substituir`,{novoAlunoId:novoAlunoId||null,motivo:String(motivo||'').trim(),credito}));},
   async solicitarSubstituicao(id,{novoAlunoId,motivo}){return chamar(Post(`agendamentos/${id}/solicitar-substituicao`,{novoAlunoId:novoAlunoId||null,motivo:String(motivo||'').trim()}));},
-  async substituicoes(status){return lista(await chamar(Get(ComParams('agenda/substituicoes',status?{status}:{}))));},
+  // 19/11/2026: a home e o cartão de substituições pediam a mesma lista 3 vezes na entrada: um pedido só (10 s).
+  async substituicoes(status){return [...lista(await chamar(GetCache(ComParams('agenda/substituicoes',status?{status}:{}),CURTA)))];},
   async decidirSubstituicao(id,{aprovar,resposta,credito}){return chamar(Post(`agenda/substituicoes/${id}/decisao`,{aprovar:aprovar===true,resposta:String(resposta||'').trim()||null,credito:credito||null}));},
   async faltaComOnus(id,motivo){await chamar(Post(`agendamentos/${id}/falta-com-onus`,{motivo:String(motivo||'').trim()||null}));},
   // Fase 2: status do veículo, manutenção, preventiva e realocação dos alunos.
   async alterarStatusVeiculo(id,{status,descricao:texto,previsao,km}){await chamar(Put(`veiculos/${id}/status`,{status:Number(status),descricao:String(texto||'').trim(),previsaoConclusao:previsao||null,km:km===''||km==null?null:Number(km)}));},
   async registrarAndamento(id,{texto,previsao}){await chamar(Post(`veiculos/${id}/manutencao/andamento`,{texto:String(texto||'').trim(),previsaoConclusao:previsao||null}));},
+  // 18/11/2026 (tarefa 17): "Pendência resolvida" (Gerência e Master), com a observação do que foi feito.
+  async resolverPendencia(id,observacao){return chamar(Post(`veiculos/${id}/pendencia-resolvida`,{observacao:String(observacao||'').trim()}));},
   async configurarPreventiva(id,d){const n=v=>v===''||v==null?null:Number(v);await chamar(Put(`veiculos/${id}/preventiva`,{dias:n(d.dias),km:n(d.km),ultimaEm:d.ultimaEm||null,ultimaKm:n(d.ultimaKm),kmAtual:n(d.kmAtual)}));},
   async manutencoes(id){return lista(await chamar(Get(`veiculos/${id}/manutencoes`)));},
   // 4.2: preventiva programada (janela com data e hora) e o painel das manutenções da frota.
   async programarPreventiva(id,{inicio,fim,motivo}){return chamar(Post(`veiculos/${id}/manutencao/programada`,{inicio:inicio||null,fim:fim||null,motivo:String(motivo||'').trim()}));},
   async cancelarProgramada(id,programacaoId){await chamar(Post(`veiculos/${id}/manutencao/programada/${programacaoId}/cancelar`,{}));},
-  async painelManutencoes(filtro={}){return lista(await chamar(Get(ComParams('agenda/manutencoes',{veiculoId:filtro.veiculoId||undefined,incluirConcluidas:filtro.incluirConcluidas?true:undefined}))));},
+  // 06/12/2026 (4.2 do Adriano): os filtros do painel (unidade, status do veículo, tipo e situação) vão para a API.
+  async painelManutencoes(filtro={}){return lista(await chamar(Get(ComParams('agenda/manutencoes',{veiculoId:filtro.veiculoId||undefined,incluirConcluidas:filtro.incluirConcluidas?true:undefined,
+   unidadeId:filtro.unidade?guidDaUnidade(u,filtro.unidade):undefined,status:filtro.status?Number(filtro.status):undefined,tipo:filtro.tipo?Number(filtro.tipo):undefined,situacao:filtro.situacao||undefined}))));},
+  // 18/11/2026 (tarefa 19): o Master cadastra a unidade (nome e endereço) e leva instrutores e veículos para ela (tudo ou
+  // nada na API). As cidades são as já gravadas (ES). 04/12/2026: com pontoCarroNaUnidade, a unidade já nasce com o ponto
+  // de encontro de carro no endereço dela (sem ele, o aluno de carro da unidade não agenda); os outros pontos ficam no
+  // menu da unidade (pontosDeEncontro abaixo).
+  async cidadesUnidade(){return lista(await chamar(Get(ComParams('cidades',{uf:32}))));},
+  async cadastrarUnidade(d){if(!master)throw new Error('Somente o Master cadastra unidades.');
+   const r=await chamar(Post('unidades',{nome:String(d.nome||'').trim(),endereco:enderecoDoFormulario(d),locais:d.pontoCarroNaUnidade?[{categoria:NUMERO.B,usarEnderecoDaUnidade:true,endereco:null}]:[]}));
+   return r?.id??r?.Id;},
+  // 04/12/2026 (ponta solta da tarefa 19): os pontos de encontro de cada unidade (vêm no GET unidades, por chave do
+  // catálogo) e o cadastro, a troca de endereço e a exclusão (unidades/{id}/locais-aula; a API confere a permissão).
+  async pontosDeEncontro(){const m=new Map();for(const x of lista(await chamar(GetCache(ROTA_UNIDADES)))){const k=u.chave({id:x.id,nome:x.nome});if(k)m.set(k,(x.locais||[]).map(adaptarPontoDeEncontro));}return m;},
+  async cadastrarPontoDeEncontro(unidade,d){if(!master)throw new Error('Somente o Master altera os pontos de encontro.');
+   return chamar(Post(`unidades/${guidDaUnidade(u,unidade)}/locais-aula`,{categoria:NUMERO[d.categoria]??null,diaSemana:Number(d.dia)||null,...corpoPontoDeEncontro(d)}));},
+  async substituirPontoDeEncontro(unidade,id,d){if(!master)throw new Error('Somente o Master altera os pontos de encontro.');
+   return chamar(Post(`unidades/${guidDaUnidade(u,unidade)}/locais-aula/${id}/substituir`,{...corpoPontoDeEncontro(d),motivo:String(d.motivo||'').trim()||null}));},
+  async excluirPontoDeEncontro(unidade,id){if(!master)throw new Error('Somente o Master altera os pontos de encontro.');
+   await chamar(Delete(`unidades/${guidDaUnidade(u,unidade)}/locais-aula/${id}`));},
+  async realocarNaUnidade(unidade,{instrutores=[],veiculos=[],manter=true,justificativa=''}={}){if(!master)throw new Error('Somente o Master realoca instrutores e veículos entre as unidades.');
+   const id=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(unidade))?String(unidade):u.guid(unidade);
+   return chamar(Post(`unidades/${id}/realocacao`,{motoristaIds:instrutores,veiculoIds:veiculos,manterUnidadeAtual:!!manter,justificativa:String(justificativa||'').trim()||null}));},
   async previaRealocacao(d){return chamar(Post('agenda/realocacoes/previa',corpoRealocacao(d)));},
   async realocar(d){return chamar(Post('agenda/realocacoes',corpoRealocacao(d)));},
   // 17/11/2026: cancelarAulas fecha o dia mesmo com aula marcada (a API cancela com o crédito devolvido e avisa os alunos);

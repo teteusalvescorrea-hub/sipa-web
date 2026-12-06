@@ -103,3 +103,10 @@ main:has(#conversa-recepcao.chat-wa) > header.profile-header{border-bottom:0!imp
 
 /* 17/11/2026: a rolagem da conversa não passa para a página ao chegar no fim. */
 .conversa-lista{overscroll-behavior:contain}
+/* 18/11/2026: "Reagendar esta aula" no aviso automático sobre uma aula (à esquerda dos botões). */
+.mensagem-dialog footer .mensagem-reagendar{margin-right:auto;display:inline-flex;align-items:center;padding:10px 16px;border:1px solid #1769ab;border-radius:8px;color:#12578f;background:transparent;font-weight:600;text-decoration:none}
+.mensagem-dialog footer .mensagem-reagendar:hover{background:#edf5fc}
+.mensagem-dialog footer .mensagem-reagendar:focus-visible{outline:3px solid #2388d9;outline-offset:2px}
+html[data-theme=dark] .mensagem-dialog footer .mensagem-reagendar{color:#9fd0ff;border-color:#4ea3e6}
+html[data-theme=dark] .mensagem-dialog footer .mensagem-reagendar:hover{background:#20384f}
+@media (max-width:480px){.mensagem-dialog footer .mensagem-reagendar{margin-right:0;width:100%;justify-content:center;box-sizing:border-box}}

@@ -60,29 +60,8 @@ const destinos = Object.freeze({ Aluno: destino("aluno/html/dashboard.html"), Mo
 const paineisEquipe = Object.freeze({ operador: [1, destino("nivel-1-operador/html/operador-cfc.html")], gerencia: [2, destino("nivel-2-gerencia/html/gerencia.html")], master: [3, destino("nivel-3-master/html/master.html")] });
 const emailValido = valor => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor);
 
-// Senha provisória (deveTrocarSenha): o login não devolve token. Pede a nova
-// senha aqui mesmo e troca por POST /api/usuarios/trocar-senha-provisoria (M3).
-function pedirNovaSenha(trocar, minimo) {
-    return new Promise(resolve => {
-        const d = document.createElement("dialog"); d.className = "login-provisoria"; d.setAttribute("aria-labelledby", "provisoria-titulo");
-        d.innerHTML = '<form method="dialog" novalidate><h2 id="provisoria-titulo">Crie sua senha</h2><p>Sua senha atual é provisória. Escolha uma nova senha com pelo menos ' + minimo + ' caracteres.</p><label for="provisoria-nova">Nova senha</label><input type="password" id="provisoria-nova" autocomplete="new-password" maxlength="100" required><label for="provisoria-confirmacao">Confirme a nova senha</label><input type="password" id="provisoria-confirmacao" autocomplete="new-password" minlength="8" maxlength="128" required><p data-provisoria-erro role="alert"></p><footer><button type="button" data-provisoria-cancelar>Cancelar</button><button type="submit" data-provisoria-salvar>Salvar e entrar</button></footer></form>';
-        const nova = d.querySelector("#provisoria-nova"), confirmacao = d.querySelector("#provisoria-confirmacao"), erro = d.querySelector("[data-provisoria-erro]"), salvar = d.querySelector("[data-provisoria-salvar]");
-        let resultado = null, ocupado = false;
-        d.querySelector("[data-provisoria-cancelar]").onclick = () => d.close();
-        d.addEventListener("cancel", e => { if (ocupado) e.preventDefault(); });
-        d.querySelector("form").onsubmit = async e => {
-            e.preventDefault(); if (ocupado) return;
-            if (nova.value.length < minimo) { erro.textContent = "A nova senha precisa ter pelo menos " + minimo + " caracteres."; nova.focus(); return; }
-            if (nova.value !== confirmacao.value) { erro.textContent = "A confirmação não corresponde à nova senha."; confirmacao.focus(); return; }
-            ocupado = true; salvar.disabled = true; erro.textContent = "";
-            try { resultado = await trocar(nova.value); d.close(); }
-            catch (falha) { erro.textContent = falha?.erros?.map(x => x?.mensagem || x).join(" ") || falha?.message || "Não foi possível salvar a nova senha."; }
-            finally { ocupado = false; salvar.disabled = false; }
-        };
-        d.addEventListener("close", () => { nova.value = confirmacao.value = ""; d.remove(); resolve(resultado); }, { once: true });
-        document.body.append(d); d.showModal(); nova.focus();
-    });
-}
+// Senha provisória (deveTrocarSenha): o login não devolve token. No aluno, a troca é no primeiro acesso com o código
+// do e-mail (js/primeiroAcesso.js, 18/11/2026): POST /api/usuarios/trocar-senha-provisoria/codigo e depois a troca.
 // Uma conta, vários perfis (decisão do João em 03/11): o mesmo CPF pode ser aluno e instrutor. O login pergunta com qual entrar.
 function escolherPerfil(perfis) {
     return new Promise(resolve => {
@@ -117,7 +96,7 @@ form.addEventListener("submit", async event => {
         if (!porEmail && !validarCPF(cpf.value)) { informar('Informe um CPF válido.', 'error', cpf); return; }
         if (!senha.value) { informar('Digite sua senha.', 'error', senha); return; }
         const identificacao = porEmail ? cpf.value.trim() : normalizarCPF(cpf.value);
-        const { login, trocarSenhaProvisoria } = await import("../shared/js/services/authService.js");
+        const { login, trocarSenhaProvisoria, pedirCodigoPrimeiroAcesso } = await import("../shared/js/services/authService.js");
         const { limparSessao } = await import('../shared/js/sessao.js');
         let resposta = await login(identificacao, senha.value), perfilEscolhido = null, novaSenhaCriada = null;
         if (!resposta?.token && resposta?.perfis?.length > 1) {
@@ -126,8 +105,21 @@ form.addEventListener("submit", async event => {
             resposta = await login(identificacao, senha.value, perfilEscolhido);
         }
         if (resposta?.deveTrocarSenha && !resposta.token) {
-            informar('Sua senha é provisória. Crie uma nova senha para continuar.', 'info');
-            resposta = await pedirNovaSenha(nova => (novaSenhaCriada = nova, trocarSenhaProvisoria(identificacao, senha.value, nova, perfilEscolhido)), 4); // 13/11/2026: mínimo de 4 caracteres para todos
+            // 18/11/2026: primeiro o código no e-mail; sem e-mail na conta, a Recepção resolve.
+            const primeiroAcesso = await import('./primeiroAcesso.js'), provisoria = senha.value;
+            const pedirCodigo = () => pedirCodigoPrimeiroAcesso(identificacao, provisoria, perfilEscolhido);
+            let envio;
+            try { envio = await pedirCodigo(); }
+            catch (falha) {
+                limparSessao();
+                if (primeiroAcesso.semEmail(falha)) { informar(primeiroAcesso.MENSAGEM_SEM_EMAIL, 'info'); return; }
+                throw falha;
+            }
+            informar('Primeiro acesso: confirme o código enviado ao seu e-mail e crie sua senha.', 'info');
+            resposta = await primeiroAcesso.abrirPrimeiroAcesso({
+                envio, reenviar: pedirCodigo, minimo: 4, // 13/11/2026: mínimo de 4 caracteres para todos
+                trocar: (codigo, nova) => (novaSenhaCriada = nova, trocarSenhaProvisoria(identificacao, provisoria, nova, perfilEscolhido, codigo)),
+            });
             // Conta com dois perfis: a senha já foi trocada; falta escolher com qual perfil entrar.
             if (!resposta?.token && resposta?.perfis?.length > 1 && novaSenhaCriada) {
                 perfilEscolhido = await escolherPerfil(resposta.perfis);
@@ -140,7 +132,9 @@ form.addEventListener("submit", async event => {
         // O perfil da conta decide a tela: equipe pelo painel do papel (equipe/me), aluno e instrutor pelo perfil do token.
         if (perfil === 'Autoescola') {
             const { Get } = await import('../shared/js/api.js');
-            const membro = await Get('equipe/me'), painel = membro?.painel?.valor ?? membro?.painel ?? null;
+            // 19/11/2026 (desempenho): o equipe/me fica na sessão por 60 s e o painel o reaproveita, sem pedir de novo.
+            const [membro, preCarga] = await Promise.all([Get('equipe/me'), import('../shared/js/preCargaEquipe.js').catch(() => null)]), painel = membro?.painel?.valor ?? membro?.painel ?? null;
+            preCarga?.guardarEquipeMe(membro);
             const url = Object.values(paineisEquipe).find(([nivel]) => nivel === painel)?.[1];
             if (!url) { limparSessao(); informar('Sua conta não tem um painel administrativo liberado. Fale com o Master.', 'info'); return; }
             redirecionando = true; informar("Login realizado. Abrindo seu painel…", "success");

@@ -2,6 +2,7 @@
 // "Lançado no SIT". A API guarda quem confirmou e quando. 10/11/2026: cada aula numa linha-cartão (aluno, ordem e
 // categoria; dia, instrutor, veículo e unidade) com o botão de lançado à direita, a barra de progresso e os filtros
 // Todas, Pendentes e Lançadas. O ônibus (D) mostra todas as aulas e o progresso até o mínimo de 10 lançamentos.
+// 18/11/2026: agrupado por aluno (nome e categorias com o mínimo e o já lançado); as aulas ficam no cartão, ao expandir.
 import {el,campo,entrada} from './uiOperador.js';
 import {formatarData,hojeBrasil,somarDias} from '../../../shared/js/calendario.js';
 import {formatarCpf} from '../../../shared/js/formatacao.js';
@@ -11,6 +12,22 @@ const dataHora=iso=>iso?formatarData(String(iso).slice(0,10))+' '+hora(iso):'';
 const semana=iso=>{const d=String(iso||'').slice(0,10);return d?new Date(d+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'UTC',weekday:'short'}).replace('.',''):'';};
 const NOME_CATEGORIA={A:'Moto',B:'Carro',D:'Ônibus'};
 const FILTROS=[['todas','Todas'],['pendentes','Pendentes'],['lancadas','Lançadas']];
+
+// 18/11/2026 (tarefa 9): agrupado por aluno, sem repetir o nome. Cada aluno num cartão com as categorias, o mínimo de
+// cada uma no SIT (A e B: 2; ônibus/D: 10) e quanto já foi lançado; o lançamento continua por aula, ao expandir o aluno.
+export const minimoSitDe=c=>c==='D'?10:2;
+const rotuloCategoria=c=>'Categoria '+c+(NOME_CATEGORIA[c]?' · '+NOME_CATEGORIA[c]:'');
+export function agruparSitPorAluno(itens=[]){
+ const grupos=new Map();
+ for(const i of itens){const k=String(i.alunoId||i.aluno);if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(i);}
+ return [...grupos].map(([chave,aulas])=>({chave,aulas,pendentes:aulas.filter(i=>!i.lancado).length,
+  categorias:[...new Set(aulas.map(i=>i.categoria))].map(categoria=>{
+   const daCat=aulas.filter(i=>i.categoria===categoria),minimo=Number(daCat[0].minimoSit)||minimoSitDe(categoria);
+   // LancadasNoSit vem da API (em qualquer dia); a API antiga não manda, então conta as lançadas da lista.
+   const lancadas=Math.max(Number(daCat[0].lancadasNoSit)||0,daCat.filter(i=>i.lancado).length);
+   return {categoria,minimo,lancadas,ok:lancadas>=minimo};
+  })}));
+}
 
 export function cartaoSit(servico,{aoMudar}={}){
  const card=el('section',undefined,'op-card op-sit');card.dataset.opRelatorioSit='';
@@ -25,7 +42,7 @@ export function cartaoSit(servico,{aoMudar}={}){
  const rotuloCal=el('span','Dias com pendência'),contaCal=el('span','','op-sit-cal-conta');contaCal.hidden=true;abrirCal.append(rotuloCal,contaCal);
  const barraDia=el('div',undefined,'op-sit-barra-dia');barraDia.append(campoDia,buscar,abrirCal);
  const calendario=el('div',undefined,'op-sit-cal');calendario.hidden=true;calendario.dataset.opSitCal='';
- card.append(el('h2','Lançamento no SIT'),el('p','Aulas agendadas no dia escolhido (padrão: ontem). Só as 2 primeiras aulas de cada aluno; remarcações não aparecem. No ônibus aparecem todas (mínimo de 10 lançamentos no SIT).','op-help'),barraDia,calendario,resumo,filtros,corpo);
+ card.append(el('h2','Lançamento no SIT'),el('p','Alunos que agendaram aulas no dia escolhido (padrão: ontem). Mínimo no SIT: 2 aulas na categoria A e 2 na B; no ônibus (D), 10. Abra o aluno para marcar cada aula lançada.','op-help'),barraDia,calendario,resumo,filtros,corpo);
  let itens=[],filtro='todas';
 
  // O calendário: um mês por vez, com os dias do mês consultados na API (cache por mês; limpo ao lançar ou desfazer).
@@ -77,13 +94,11 @@ export function cartaoSit(servico,{aoMudar}={}){
  // Lançou ou desfez: o calendário e a contagem de dias pendentes voltam a consultar a API.
  const atualizarPendencias=()=>{mesesCarregados.clear();contarPendentes();if(!calendario.hidden)desenharCalendario();};
 
+ const abertos=new Set();
  function linha(i){
   const li=el('li',undefined,'op-sit-item'+(i.lancado?' op-sit-lancado':''));li.dataset.opSit=i.agendamentoId;
   const info=el('div',undefined,'op-sit-info'),topo=el('div',undefined,'op-sit-topo');
-  topo.append(el('strong',i.aluno,'op-sit-aluno'),el('span',i.ordem+'ª aula','op-sit-ordem'),el('span','Categoria '+i.categoria+(NOME_CATEGORIA[i.categoria]?' · '+NOME_CATEGORIA[i.categoria]:''),'op-sit-cat'));
-  // Ônibus: quantas aulas do aluno já foram lançadas no SIT, até o mínimo.
-  if(i.minimoSit){const ok=i.lancadasNoSit>=i.minimoSit;topo.append(el('span',ok?'✓ Mínimo de '+i.minimoSit+' no SIT atingido':i.lancadasNoSit+' de '+i.minimoSit+' lançadas no SIT','op-sit-minimo'+(ok?' ok':'')));}
-  if(i.cpf)topo.append(el('span','CPF '+formatarCpf(i.cpf),'op-sit-cpf'));
+  topo.append(el('span',i.ordem+'ª aula','op-sit-ordem'),el('span',rotuloCategoria(i.categoria),'op-sit-cat'));
   info.append(topo,el('p',[semana(i.inicio)+' '+dataHora(i.inicio),i.instrutor,i.veiculo,i.unidade].filter(x=>x&&String(x).trim()).join(' · '),'op-sit-detalhe'));
   const marca=el('input');marca.type='checkbox';marca.checked=i.lancado;marca.id='sit-'+i.agendamentoId;marca.dataset.opSitLancado='';marca.className='op-sit-check';
   const rotulo=el('label',undefined,'op-sit-marca');rotulo.htmlFor=marca.id;rotulo.append(marca,el('span',i.lancado?'Lançado no SIT':'Marcar como lançado'));
@@ -102,7 +117,31 @@ export function cartaoSit(servico,{aoMudar}={}){
   filtros.replaceChildren(...FILTROS.map(([id,texto])=>{const b=el('button',texto+' ('+contagem[id]+')');b.type='button';b.dataset.opSitFiltro=id;b.setAttribute('aria-pressed',String(filtro===id));b.onclick=()=>{filtro=id;desenhar();};return b;}));
   const visiveis=itens.filter(i=>filtro==='todas'||(filtro==='lancadas')===i.lancado);
   if(!visiveis.length){corpo.replaceChildren(el('p',filtro==='pendentes'?'Nenhuma aula pendente: tudo lançado.':'Nenhuma aula lançada ainda.','op-help'));return;}
-  const lista=el('ul',undefined,'op-sit-lista');lista.append(...visiveis.map(linha));corpo.replaceChildren(lista);
+  const lista=el('ul',undefined,'op-sit-lista');
+  for(const g of agruparSitPorAluno(itens)){const vis=g.aulas.filter(i=>visiveis.includes(i));if(vis.length)lista.append(cartaoAluno(g,vis));}
+  corpo.replaceChildren(lista);
+ }
+
+ function cartaoAluno(g,visiveisDoAluno){
+  const {chave,aulas,pendentes}=g,a=aulas[0],aberto=abertos.has(chave);
+  const li=el('li',undefined,'op-sit-grupo'+(pendentes?'':' op-sit-lancado'));li.dataset.opSitAluno=chave;
+  const cab=el('div',undefined,'op-sit-grupo-cab'),info=el('div',undefined,'op-sit-info'),topo=el('div',undefined,'op-sit-topo');
+  topo.append(el('strong',a.aluno,'op-sit-aluno'));if(a.cpf)topo.append(el('span','CPF '+formatarCpf(a.cpf),'op-sit-cpf'));
+  // Uma linha por categoria: o mínimo no SIT e quanto já foi lançado (em qualquer dia, vindo da API).
+  const cats=el('div',undefined,'op-sit-cats');
+  for(const {categoria:c,minimo,lancadas,ok} of g.categorias){
+   const linhaCat=el('div',undefined,'op-sit-cat-linha');linhaCat.dataset.opSitCategoria=c;
+   linhaCat.append(el('span',rotuloCategoria(c),'op-sit-cat'),el('span','mínimo de '+minimo+' aulas no SIT','op-sit-cat-min'),
+    el('span',(ok?'✓ ':'')+lancadas+' de '+minimo+' lançadas','op-sit-minimo'+(ok?' ok':'')));
+   cats.append(linhaCat);
+  }
+  info.append(topo,el('p',pendentes?'Agendou aulas que precisam ser lançadas no SIT ('+pendentes+' pendente'+(pendentes===1?'':'s')+').':'Aulas deste dia já lançadas no SIT.','op-sit-aviso'),cats);
+  const alternar=el('button',(aberto?'Ocultar aulas':'Ver aulas')+' ('+visiveisDoAluno.length+')','op-button op-button-outline op-sit-expandir');alternar.type='button';
+  alternar.dataset.opSitExpandir='';alternar.setAttribute('aria-expanded',String(aberto));
+  const aulasLista=el('ul',undefined,'op-sit-aulas');aulasLista.hidden=!aberto;aulasLista.id='sit-aulas-'+String(chave).replace(/[^\w-]/g,'');
+  alternar.setAttribute('aria-controls',aulasLista.id);aulasLista.append(...visiveisDoAluno.map(linha));
+  alternar.onclick=()=>{if(abertos.has(chave))abertos.delete(chave);else abertos.add(chave);const abre=abertos.has(chave);aulasLista.hidden=!abre;alternar.setAttribute('aria-expanded',String(abre));alternar.textContent=(abre?'Ocultar aulas':'Ver aulas')+' ('+visiveisDoAluno.length+')';};
+  cab.append(info,alternar);li.append(cab,aulasLista);return li;
  }
 
  async function carregar(){

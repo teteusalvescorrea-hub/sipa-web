@@ -2064,3 +2064,12 @@ body.login-page {
 .login-provisoria footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .login-provisoria button { padding: 10px 14px; border-radius: 10px; border: 1px solid #cbddec; background: #edf5fc; font: inherit; cursor: pointer; }
 .login-provisoria button[type="submit"] { background: #1f6fb2; border-color: #1f6fb2; color: #fff; }
+/* 18/11/2026: passo do código do primeiro acesso (aluno). */
+.login-provisoria section { display: grid; gap: 10px; }
+.login-provisoria section[hidden] { display: none; }
+.login-provisoria #provisoria-codigo { font-size: 20px; letter-spacing: 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.login-provisoria .login-provisoria-reenviar { justify-self: start; padding: 4px 0; border: 0; background: none; color: #1f6fb2; font-size: 13px; font-weight: 600; }
+.login-provisoria .login-provisoria-reenviar:disabled { color: #6b7c8f; cursor: default; }
+.login-provisoria [role="status"]:empty { display: none; }
+.login-provisoria [role="status"] { color: #1f6fb2; }
+.login-provisoria button:disabled { opacity: .7; cursor: default; }

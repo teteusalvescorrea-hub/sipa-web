@@ -1215,3 +1215,8 @@ html[data-sipa-theme=aluno][data-theme=dark] .category-evolution-dentro>.categor
 html[data-sipa-theme=aluno][data-theme=dark] .progress-agendamentos-prova{border-top-color:#2b4560}
 html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova{background:#16293d;border-color:#2b4560;color:#bfe0fb}
 html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova::before{background:#1b3248;color:#bfe0fb}
+/* 04/12/2026 (tarefa 13): com mais de uma prova futura, a mais próxima em destaque (borda forte e selo "Próxima"). */
+[data-sipa-aluno] .progress-pdf-prova.progress-pdf-prova-proxima{border-color:#1769aa;background:#eaf3fb;box-shadow:inset 3px 0 0 #1769aa}
+[data-sipa-aluno] .progress-pdf-prova-selo{flex:none;padding:2px 8px;border-radius:999px;background:#1769aa;color:#fff;font-size:11px;font-weight:700;line-height:1.4}
+html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova.progress-pdf-prova-proxima{background:#1b3248;border-color:#69a2ff;box-shadow:inset 3px 0 0 #69a2ff}
+html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova-selo{background:#69a2ff;color:#0f1d2c}

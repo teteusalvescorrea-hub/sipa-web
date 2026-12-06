@@ -178,7 +178,9 @@ export function editarInstrutor(estado,identidade,id,dados,instante=new Date()){
  autorizar(identidade,'editar-instrutor');
  const anterior=estado.recursos.find(r=>r.id===id&&r.tipo==='Instrutores');
  if(!anterior||!escopoPermitido(identidade,unidade(anterior.unidade))||unidade(dados.unidade||anterior.unidade)!==unidade(anterior.unidade))throw new Error('Instrutor fora do escopo de edição desta unidade.');
- if(Object.keys(dados).some(k=>!['nome','identificacao','categoria','unidade','inicio','fim','horarioAlmoco','ativo','disponivel','observacoes','alterarAlmoco','cpf'].includes(k)))throw new Error('Campo protegido na edição de instrutor.');
+ if(Object.keys(dados).some(k=>!['nome','identificacao','categoria','unidade','inicio','fim','horarioAlmoco','ativo','disponivel','observacoes','alterarAlmoco','cpf','email','telefone'].includes(k)))throw new Error('Campo protegido na edição de instrutor.');
+ // 18/11/2026 (tarefa 10): a identificação (código) do instrutor nunca muda: o valor enviado é ignorado.
+ dados={...dados,identificacao:anterior.identificacao};
  if(dados.ativo!=null&&typeof dados.ativo!=='boolean'||dados.disponivel!=null&&typeof dados.disponivel!=='boolean'||String(dados.observacoes||'').length>2000)throw new Error('Informe situação operacional e observações válidas.');
  const categoriaAnterior=anterior.categorias?.join(''),jornadaAnterior=anterior.disponibilidade?.[1]?.[0]||anterior.disponibilidadeSemanal?.find(f=>f.dia===1);
  const alterouJornada=dados.inicio!=null||dados.fim!=null;
@@ -186,7 +188,8 @@ export function editarInstrutor(estado,identidade,id,dados,instante=new Date()){
  // Reutiliza a validação de cadastro sem criar ID, apagar vínculos ou mudar a origem.
  if(dados.categoria!==categoriaAnterior&&['A','D'].includes(dados.categoria)&&unidade(anterior.unidade)!==(dados.categoria==='A'?'Vila Velha':'Cobilândia'))throw new Error('Categoria fora do escopo administrativo da unidade.');
  const validado=cadastrarRecurso({...estado,recursos:estado.recursos.filter(r=>r.id!==id)}, {...identidade,unidade:dados.categoria==='A'?'Vila Velha':dados.categoria==='D'?'Cobilândia':identidade.unidade,permissoes:[...identidade.permissoes,'cadastrar-recurso']},{...dados,unidade:dados.categoria==='A'?'Vila Velha':dados.categoria==='D'?'Cobilândia':identidade.unidade,tipo:'Instrutores',horarioAlmoco:dados.alterarAlmoco?dados.horarioAlmoco:anterior.horarioAlmoco||'11-12',operacoesCarro:dados.categoria.includes('B')?anterior.operacoesCarro||[]:[]},id).recursos.at(-1);
- const novo={...anterior,nome:validado.nome,identificacao:validado.identificacao,categorias:validado.categorias,ativo:dados.ativo,disponivel:dados.disponivel,observacoes:String(dados.observacoes||'').trim()};
+ const novo={...anterior,nome:validado.nome,identificacao:anterior.identificacao,categorias:validado.categorias,ativo:dados.ativo,disponivel:dados.disponivel,observacoes:String(dados.observacoes||'').trim(),
+  ...(dados.cpf!=null&&String(dados.cpf).replace(/\D/g,'')?{cpf:String(dados.cpf).replace(/\D/g,'')}:{}),...(dados.email!=null?{email:String(dados.email).trim()}:{}),...(dados.telefone!=null?{telefone:String(dados.telefone).replace(/\D/g,'')}:{})};
  if(dados.alterarAlmoco){if(!INTERVALOS_ALMOCO.some(([v])=>v===dados.horarioAlmoco))throw new Error('Selecione um dos cinco intervalos de almoço.');novo.horarioAlmoco=dados.horarioAlmoco;delete novo.intervaloAlmoco;}
  else if(dados.horarioAlmoco!==anterior.horarioAlmoco)throw new Error('Confirme explicitamente a alteração do almoço.');
  if(alterouJornada){

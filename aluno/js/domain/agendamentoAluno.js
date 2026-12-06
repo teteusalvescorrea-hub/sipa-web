@@ -13,7 +13,8 @@ export function parAutomaticoCategoriaD(categoria,pares=[]){
  return unicos.size===1?{...unicos.values().next().value}:null;
 }
 export const HORAS_AGENDAMENTO = Object.freeze(GRADE_CENTRO.semana.filter(h=>h!==12).map(h=>String(h).padStart(2,'0')+':00'));
-const unidades = UNIDADES_INSTITUCIONAIS.map(u => u.id);
+// 04/12/2026 (tarefa 19): as unidades são lidas na hora (a nova entra no catálogo depois do import).
+const unidades = () => UNIDADES_INSTITUCIONAIS.map(u => u.id);
 const lista = (valor, permitidos, nome) => {
     if (!Array.isArray(valor) || valor.some(v => !permitidos.includes(v))) throw new Error('Seleção inválida: '+nome+'.');
     return [...new Set(valor)];
@@ -21,7 +22,7 @@ const lista = (valor, permitidos, nome) => {
 export function normalizarPreferenciasAutomaticas(valor, registros = []) {
     if (!valor || !['A','B','D'].includes(valor.categoria)) throw new Error('Selecione a categoria.');
     const p = { categoria: valor.categoria,
-        unidades: lista((valor.unidades || []).map(normalizarChaveUnidade), unidades, 'unidades'),
+        unidades: lista((valor.unidades || []).map(normalizarChaveUnidade), unidades(), 'unidades'),
         dias: lista(valor.dias || [], [1,2,3,4,5,6], 'dias'),
         horarios: lista(valor.horarios || [], HORAS_AGENDAMENTO, 'horários'),
         quantidade: Number(valor.quantidade) };

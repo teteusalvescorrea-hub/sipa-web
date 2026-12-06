@@ -8,12 +8,11 @@ import {obterUnidadeInstitucional,pesquisaMapsUnidade} from '../../shared/js/cat
 import {STATUS,podeRegistrar,resumoInstrutor} from './dominio.js';
 import {agruparFaixas,resumoDoDia,proximaDoDia,aulaAtiva} from './agenda.js';
 import {painelDesempenho,aulasDaSemana,escalaEixo} from '../../shared/js/desempenhoInstrutor.js';
-import {garantirChecklist,montarSecaoChecklist,veiculoAtual} from './checklist.js';
+import {garantirChecklist,montarSecaoChecklist,veiculoAtual,disponiveis} from './checklist.js';
 import {montarChat,carregarCssChat} from '../../shared/components/chatWhats.js';
 import {secaoProvasDoDia,painelProvasHistorico} from './provasInstrutor.js';
 import {fonteInstrutor} from '../../shared/js/chatFontes.js';
 import {cartaoSenha} from '../../shared/components/alterarSenha.js';
-import {cartaoAvaliacoes} from './avaliacoesInstrutor.js';
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!=null)n.textContent=texto;if(classe)n.className=classe;return n;};
 const paths={car:'<path d="M5 17h14M6 17v2m12-2v2M4 13l2-5a2 2 0 0 1 1.9-1.4h8.2A2 2 0 0 1 18 8l2 5v4H4v-4Zm0 0h16M7.5 14.5h.01M16.5 14.5h.01"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',home:'<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3V10Z"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18m-12 4h1m4 0h1m-6 3h1m4 0h1"/>',history:'<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',checklist:'<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2.5h6V4M9 13l2 2 4-4"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',exit:'<path d="M10 4H4v16h6m4-12 4 4-4 4m-6-4h12"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',moon:'<path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',check:'<path d="m5 12 4 4L19 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3h.01"/>',left:'<path d="m14 5-7 7 7 7"/>',right:'<path d="m10 5 7 7-7 7"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>'};
 function icone(nome){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.classList.add('in-icon');s.innerHTML=paths[nome]||paths.info;return s;}
@@ -30,13 +29,16 @@ export async function montarPainel(root,servico,{aoSair}={}){
  // Fase 4: o veículo do dia. 10/11/2026: o checklist não abre mais sozinho ao entrar; o instrutor faz pela seção
  // "Checklist do veículo" (início e fim do dia).
  let estado=await servico.dados();
+ // 19/11/2026 (tarefa 18): a agenda do dia sai junto com a leitura do veículo de hoje (antes, uma depois da outra).
+ const agendaInicial=servico.agendaHoje();agendaInicial.catch(()=>{});
  let veiculoHoje=await veiculoAtual(servico,{instrutorId:estado.instrutor?.id});
  // 17/11/2026 (pedido do usuário): sem o veículo de hoje escolhido, a agenda não mostra as aulas (só o aviso para escolher).
  // Vale para quem tem veículo vinculado; sem nenhum, a agenda segue normal.
- let temVeiculos=false;if(!veiculoHoje&&servico.veiculosDoDia){try{temVeiculos=((await servico.veiculosDoDia())||[]).length>0;}catch{temVeiculos=false;}}
+ // 06/12/2026 (8.1 do Adriano): conta só o veículo disponível hoje (sem nenhum para escolher, a agenda segue normal).
+ let temVeiculos=false;if(!veiculoHoje&&servico.veiculosDoDia){try{temVeiculos=disponiveis(await servico.veiculosDoDia()).length>0;}catch{temVeiculos=false;}}
  // 16/11/2026: a aula escolhida na agenda (o clique no nome do aluno) para registrar presença ou falta no quadro da direita.
  let aulaEscolhida=null;
- let secao=['inicio','agenda','historico','checklist','mensagens','perfil'].includes(location.hash.slice(1))?location.hash.slice(1):'inicio',agendaAtual=await servico.agendaHoje(),filtro='dia',diasDesempenho=30,cadastros=servico.cadastrosLocais?await servico.cadastrosLocais():[];
+ let secao=['inicio','agenda','historico','checklist','mensagens','perfil'].includes(location.hash.slice(1))?location.hash.slice(1):'inicio',agendaAtual=await agendaInicial,filtro='dia',diasDesempenho=30,cadastros=servico.cadastrosLocais?await servico.cadastrosLocais():[];
  const consultaHistorico={mes:null,periodo:null,aberto:false,inicio:'',fim:'',pagina:1,situacao:'todas'};
  const vida=new AbortController(),signal=vida.signal;root.replaceChildren();root.className='in-shell';
  const side=el('aside',null,'in-sidebar');side.id='in-sidebar';side.setAttribute('aria-label','Navegação do Instrutor');const fecharGaveta=botao('',()=>fecharMenu(true),'in-icon-button in-drawer-close');fecharGaveta.append(icone('close'));fecharGaveta.setAttribute('aria-label','Fechar menu');side.append(fecharGaveta,marca());const nav=el('nav');nav.setAttribute('aria-label','Menu do Instrutor');nav.append(el('p','Menu','in-nav-label'));
@@ -108,10 +110,8 @@ export async function montarPainel(root,servico,{aoSair}={}){
   const pendente=kpi('Aguardando registro',String(p.aguardandoRegistro),p.aguardandoRegistro?'Aulas passadas sem realizada ou falta':'Nenhuma aula pendente','aguardando');if(p.aguardandoRegistro)pendente.querySelector('small').prepend(icone('info'));
   const graficos=el('div',null,'in-charts');
   function cartao(titulo,texto,corpo){const c=el('section',null,'in-card in-chart');c.append(el('h3',titulo),el('p',texto,'in-chart-hint'),corpo);graficos.append(c);}
-  // 17/11/2026 (pedido do usuário): no lugar de "Aulas por semana", o painel das avaliações do instrutor (média em
-  // estrelas, quantidades, distribuição, tags e comentários; tudo anônimo), para ele acompanhar a performance.
-  if(servico.minhasAvaliacoes)graficos.append(cartaoAvaliacoes(servico));
-  else cartao('Aulas por semana','Realizadas e faltas dos alunos',graficoSemanas(p.semanas));
+  // 18/11/2026 (tarefa 8): as avaliações saíram do painel do instrutor (só Gerência e Master); volta "Aulas por semana".
+  cartao('Aulas por semana','Realizadas e faltas dos alunos',graficoSemanas(p.semanas));
   bloco.append(topo,kpis,graficos);return bloco;
  }
  // Barras empilhadas (realizadas embaixo, faltas em cima) redesenhadas na largura real, sem texto escalado.
@@ -190,6 +190,8 @@ export async function montarPainel(root,servico,{aoSair}={}){
  for(const item of agruparFaixas(faixas,aulas)){const linha=el('div',null,'in-time-slot'),varias=item.faixas.length>1;linha.dataset.horario=item.inicio;if(varias)linha.dataset.ate=item.ate;const tempo=el('time',item.inicio,'in-slot-time');tempo.dateTime=dia+'T'+item.inicio+':00-03:00';const conteudoFaixa=el('div',null,'in-slot-content');
  // 17/11/2026 (pedido do usuário): como na agenda da Recepção, o almoço é a célula toda cinza com "Horário de almoço".
  if(item.tipo==='pausa'){const almoco=/almo[çc]o/i.test(item.motivo||'')&&!/não configurado/i.test(item.motivo||''),motivo=almoco?'Horário de almoço':item.motivo||'Fora do expediente';linha.classList.add('in-blocked');if(almoco)linha.classList.add('in-almoco');conteudoFaixa.setAttribute('aria-label',motivo+(varias?' até '+item.ate:''));conteudoFaixa.append(el('small',motivo+(varias?' · até '+item.ate:'')));}
+ // 18/11/2026 (tarefa 12): a faixa vaga que já passou fica inativa (apagada, sem texto), só com a dica no title.
+ else if(item.tipo==='livre'&&(dia<agora.slice(0,10)||(dia===agora.slice(0,10)&&agora.slice(11,16)>=item.fim))){linha.classList.add('in-free','in-inativo');linha.title='Horário passado';linha.dataset.inativo='';conteudoFaixa.setAttribute('aria-label','Horário passado');}
  else if(item.tipo==='livre'){linha.classList.add('in-free');conteudoFaixa.append(el('small','Sem aluno nesse horário'+(varias?' · até '+item.ate:'')));}
  else{const grupo=item.aulas;if(grupo.length===1)conteudoFaixa.append(bloco(grupo[0]));else{const ver=botao(grupo.length+' registros neste horário',()=>conferir(grupo,'Registros do horário '+item.inicio,ver),'in-agenda-lesson');conteudoFaixa.append(ver);}linha.classList.add('has-lessons');}
  if(agora.slice(0,10)===dia&&agora.slice(11,16)>=item.inicio&&agora.slice(11,16)<item.fim){linha.classList.add('in-current');tempo.setAttribute('aria-label','Faixa atual de Brasília: '+item.inicio);}
@@ -277,7 +279,7 @@ function perfil(){const grade=el('div',null,'in-profile-layout'),pessoa=el('sect
  v.append(el('h2',servico.veiculosDoDia?'Veículos vinculados':'Veículo vinculado'),campos([['Veículo de hoje',veiculoHoje?.placa?veiculoHoje.placa+(veiculoHoje.modelo?' · '+veiculoHoje.modelo:''):(servico.veiculosDoDia?'Nenhum escolhido hoje':estado.veiculo.modelo)],...(servico.veiculosDoDia?[]:[['Placa',estado.veiculo.placa]]),['Categoria',categoriasTexto],['Unidade',unidade?.nome||i.unidade]]));
  if(servico.veiculosDoDia){lista.append(el('li','Carregando os veículos…'));v.append(el('h3','Meus veículos','in-veiculos-titulo'),lista);
   servico.veiculosDoDia().then(vs=>{lista.replaceChildren(...((vs||[]).length?vs.map(x=>{const li=el('li');li.append(el('strong',x.placa||'Sem placa'),el('span',x.modelo||''));return li;}):[el('li','Nenhum veículo vinculado ao seu cadastro.')]));}).catch(()=>lista.replaceChildren(el('li','Não foi possível carregar os veículos.')));}
- v.append(el('p','Unidade, habilitação e veículos são definidos pela Recepção. Estes dados estão disponíveis apenas para consulta.','in-profile-note'));grade.append(pessoa,v);if(servico.minhasAvaliacoes)grade.append(cartaoAvaliacoes(servico));if(servico.demonstracao===false)grade.append(cartaoSenha({classeCartao:'in-card'}));conteudo.append(grade);}
+ v.append(el('p','Unidade, habilitação e veículos são definidos pela Recepção. Estes dados estão disponíveis apenas para consulta.','in-profile-note'));grade.append(pessoa,v);if(servico.demonstracao===false)grade.append(cartaoSenha({classeCartao:'in-card'}));conteudo.append(grade);}
  function render(focar=false){root.dataset.secao=secao;conteudo.replaceChildren();dica.hidden=true;avisar('');nav.querySelectorAll('a').forEach(a=>{if(a.dataset.nav===secao)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});h1.textContent=secao==='inicio'?'Olá, '+estado.instrutor.nome+'!':({agenda:'Minha agenda',historico:'Histórico',checklist:'Checklist do veículo',mensagens:'Mensagens',perfil:'Meu perfil'})[secao];sub.textContent=({inicio:'Confira seus próximos compromissos e acompanhe suas aulas.',agenda:'Visualize sua programação diária e registre a realização das aulas.',historico:'Consulte os registros das suas aulas.',checklist:'Escolha o veículo de hoje e faça o checklist antes de começar as aulas.',mensagens:'Converse com a Recepção e a Gerência da sua unidade.',perfil:'Seus dados profissionais e veículo vinculado.'})[secao];({inicio,agenda,historico,checklist,mensagens,perfil})[secao]();if(focar)h1.focus({preventScroll:true});}
  function confirmarReinicio(){const origem=document.activeElement,d=dialogo('Reiniciar dados fictícios?','Somente as aulas e o cadastro fictícios deste ambiente do Instrutor serão restaurados. A conta de acesso e os demais painéis serão preservados.',origem),erro=el('p'),f=el('footer');erro.setAttribute('role','alert');const voltar=botao('Voltar',()=>d.close()),ok=botao('Reiniciar demonstração',async()=>{ok.disabled=true;voltar.disabled=true;try{estado=await servico.reiniciar(true);agendaAtual=await servico.agendaHoje();d.close();render();avisar('Dados de demonstração restaurados.');}catch(e){erro.textContent=e.message;ok.disabled=false;voltar.disabled=false;}},'in-button in-primary');ok.dataset.resetConfirm='true';d.oncancel=e=>{if(ok.disabled)e.preventDefault();};f.append(voltar,ok);d.append(erro,f);d.showModal();d.querySelector('h2').focus();}
  function abrirMenu(){side.classList.add('open');menu.setAttribute('aria-expanded','true');menu.setAttribute('aria-label','Fechar menu');veu.hidden=false;main.inert=true;document.documentElement.style.overflow='hidden';(nav.querySelector('[aria-current=page]')||nav.querySelector('a'))?.focus();}
@@ -301,7 +303,8 @@ function perfil(){const grade=el('div',null,'in-profile-layout'),pessoa=el('sect
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')atualizar();},{signal});
  addEventListener('focus',atualizar,{signal});
  addEventListener('storage',e=>{if(['sipa.instrutor.dev.dados.v1','sipa.operador.demo.v2'].includes(e.key))atualizar();},{signal});
- const timer=setInterval(atualizar,15000);
+ // 19/11/2026: com a aba escondida não consulta (ao voltar, o visibilitychange acima atualiza na hora).
+ const timer=setInterval(()=>{if(!document.hidden)atualizar();},15000);
  function encerrar(){clearInterval(timer);vida.abort();document.documentElement.style.overflow='';root.replaceChildren();}
  aplicarTema();render();return encerrar;
 }

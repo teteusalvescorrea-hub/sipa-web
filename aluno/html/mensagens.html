@@ -1,9 +1,34 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mensagens | AgIA</title>
 <script src="../../shared/js/tema.js"></script><script src="../js/tema-aluno.js"></script><script src="../js/sidebar-aluno.js" defer></script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="../css/meu-perfil.css"><link rel="stylesheet" href="../../shared/css/sidebar.css"><link rel="stylesheet" href="../css/tema-aluno.css"><link rel="stylesheet" href="../css/mensagens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="../css/meu-perfil.css"><link rel="stylesheet" href="../../shared/css/sidebar.css"><link rel="stylesheet" href="../css/tema-aluno.css"><link rel="stylesheet" href="../css/mensagens.css"><link rel="stylesheet" href="../../shared/css/chat-whats.css" data-chat-whats>
 <link rel="stylesheet" href="../../shared/css/escala.css">
 <link rel="stylesheet" href="../css/responsivo-aluno.css">
+<!-- modulepreload:inicio (gerado por dev/modulepreload.mjs) -->
+<link rel="modulepreload" href="../../shared/js/configuracao.js">
+<link rel="modulepreload" href="../../shared/js/ambiente.js">
+<link rel="modulepreload" href="../js/mensagens.js">
+<link rel="modulepreload" href="../../shared/js/sessao.js">
+<link rel="modulepreload" href="../../shared/js/formatacao.js">
+<link rel="modulepreload" href="../../shared/js/config-api.js">
+<link rel="modulepreload" href="../../shared/js/apiErro.js">
+<link rel="modulepreload" href="../../shared/js/api.js">
+<link rel="modulepreload" href="../../shared/js/services/authService.js">
+<link rel="modulepreload" href="../../shared/js/calendario.js">
+<link rel="modulepreload" href="../../shared/js/catalogoUnidades.js">
+<link rel="modulepreload" href="../../shared/js/operacaoCarro.js">
+<link rel="modulepreload" href="../../shared/js/categorias.js">
+<link rel="modulepreload" href="../../shared/js/disponibilidade.js">
+<link rel="modulepreload" href="../js/domain/agendamentoAluno.js">
+<link rel="modulepreload" href="../js/services/alunoIntegrado.js">
+<link rel="modulepreload" href="../../shared/js/mensagensAluno.js">
+<link rel="modulepreload" href="../../shared/js/ordenacaoTabela.js">
+<link rel="modulepreload" href="../../shared/js/apresentacaoRelatorios.js">
+<link rel="modulepreload" href="../../shared/components/confirmarAcao.js">
+<link rel="modulepreload" href="../../shared/components/chatWhats.js">
+<link rel="modulepreload" href="../../shared/js/chatFontes.js">
+<link rel="modulepreload" href="../js/components/mensagensAluno.js">
+<!-- modulepreload:fim -->
 </head><body data-sipa-escala="aluno" data-sipa-aluno>
 <aside class="sipa-sidebar">
 
@@ -154,9 +179,10 @@
     </div>
 
 </aside>
-<main class="profile-main"><header class="profile-header"><button id="mensagens-menu" class="student-menu-toggle" type="button" aria-expanded="false">Menu</button><div><h1>Mensagens</h1><p>Acompanhe os avisos recebidos da autoescola.</p></div></header>
+<main class="profile-main"><header class="profile-header"><button id="mensagens-menu" class="student-menu-toggle" type="button" aria-expanded="false">Menu</button><div><h1>Mensagens</h1><p>Converse com a Recepção da sua unidade.</p></div></header>
 <div class="mensagens-abas" data-mensagens-abas role="tablist" aria-label="Avisos ou conversa" hidden><button type="button" role="tab" id="aba-avisos" data-aba="avisos" aria-controls="mensagens-lista" aria-selected="true">Avisos</button><button type="button" role="tab" id="aba-conversa" data-aba="conversa" aria-controls="conversa-recepcao" aria-selected="false" tabindex="-1">Conversa com a Recepção <span class="mensagens-aba-contador" data-contador="conversa" hidden></span></button></div>
-<section class="mensagens-lista" id="mensagens-lista" aria-label="Suas mensagens"><p>Carregando mensagens…</p></section>
-<section class="conversa-recepcao" id="conversa-recepcao" aria-label="Conversa com a Recepção" hidden><label class="conversa-autoescola" data-conversa-autoescola hidden>Autoescola <select></select></label><p class="conversa-aviso" data-conversa-aviso role="status"></p><ul class="conversa-lista" data-conversa-lista aria-live="polite"></ul><form class="conversa-form" novalidate><label for="conversa-texto">Mensagem para a Recepção</label><textarea id="conversa-texto" rows="3"></textarea><p class="conversa-erro" data-conversa-erro role="alert"></p><div class="conversa-form-rodape"><span class="conversa-contador" data-conversa-contador>0 / 2000</span><button type="submit">Enviar</button></div></form></section>
+<section class="mensagens-lista" id="mensagens-lista" aria-label="Suas mensagens" hidden></section>
+<!-- 18/11/2026: o esqueleto do chat já vem no HTML (sem o chat vazio piscando); o mensagens.js troca pelo chat real. -->
+<section class="conversa-recepcao chat-wa" id="conversa-recepcao" aria-label="Conversas" aria-busy="true"><section class="chat-wa-lista"><header class="chat-wa-topo"><h2>Conversas</h2></header><input class="chat-wa-busca" type="search" placeholder="Pesquisar conversa" aria-label="Pesquisar conversa" disabled><div class="chat-wa-filtros" aria-hidden="true"><span class="chat-wa-chip" aria-selected="true">Tudo</span><span class="chat-wa-chip">Não lidas</span></div><ul class="chat-wa-itens" aria-hidden="true"><li class="chat-wa-esq-item"><span class="chat-wa-esq-avatar"></span><span class="chat-wa-esq-meio"><span class="chat-wa-esq-linha"></span><span class="chat-wa-esq-linha curta"></span></span></li><li class="chat-wa-esq-item"><span class="chat-wa-esq-avatar"></span><span class="chat-wa-esq-meio"><span class="chat-wa-esq-linha"></span><span class="chat-wa-esq-linha curta"></span></span></li></ul></section><section class="chat-wa-conversa"><div class="chat-wa-esq-cabecalho"></div><div class="chat-wa-mensagens chat-wa-esq" aria-hidden="true"><div class="chat-wa-esq-bolha" style="width:46%"></div><div class="chat-wa-esq-bolha minha" style="width:34%"></div><div class="chat-wa-esq-bolha" style="width:58%"></div><div class="chat-wa-esq-bolha minha" style="width:40%"></div></div></section></section>
 <footer class="profile-footer">AgIA — Gestão Inteligente de Agenda</footer></main>
 <script type="module" src="../js/mensagens.js"></script></body></html>

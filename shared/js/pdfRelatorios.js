@@ -25,7 +25,8 @@ export async function criarPdfRelatorio(relatorio,meta={},agora=new Date()){
  const totais=Object.entries(r.totais),resumo=[];for(let i=0;i<totais.length;i+=3){const l=[];for(const [k,v] of totais.slice(i,i+3))l.push(ROTULOS_RESUMO[k]||k,valorIndicador(k,v));while(l.length<6)l.push('');resumo.push(l);}
  doc.autoTable({...comum,startY:y+3,body:resumo,showHead:false,styles:{...comum.styles,fontSize:8.5},columnStyles:{0:{fontStyle:'bold'},2:{fontStyle:'bold'},4:{fontStyle:'bold'}}});
  y=doc.lastAutoTable.finalY+6;
- const observacao='Ocupação calculada pela configuração atual de jornada e calendário. O filtro de situação afeta os horários ocupados. Configurações históricas não são reconstruídas.';
+ // 06/12/2026: meta.observacao troca a observação padrão (a ocupação por hora leva o critério dela).
+ const observacao=meta.observacao||'Ocupação calculada pela configuração atual de jornada e calendário. O filtro de situação afeta os horários ocupados. Configurações históricas não são reconstruídas.';
  if(y>altura-28){doc.addPage();cabecalho();y=46;}
  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text(doc.splitTextToSize('Observação: '+observacao,largura-2*m),m,y);
  const paginas=doc.getNumberOfPages();for(let n=1;n<=paginas;n++){doc.setPage(n);doc.setFontSize(8);doc.setTextColor(0);doc.text(texto('AgIA - '+titulo+' | Página '+n+' de '+paginas),largura-m,altura-7,{align:'right'});}

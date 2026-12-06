@@ -47,3 +47,17 @@ export function etapasHabilitacao(acompanhamento,hoje){
  const proxima=etapas.find(e=>e.estado!=='feito');if(proxima?.estado==='pendente')proxima.estado='atual';
  return etapas;
 }
+
+// 04/12/2026 (tarefa 13): no Meu progresso, o "Agendamento da prova" mostra só as provas de hoje em diante (hoje =
+// hojeBrasil(), fuso America/Sao_Paulo), da mais próxima à mais distante; com mais de uma, a primeira vem com proxima.
+// As passadas continuam em "Meus documentos". Sem data (tentativa sem dia marcado), fica no fim, sem destaque.
+const TITULO_DATA_PROVA=/^Agendamento da prova · (\d{2})\/(\d{2})\/(\d{4})(?: às (\d{2}:\d{2}))?/;
+export function dataDoAgendamentoDaProva(titulo){
+ const m=TITULO_DATA_PROVA.exec(String(titulo||''));
+ return m?{data:m[3]+'-'+m[2]+'-'+m[1],hora:m[4]||''}:null;
+}
+export function agendamentosDeProvaFuturos(itens,hoje){
+ const h=dia(hoje),chave=i=>dia(i.data)?dia(i.data)+' '+(i.hora||''):'~';
+ const lista=(itens||[]).filter(i=>!dia(i.data)||!h||dia(i.data)>=h).sort((a,b)=>chave(a)<chave(b)?-1:chave(a)>chave(b)?1:0);
+ return lista.map((i,n)=>({...i,proxima:n===0&&lista.length>1&&!!dia(i.data)}));
+}

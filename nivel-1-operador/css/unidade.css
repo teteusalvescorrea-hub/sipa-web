@@ -441,3 +441,9 @@ html[data-theme=dark] .op-unidade .op-reserva-busca input{background-image:url("
 html[data-theme=dark] .op-ficha-contratacao{background:#1b3248;border-color:#2f5677;color:#bfe0fb}
 html[data-theme=dark] .op-ficha-locais{background:#172b40;color:#c4d4e2}
 html[data-theme=dark] .op-ficha-validado.ok{color:#8fe0ad}
+/* 06/12/2026 (Adriano 6.1): as pendências para agendar na lista (ao lado da etapa) e na ficha, também no tema escuro. */
+.op-aluno-etapa{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.op-aluno-etapa .op-badge{white-space:normal}
+html[data-theme=dark] .op-ficha-validado:not(.ok){color:#f3c46b}
+html[data-theme=dark] .op-ficha-validado small{color:#a9bccd}
+html[data-theme=dark] .operador-page .op-badge.op-aluno-pendencias{background:#3d3016;border-color:#6b5525;color:#f3d38b}

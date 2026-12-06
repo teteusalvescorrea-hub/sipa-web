@@ -5,6 +5,7 @@ import * as api from '../../../shared/js/api.js';
 import {textoErro} from '../../../shared/js/apiErro.js';
 import {hojeBrasil,somarDias,agoraBrasil,comFusoBrasil} from '../../../shared/js/calendario.js';
 import {agendaDeHoje} from '../agenda.js';
+import {registrarUnidadesDaApi} from '../../../shared/js/catalogoUnidades.js';
 
 const numero=v=>v?.valor??v;
 const LETRA=Object.freeze({1:'A',2:'B',3:'D'});
@@ -43,6 +44,15 @@ export function adaptarInstrutor(me,veiculos=[]){
  return {instrutor,veiculo};
 }
 
+// 04/12/2026 (tarefa 19): as unidades dos vínculos e das aulas (o instrutor pode atender na unidade nova do Master). O
+// instrutor não lê o GET unidades (é da equipe): a que o catálogo fixo não tem entra nele pelo registrarUnidadesDaApi,
+// antes de o painel mostrar os nomes. Vem só o nome: o motoristas/me não manda o endereço.
+// O registrarUnidadesDaApi ignora o nome repetido e o que o catálogo já conhece.
+export function unidadesDoInstrutorNaApi(me,aulas=[]){
+ return [...(me?.vinculos||[]).flatMap(v=>v?.unidades||[]),...(aulas||[]).map(a=>a?.unidade)]
+  .map(u=>typeof u==='string'?{nome:u}:u).filter(u=>String(u?.nome||'').trim());
+}
+
 // Até 92 dias por consulta (DA17): uma janela para trás e outra para frente.
 // Só o histórico e o dia de hoje: o instrutor não vê os próximos dias (decisão do João em 04/11).
 function janelas(hoje=hojeBrasil()){return [{de:somarDias(hoje,-91),ate:somarDias(hoje,1)}];}
@@ -60,6 +70,7 @@ export function criarServicoInstrutor(){
  async function dados(){
   try{
    const [me,veiculos,lista]=await Promise.all([api.Get('motoristas/me'),api.Get('veiculos').catch(()=>[]),aulas()]);
+   registrarUnidadesDaApi(unidadesDoInstrutorNaApi(me,lista));
    const porId=new Map();for(const a of lista)porId.set(a.id,adaptarAulaInstrutor(a));
    const estado={...adaptarInstrutor(me,veiculos||[]),aulas:[...porId.values()].sort((a,b)=>Date.parse(a.inicio)-Date.parse(b.inicio))};
    ultimo={em:Date.now(),estado};return estado;
@@ -71,6 +82,7 @@ export function criarServicoInstrutor(){
   if(rotaAgenda){
    try{
     const r=await api.Get(api.ComParams('motoristas/me/agenda',{data:dia}));
+    registrarUnidadesDaApi(unidadesDoInstrutorNaApi(null,[...(r.aulas||[]),...(r.inconsistencias||[])]));
     const faixas=(r.faixas||[]).map(f=>({inicio:String(f.inicio).slice(0,5),fim:String(f.fim).slice(0,5),bloqueado:!!f.bloqueado,motivo:f.motivo||''}));
     return {dia:String(r.dia||hojeBrasil()).slice(0,10),agora:r.agora?String(r.agora).slice(0,19):agoraBrasil(),fechamento:r.fechamento||'',faixas,
      periodoExibicao:faixas.length?faixas[0].inicio+' — '+faixas.at(-1).fim:'',aulas:(r.aulas||[]).map(adaptarAulaInstrutor),inconsistencias:(r.inconsistencias||[]).map(adaptarAulaInstrutor)};
@@ -86,11 +98,18 @@ export function criarServicoInstrutor(){
   ultimo=null;return dados();
  }
  // Fase 4 (6.1): o veículo do dia e o checklist do primeiro uso da placa.
- async function veiculosDoDia(){try{return await api.Get('motoristas/me/veiculos-do-dia');}catch(e){throw comoErro(e);}}
+ // 19/11/2026 (tarefa 18): a entrada pedia a lista 2 vezes seguidas (checklist e painel). Ela vale 30 s e o checklist novo
+ // descarta; cada chamada recebe uma cópia.
+ let veiculosGuardados=null;
+ async function veiculosDoDia(){
+  if(!veiculosGuardados||Date.now()-veiculosGuardados.em>=30000){const p=api.Get('motoristas/me/veiculos-do-dia');veiculosGuardados={p,em:Date.now()};p.catch(()=>{if(veiculosGuardados?.p===p)veiculosGuardados=null;});}
+  try{const r=await veiculosGuardados.p;return r==null?r:structuredClone(r);}catch(e){throw comoErro(e);}
+ }
  async function registrarChecklist(dados,fotos=[]){
+  veiculosGuardados=null;
   const corpo=new FormData();for(const [k,v] of Object.entries(dados))if(v!==''&&v!=null)corpo.append(k,String(v));
   for(const f of fotos)corpo.append('fotos',f,f.name||'foto');
-  try{return await api.Post('motoristas/me/checklists',corpo);}catch(e){throw comoErro(e);}
+  try{return await api.Post('motoristas/me/checklists',corpo);}catch(e){throw comoErro(e);}finally{veiculosGuardados=null;}
  }
  // Chat (09/11/2026): o instrutor conversa com a Recepção e a Gerência das unidades dele.
  const chamarChat=async p=>{try{return await p;}catch(e){throw comoErro(e);}};
@@ -105,7 +124,6 @@ export function criarServicoInstrutor(){
  const meusChecklists=async()=>{try{return (await api.Get('motoristas/me/checklists'))||[];}catch(e){throw comoErro(e);}};
  // 09/11/2026: os alunos de prova nos dias em que o veículo do instrutor foi reservado para a prova.
  const provas=async({de,ate}={})=>{const q=new URLSearchParams();if(de)q.set('de',de);if(ate)q.set('ate',ate);const s=q.toString();try{return (await api.Get('motoristas/me/provas'+(s?'?'+s:'')))||[];}catch(e){throw comoErro(e);}};
- // 17/11/2026: as avaliações que os alunos deram ao instrutor (média, total, distribuição, tags e comentários).
- const minhasAvaliacoes=async()=>{try{return await api.Get('motoristas/me/avaliacoes');}catch(e){throw comoErro(e);}};
- return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,minhasAvaliacoes,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
+ // 18/11/2026 (tarefa 8): o instrutor não vê mais as próprias avaliações (só Gerência e Master; a API responde 403).
+ return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
 }

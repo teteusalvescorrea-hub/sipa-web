@@ -1,0 +1,41 @@
+/* 06/12/2026 (pedido do João): a tela "Ocupação por hora" dos Relatórios (Gerência e Master). Tudo dentro de .ocp, com
+   prefixo ocp- para não colidir com as classes do painel. Destaque discreto por faixa: 85% ou mais (forte) e 60% a 84,9%
+   (leve). Tema claro e escuro. */
+.ocp{
+  --ocp-alta:#c6dcf0;--ocp-alta-ink:#0f2f4d;--ocp-media:#e9f2fa;--ocp-media-ink:#1b3b58;
+  --ocp-linha:#d6e4ef;--ocp-geral:#f6f9fc;--ocp-muted:#5b7186
+}
+html[data-theme=dark] .ocp{
+  --ocp-alta:#2a6aa3;--ocp-alta-ink:#fff;--ocp-media:#1a3651;--ocp-media-ink:#e3eef8;
+  --ocp-linha:#2b4157;--ocp-geral:#152739;--ocp-muted:#9fb5ca
+}
+.ocp .ocp-filtros{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
+.ocp .ocp-filtros>[role=alert]{grid-column:1/-1;margin:0}
+.ocp .ocp-filtros>[role=alert]:empty{display:none}
+@media(max-width:900px){.ocp .ocp-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}.ocp .ocp-filtros>button{grid-column:1/-1}}
+@media(max-width:480px){.ocp .ocp-filtros{grid-template-columns:minmax(0,1fr)}}
+
+.ocp-resultado[aria-busy=true]{opacity:.7}
+.ocp-legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 0;font-size:12px;color:var(--ocp-muted)}
+.ocp-legenda span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:3px;vertical-align:-2px;border:1px solid var(--ocp-linha)}
+.ocp-legenda .ocp-legenda-alta::before{background:var(--ocp-alta)}
+.ocp-legenda .ocp-legenda-media::before{background:var(--ocp-media)}
+.ocp-legenda .ocp-legenda-vazia::before{display:none}
+
+.ocp-scroll{margin-top:10px}
+.ocp-tabela{min-width:0}
+.ocp-tabela th small{display:block;font-weight:400;font-size:10px;color:var(--ocp-muted)}
+.ocp-tabela thead th:not(:first-child){text-align:center}
+.ocp-tabela tbody th,.ocp-tabela tfoot th{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ocp-tabela td.ocp-celula{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--ocp-linha);padding:8px 10px}
+.ocp-tabela td.ocp-celula strong{display:block;font-weight:600;font-size:12px}
+.ocp-tabela td.ocp-celula small{display:block;font-size:10px;color:var(--ocp-muted)}
+.ocp-tabela td.ocp-media{background:var(--ocp-media);color:var(--ocp-media-ink)}
+.ocp-tabela td.ocp-alta{background:var(--ocp-alta);color:var(--ocp-alta-ink)}
+.ocp-tabela td.ocp-alta strong{font-weight:700}
+.ocp-tabela td.ocp-media small,.ocp-tabela td.ocp-alta small{color:inherit;opacity:.8}
+.ocp-tabela .ocp-geral{border-left:2px solid var(--ocp-linha)}
+.ocp-tabela td.ocp-geral:not(.ocp-media):not(.ocp-alta){background:var(--ocp-geral)}
+.ocp-tabela td.ocp-capacidade{text-align:center;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--ocp-linha)}
+.ocp-tabela th.ocp-capacidade{white-space:normal;min-width:96px}
+.ocp-tabela tfoot th,.ocp-tabela tfoot td{border-top:2px solid var(--ocp-linha);font-weight:700}

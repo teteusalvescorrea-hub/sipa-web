@@ -17,6 +17,37 @@ const interna=m=>({id:m.id,em:m.em,autor:m.autor,texto:m.texto,minha:m.minha===t
 // "Nome · Gerência", "Nome · Diretoria" (o Master), "Nome · Central de agendamento" (o cargo vem da API, em remetente).
 export const autorComCargo=m=>{const cargo=m?.remetente||'Recepção',nome=String(m?.autor||'').trim();return nome&&nome!==cargo?nome+' · '+cargo:cargo;};
 const categoriaDaPessoa=c=>c==='Instrutor'?'Instrutores':c;
+// 18/11/2026: o atalho "Reagendar esta aula" (as páginas do aluno ficam todas em aluno/html; Minhas aulas trata o #reagendar).
+export const linkReagendar=id=>({rotulo:'Reagendar esta aula',href:'minhas-aulas.html#reagendar='+encodeURIComponent(id)});
+
+// 04/12/2026 (ponta solta da tarefa 16): o "Enviar mensagem" (lista e ficha do aluno) e o "Conversar" (Antecipação de
+// aulas) abrem o chat já na conversa da pessoa, na Recepção, na Gerência e no Master (antes a Gerência abria o painel
+// antigo de mensagens). pessoa: {alunoId, nome} ou {usuarioId, nome, categoria} (instrutor ou alguém da equipe). As
+// chaves vão em ordem: abre a primeira que estiver na lista; sem nenhuma, abre a reserva (a 1ª mensagem cria a conversa).
+// Na Gerência e no Master o aluno abre na conversa direta (d:); na Recepção, na conversa do aluno (a:). A outra fica de
+// segunda opção, para quando a API tratar a conta com o outro perfil (conta com vários perfis). Quem fala com quem
+// continua com a API.
+export function conversaDaPessoa(pessoa,{gerencia=false}={}){
+ const {alunoId,usuarioId,nome,categoria}=pessoa||{},vazio={subtitulo:'',ultimaEm:null,ultima:'',naoLidas:0};
+ if(usuarioId){const chave='u:'+usuarioId;return {chaves:[chave],reserva:{chave,tipo:'pessoa',id:usuarioId,nome:nome||'Contato',categoria:categoriaDaPessoa(categoria||''),...vazio}};}
+ if(!alunoId)return null;
+ const direta='d:'+alunoId,doAluno='a:'+alunoId;
+ if(gerencia)return {chaves:[direta,doAluno],reserva:{chave:direta,tipo:'aluno-direto',id:alunoId,nome:nome||'Aluno',categoria:'Alunos',...vazio}};
+ return {chaves:[doAluno,direta],reserva:{chave:doAluno,tipo:'aluno',id:null,alunoId,nome:nome||'Aluno',categoria:'Alunos',...vazio,mostrarAutor:true}};
+}
+// Liga os eventos (sipa-mensagem-iniciar e sipa-conversar-aluno) ao chat: fecha os diálogos abertos (a ficha, para a
+// conversa aparecer), vai para Mensagens e abre a conversa. abrirChat(): leva à seção e devolve o chat (ou a promessa dele).
+export function atenderEnviarMensagem(raiz,{abrirChat,gerencia=false}){
+ const atender=async e=>{
+  const conversa=conversaDaPessoa(e?.detail,{gerencia});if(!conversa)return false;
+  for(const aberto of raiz.querySelectorAll('dialog[open]'))aberto.close();
+  const chat=await abrirChat();if(!chat)return false;
+  for(const chave of conversa.chaves.slice(0,-1))if(await chat.abrirChave(chave))return true;
+  return chat.abrirChave(conversa.chaves.at(-1),conversa.reserva);
+ };
+ for(const evento of ['sipa-mensagem-iniciar','sipa-conversar-aluno'])raiz.addEventListener(evento,atender);
+ return atender;
+}
 
 export function fonteEquipe(servico){
  let perfil='',alunosCache=null,alunosEm=0;
@@ -26,6 +57,10 @@ export function fonteEquipe(servico){
  return {
   categorias:['Pedidos de aulas','Alunos','Grupos','Recepção','Gerência','Instrutores','Master'],
   async listar(){
+   // 19/11/2026 (tarefa 18): o resumo, as conversas, os alunos e os pedidos saem juntos (antes um esperava o outro). Cada
+   // erro continua tratado no mesmo ponto de antes.
+   const resultado=p=>p.then(v=>({v}),e=>({e})),valor=x=>{if(x.e)throw x.e;return x.v;};
+   const conversasP=servico.conversasAlunos?resultado(servico.conversasAlunos({})):null,alunosP=servico.conversasAlunos?alunosDaUnidade():null,pedidosP=servico.pedidosAulas?resultado(servico.pedidosAulas(true)):null;
    const r=await servico.chatResumo();perfil=r.perfil||'';
    const itens=[
     ...(r.grupos||[]).map(grupoDoChat),
@@ -37,7 +72,7 @@ export function fonteEquipe(servico){
     try{
      // Todas as conversas com alunos (a transferida para a Gerência vem marcada) e, depois, os alunos da unidade que
      // ainda não conversaram: a primeira mensagem cria a conversa.
-     const lista=await servico.conversasAlunos({});conversasDoAluno=lista;
+     const lista=valor(await conversasP);conversasDoAluno=lista;
      if(gerencia()){
       // Gerência e Master: só as conversas da Recepção transferidas (para acompanhar e devolver).
       // 17/11/2026 (pedido do usuário): e as que têm a mensagem da diretoria (aula cancelada pela autoescola), para a
@@ -51,7 +86,7 @@ export function fonteEquipe(servico){
      }
     }catch{}
     const unidadeDe=a=>a.unidadePrincipal?nomeUnidadeInstitucional(a.unidadePrincipal):'';
-    const alunos=(await alunosDaUnidade()).filter(a=>a.id).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+    const alunos=(await alunosP).filter(a=>a.id).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
     if(gerencia()){
      // A conversa direta da Gerência/Master com cada aluno da unidade (o aluno só vê depois da 1ª mensagem).
      const diretas=new Map((r.alunos||[]).map(a=>[a.alunoId,a]));
@@ -66,7 +101,7 @@ export function fonteEquipe(servico){
    // chegou a mensagem do pedido), com a etiqueta "Novo pedido" e também no filtro "Pedidos de aulas".
    if(servico.pedidosAulas){
     try{
-     const pedidos=await servico.pedidosAulas(true);
+     const pedidos=valor(await pedidosP);
      const porAluno=new Map(conversasDoAluno.map(c=>[c.alunoId,c]));
      for(const p of pedidos){
       let item=itens.find(i=>i.chave==='a:'+p.alunoId);
@@ -143,7 +178,10 @@ export function fonteAluno(servico,{unidade=''}={}){
   },
   async mensagens(item){
    if(item.tipo==='pessoa')return (await servico.chatConversa(item.id)).map(interna);
-   return (await servico.mensagensConversa(item.id)).map(m=>({id:m.id,em:m.em,autor:m.remetente,texto:m.texto,minha:!m.daEquipe,lida:m.lida}));
+   // 18/11/2026 (pedido do usuário): a mensagem automática sobre uma aula (a "Mensagem da diretoria") leva ao
+   // reagendamento dela em Minhas aulas.
+   return (await servico.mensagensConversa(item.id)).map(m=>({id:m.id,em:m.em,autor:m.remetente,texto:m.texto,minha:!m.daEquipe,lida:m.lida,
+    link:m.daEquipe&&m.agendamentoId?linkReagendar(m.agendamentoId):null}));
   },
   async enviar(item,texto){
    if(item.tipo==='pessoa')return interna(await servico.chatEnviar(item.id,texto));

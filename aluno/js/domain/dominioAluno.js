@@ -30,7 +30,8 @@ export function progressoPorCategoria(credito,aulas=[],agora=Date.now()){
 }
 // Consulta pura sobre um snapshot local. A gravação reexecuta esta consulta sob
 // o mesmo lock usado pelos demais escritores, nunca confia no horário do DOM.
-// Mesmas seis unidades divulgadas nas páginas públicas. Não representam recursos disponíveis.
-export const UNIDADES_LOCAIS = Object.freeze(UNIDADES_INSTITUCIONAIS.map(u=>u.id));
+// As unidades do catálogo. Não representam recursos disponíveis. 04/12/2026 (tarefa 19): lida na hora, e não no import,
+// para incluir a unidade nova que o carregamento integrado registra (registrarUnidadesDaApi).
+export const unidadesLocais = () => UNIDADES_INSTITUCIONAIS.map(u=>u.id);
 export const normalizarUnidadeLocal=v=>v==='Centro'?'Vila Velha':normalizarChaveUnidade(v);
 export const nomeUnidadeLocal=nomeUnidadeInstitucional;

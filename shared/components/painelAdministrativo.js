@@ -3,8 +3,7 @@ import {confirmarExclusao} from './excluirCadastro.js';
 import {montarMensagensPainel} from './mensagensPainel.js';
 import {acompanharMensagens} from '../js/avisoMensagens.js';
 import {apresentarRelatorio,dataRelatorio,metadadosRelatorio,ordenarRelatorio} from '../js/apresentacaoRelatorios.js';
-import {exportarPdfRelatorio} from '../js/pdfRelatorios.js';
-import {exportarExcelRelatorio} from '../js/excelRelatorios.js';
+// 19/11/2026 (tarefa 18): o PDF, o Excel e o painel de BI da Gerência são carregados no primeiro uso (import()).
 import {exportarCsvRelatorio} from '../js/csvRelatorios.js';
 import {paginaRelatorio} from '../js/paginacaoRelatorio.js';
 import {acoesDoAtestado} from '../js/acoesAtestado.js';
@@ -16,7 +15,7 @@ import {cartaoSubstituicoes} from '../../nivel-1-operador/js/components/substitu
 import {cartaoSenha} from './alterarSenha.js';
 import {montarPerfilEditavel,carregarFoto,pintarSeloLateral} from './perfilEditavel.js';
 import {montarChat} from './chatWhats.js';
-import {fonteEquipe} from '../js/chatFontes.js';
+import {fonteEquipe,atenderEnviarMensagem} from '../js/chatFontes.js';
 import {cartaoManutencoes} from '../../nivel-1-operador/js/components/frotaVeiculo.js';
 import {cartaoDiasProva} from '../../nivel-1-operador/js/components/diasProva.js';
 import {diasSemAula as diasSemAulaDaUnidade} from '../js/disponibilidade.js';
@@ -30,6 +29,8 @@ import {creditoDoAtestado,dataDecisaoMedica as dataDecisao,solicitacaoDecidida a
 import {MOTIVOS_ADMIN} from '../js/administracao.js';
 import {tornarOrdenavel,ordenarLinhas,estadoOrdenacao} from '../js/ordenacaoTabela.js';
 import {secaoAfastamento} from './afastamentoAtestado.js';
+import {abrirCadastroUnidade} from './cadastroUnidade.js';
+import {abrirPontosEncontro,resumoPontos} from './pontosEncontroUnidade.js';
 const nomesStatus={1:'Confirmada',2:'Cancelada',3:'Aguardando aceite',4:'Recusada',5:'Realizada',6:'Falta'},primario='op-button op-button-primary';
 const rotulosIndicadores={aulas:'Total de aulas',excecoes:'Operações excepcionais',agendadas:'Agendadas',realizadas:'Realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução'};
 // Códigos gravados na auditoria, como a tela mostra.
@@ -80,8 +81,13 @@ export async function montarAdministracao(root,servico,ui){
  async function atualizar(texto='Operação registrada.'){estado=await servico.estado();await ui.recarregar();await render(root.dataset.opSecao);ultimaVersao=localStorage.getItem('sipa.operador.demo.v2');notificar(texto);}
  async function executar(fn,texto){await fn();try{await atualizar(texto);}catch(e){window.dispatchEvent(new Event('focus'));throw e;}return true;}
  function filtrar(campos,consultar){const f=el('form',undefined,'adm-filtros'),controles={},chave=root.dataset.opSecao;for(const [id,titulo,tipo,valor,opcoes] of campos){const inicial=memoriaConsultas[chave]?.[id]??(id==='unidade'&&master&&op.unidadeConsulta?op.unidadeConsulta:valor);const c=tipo==='select'?select(opcoes||[],inicial||''):entrada(tipo,inicial??'');c.name=id;controles[id]=c;f.append(campo(titulo,c));}const b=el('button','Consultar',primario);b.type='submit';f.append(b);const erro=el('p',undefined,'op-acompanhamento-erro');erro.setAttribute('role','alert');f.append(erro);const executarConsulta=async()=>{b.disabled=true;erro.textContent='';try{const valores=Object.fromEntries(Object.entries(controles).map(([k,c])=>[k,c.value]));memoriaConsultas[chave]=valores;await consultar(valores);}catch(e){erro.textContent=e.message;}finally{b.disabled=false;}};f.onsubmit=e=>{e.preventDefault();executarConsulta();};return {f,controles,consultar:executarConsulta};}
+ // 06/12/2026 (8.4 do Adriano): o atalho do contador abre a seção e desce até o cartão (que entra depois do desenho).
+ function rolarAte(id,seletor,tentativas=80){const alvo=root.dataset.admSecaoPronta===id&&pain(id)?.querySelector(seletor);if(alvo){alvo.scrollIntoView({behavior:'smooth',block:'start'});return;}if(tentativas>0)setTimeout(()=>rolarAte(id,seletor,tentativas-1),100);}
  async function home(){
-  const ocupacao=op.permissoes.includes('relatorios')?await servico.relatorio({tipo:'aulas',inicio:hojeBrasil(),fim:hojeBrasil()}):null;
+  if(!master&&!biIndisponivel&&servico.painelGerencia&&op.permissoes.includes('relatorios'))return homeGerencia();
+  // 19/11/2026 (tarefa 18): a ocupação e as substituições saem juntas (antes uma esperava a outra).
+  // 06/12/2026 (8.4 do Adriano): e os alertas de checklist abertos (contador do Master, até serem resolvidos).
+  const [ocupacao,listaSubstituicoes,alertasChecklist]=await Promise.all([op.permissoes.includes('relatorios')?servico.relatorio({tipo:'aulas',inicio:hojeBrasil(),fim:hojeBrasil()}):null,servico.substituicoes?servico.substituicoes().catch(()=>null):null,master&&servico.checklists?servico.checklists({alertas:true}).catch(()=>null):null]);
   const s=estado.aulas.filter(a=>a.solicitacaoMedica).map(a=>a.solicitacaoMedica),destino=pain('visao-geral'),atalhos=el('div',undefined,'op-quick-grid');
   const acoes=[
    ['verificacoes','Verifica\u00e7\u00f5es','Analisar solicita\u00e7\u00f5es e atestados.','check','decidir-atestado'],
@@ -97,10 +103,32 @@ export async function montarAdministracao(root,servico,ui){
   // decididas: o Início da Gerência e do Master era remontado sem o cartão. Agora ele entra aqui, com o total pendente no topo.
   let pendentesDaRecepcao=0,solicitacoes=null;
   if(servico.substituicoes){
-   try{pendentesDaRecepcao=(await servico.substituicoes()).filter(x=>(x.status?.valor??x.status)===1).length;}catch{}
+   try{pendentesDaRecepcao=listaSubstituicoes.filter(x=>(x.status?.valor??x.status)===1).length;}catch{}
    solicitacoes=cartaoSubstituicoes(root,servico,{executar:ui.executar,aoConcluir:()=>atualizar('Solicita\u00e7\u00e3o aprovada.')});
   }
-  destino.replaceChildren(indicadores([['Atestados \u00e0 Ger\u00eancia',s.filter(s=>s.status==='gerencia').length,()=>{abaVerificacoes='pendentes';abrirSecao('verificacoes');}],['Alunos',estado.alunos.length,()=>abrirSecao('alunos')],['Pend\u00eancias administrativas',estado.excecoesAgenda.filter(x=>x.status==='pendente').length,()=>abrirSecao('agenda-global')],...(solicitacoes?[['Solicita\u00e7\u00f5es da Recep\u00e7\u00e3o',pendentesDaRecepcao,()=>solicitacoes.scrollIntoView({behavior:'smooth',block:'start'})]]:[]),...(ocupacao?[['Ocupa\u00e7\u00e3o hoje',ocupacao.totais.ocupacao===null?'Sem hor\u00e1rios dispon\u00edveis hoje':String(ocupacao.totais.ocupacao).replace('.',',')+'%',()=>abrirSecao('relatorios')]]:[])]),card('Fun\u00e7\u00f5es r\u00e1pidas',atalhos),...(solicitacoes?[solicitacoes]:[]));
+  destino.replaceChildren(indicadores([['Atestados \u00e0 Ger\u00eancia',s.filter(s=>s.status==='gerencia').length,()=>{abaVerificacoes='pendentes';abrirSecao('verificacoes');}],['Alunos',estado.alunos.length,()=>abrirSecao('alunos')],['Pend\u00eancias administrativas',estado.excecoesAgenda.filter(x=>x.status==='pendente').length,()=>abrirSecao('agenda-global')],...(solicitacoes?[['Solicita\u00e7\u00f5es da Recep\u00e7\u00e3o',pendentesDaRecepcao,()=>solicitacoes.scrollIntoView({behavior:'smooth',block:'start'})]]:[]),...(Array.isArray(alertasChecklist)?[['Alertas de checklist',alertasChecklist.length,()=>{abrirSecao('recursos');rolarAte('recursos','[data-op-alertas-checklist]');}]]:[]),...(ocupacao?[['Ocupa\u00e7\u00e3o hoje',ocupacao.totais.ocupacao===null?'Sem hor\u00e1rios dispon\u00edveis hoje':String(ocupacao.totais.ocupacao).replace('.',',')+'%',()=>abrirSecao('relatorios')]]:[])]),card('Fun\u00e7\u00f5es r\u00e1pidas',atalhos),...(solicitacoes?[solicitacoes]:[]));
+ }
+ // 18/11/2026 (tarefa 15): a Gerência (ambiente integrado) abre o painel de BI da própria unidade. A faixa "Precisa de
+ // você" reaproveita os contadores que já existiam no Início (atestados, solicitações da Recepção e pendências), a
+ // ocupação de hoje vai para o medidor do painel e o cartão de solicitações continua embaixo. As funções rápidas saem
+ // (repetiam o menu). O Master e o ambiente local seguem com o Início de antes.
+ let biIndisponivel=false;
+ async function homeGerencia(){
+  const destino=pain('visao-geral'),s=estado.aulas.filter(a=>a.solicitacaoMedica).map(a=>a.solicitacaoMedica);
+  // 06/12/2026 (8.4): alvo = o cartão da seção para descer até ele (os alertas de checklist).
+  const abrir=(id,alvo)=>{if(id==='antecipacao'&&!pain('antecipacao'))id='agenda-global';const link=q('[data-op-nav="'+id+'"]');if(link)link.click();else{ui.navegar(id);render(id);}if(alvo)rolarAte(id,alvo);};
+  let pendentesDaRecepcao=0,solicitacoes=null;
+  if(servico.substituicoes){
+   try{pendentesDaRecepcao=(await servico.substituicoes()).filter(x=>(x.status?.valor??x.status)===1).length;}catch{}
+   solicitacoes=cartaoSubstituicoes(root,servico,{executar:ui.executar,aoConcluir:()=>atualizar('Solicitação aprovada.')});
+  }
+  const atestados=s.filter(x=>x.status==='gerencia').length,pendencias=estado.excecoesAgenda.filter(x=>x.status==='pendente').length;
+  const acoes=[['Atestados para decidir',atestados,'na Gerência',()=>{abaVerificacoes='pendentes';abrir('verificacoes');}],
+   ...(solicitacoes?[['Solicitações da Recepção',pendentesDaRecepcao,'cancelamento ou substituição',()=>solicitacoes.scrollIntoView({behavior:'smooth',block:'start'})]]:[]),
+   ['Pendências administrativas',pendencias,'exceções da agenda',()=>abrir('agenda-global')]];
+  const extras=solicitacoes?[solicitacoes]:[],atual=destino.querySelector('[data-bi-gerencia]');
+  if(atual?.atualizar)return atual.atualizar({acoes,extras});
+  await (await import('./painelGerencia.js')).montarPainelGerencia(destino,{servico,acoes,abrir,extras,semRota:()=>{biIndisponivel=true;home();}});
  }
  // 13/11/2026: o Master edita o próprio perfil (foto, nome, e-mail, telefone e CPF); os outros só consultam.
  let versaoPerfil=0;
@@ -122,10 +150,10 @@ export async function montarAdministracao(root,servico,ui){
  async function abrirAtestado(a){let registro;try{registro=await servico.solicitacaoMedica(a.solicitacaoMedica.id);a={...registro.aula,unidadeBaseAdministrativa:registro.unidadeBase,vinculoAdministrativoInconsistente:registro.inconsistencia};}catch(e){notificar(e.message);return;}const s=a.solicitacaoMedica,aluno=registro.aluno,d=modal(root,'Solicitação médica','adminAtestado'),doc=el('div');d.classList.add('adm-dialog');d.append(gradeTabela(['Campo','Informação'],[['Aluno',aluno?.nome],['CPF',formatarCpf(aluno?.cpf)],['Aula',formatarData(a.data)+' · '+a.inicio+'–'+a.fim+' · '+a.categoria],['Unidade-base',a.unidadeBaseAdministrativa&&(nomeUnidadeInstitucional(a.unidadeBaseAdministrativa)||a.unidadeBaseAdministrativa)||'Vínculo inconsistente - tratar pelo Master'],['Justificativa',s.observacoes||'Não informada'],...(s.parecer?.texto?[['Recepção',s.parecer.texto]]:[]),['Situação',STATUS_MEDICO[s.status]],['Crédito',creditoDoAtestado(s).texto]]),doc);let url;
   doc.append(botao('Visualizar documento',async()=>{try{const arquivo=await servico.documentoMedico(s.id);if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(arquivo);const n=arquivo.type==='application/pdf'?el('iframe'):el('img');n.src=url;n.title='Atestado';n.style.cssText='width:100%;max-height:360px;min-height:220px;object-fit:contain';doc.replaceChildren(n);}catch(e){doc.append(notas(e.message));}}));
   d.append(montarHistoricoMedico(s,{aluno,responsaveis:estado.responsaveis}));
-  // Gerência: com a Recepção, só aguarda; aprova ou reprova depois do encaminhamento. O Master mantém o encaminhamento.
+  // Gerência: com a Recepção (registro antigo), só aguarda; aprova ou reprova o que está na Gerência.
   const acoes=acoesDoAtestado(s,{master,inconsistente:!!a.vinculoAdministrativoInconsistente});
   if(acoes.aguardandoRecepcao){const aviso=notas('Aguardando conferência da Recepção.');aviso.dataset.admAguardandoRecepcao='';aviso.setAttribute('role','status');d.append(aviso);}
-  if(acoes.encaminhar)d.append(botao('Conferir e encaminhar',()=>formularioAdministrativo(root,'Encaminhar para decisão',[['parecer','Parecer de conferência','textarea','']],v=>executar(()=>servico.encaminharSolicitacaoMedica(s.id,v.parecer),'Solicitação encaminhada.').then(()=>d.close()))));
+  // 06/12/2026 (Adriano 6.5): sem o "Conferir e encaminhar": o atestado já nasce na Gerência.
   // 17/11/2026 (pedido do usuário): no atestado de mais dias, a Gerência escolhe as outras aulas do afastamento.
   const afastamento=acoes.decidir&&s.status==='gerencia'&&servico.aulasDoAfastamento?secaoAfastamento(servico,s.id,a):null;if(afastamento)d.append(afastamento.elemento);
   if(acoes.decidir)for(const [resultado,titulo] of [['aprovado','Aprovar atestado'],['rejeitado','Reprovar atestado']])d.append(botao(titulo,()=>formularioAdministrativo(root,titulo,[['justificativa','Justificativa administrativa','textarea','']],v=>executar(()=>servico.decidirAtestado(s.id,{...v,resultado,operacaoId:crypto.randomUUID(),...(resultado==='aprovado'&&afastamento?{aulasDoPeriodo:afastamento.selecionadas()}:{})}),'Decisão registrada; os demais perfis consultam a mesma atualização.').then(()=>d.close()),{descricao:s.status==='gerencia'?(resultado==='aprovado'?(afastamento&&afastamento.total()>1?afastamento.total()+' aulas serão devolvidas ao aluno: a do atestado e '+(afastamento.total()-1)+' do afastamento (essas são canceladas agora).':'A aula permanecerá cancelada. A aprovação devolverá o crédito uma única vez.'):'A aula permanecerá cancelada e o crédito continuará retido.'):'Esta correção preservará a decisão anterior na auditoria.'})));
@@ -177,18 +205,20 @@ export async function montarAdministracao(root,servico,ui){
   const mostrarTabela=()=>{refletirOrdem();if(atual)tabelaHost.replaceChildren(tabelaRelatorio(atual,ordem,refletirOrdem));};
   colunaOrdem.onchange=()=>{ordem.coluna=colunaOrdem.value===''?null:Number(colunaOrdem.value);mostrarTabela();};direcaoOrdem.onchange=()=>{ordem.direcao=Number(direcaoOrdem.value);mostrarTabela();};refletirOrdem();
   const paraExportar=()=>[ordenarRelatorio(atual,ordem),{...meta,filtros:[...(meta.filtros||[]),...(ordem.coluna==null?[]:[['Ordenado por',atual.colunas[ordem.coluna]+(ordem.direcao>0?' (crescente)':' (decrescente)')]])]}];
-  const consulta=filtrar([['tipo','Relatório','select','aulas',tipos],...camposAgenda()],async f=>{const colunaAnterior=ordem.coluna==null?null:atual?.colunas[ordem.coluna];atual=null;exportar.disabled=true;excel.disabled=true;delete resultado.dataset.relatorioPronto;resultado.replaceChildren();atual=await servico.relatorio(f);const mantida=atual.colunas.indexOf(colunaAnterior);ordem.coluna=mantida>=0?mantida:null;colunaOrdem.replaceChildren(new Option('Padrão do relatório',''),...atual.colunas.map((c,i)=>new Option(c,String(i))));meta=metadadosRelatorio(consulta.f,tipos.find(([id])=>id===f.tipo)?.[1],op.nivel===3?'Todas as unidades autorizadas':op.unidade);exportar.disabled=false;excel.disabled=false;resultado.dataset.relatorioPronto='true';resultado.replaceChildren(indicadores(Object.entries(atual.totais).map(([k,v])=>[k,v??'Sem horários disponíveis no período'])),notas(atual.criterio),tabelaHost);mostrarTabela();});const exportar=botao('Exportar PDF',async()=>{if(!atual)return;exportar.disabled=true;try{await imprimirRelatorio(...paraExportar());}catch(e){notificar(e.message);}finally{exportar.disabled=false;}});exportar.disabled=true;const excel=botao('Exportar Excel',async()=>{if(!atual)return;excel.disabled=true;try{await exportarExcelRelatorio(...paraExportar());}catch(e){notificar(e.message);}finally{excel.disabled=false;}});excel.disabled=true;const csv=botao('Exportar CSV',()=>{if(!atual)return;try{const [r,m]=paraExportar();exportarCsvRelatorio(r,m);}catch(e){notificar(e.message);}});csv.dataset.admExportarCsv='';const acoes=grupo(exportar,excel,csv);host.replaceChildren(card('Relatórios',consulta.f,ordenacao,acoes,resultado));await consulta.consultar();}
+  const consulta=filtrar([['tipo','Relatório','select','aulas',tipos],...camposAgenda()],async f=>{const colunaAnterior=ordem.coluna==null?null:atual?.colunas[ordem.coluna];atual=null;exportar.disabled=true;excel.disabled=true;delete resultado.dataset.relatorioPronto;resultado.replaceChildren();atual=await servico.relatorio(f);const mantida=atual.colunas.indexOf(colunaAnterior);ordem.coluna=mantida>=0?mantida:null;colunaOrdem.replaceChildren(new Option('Padrão do relatório',''),...atual.colunas.map((c,i)=>new Option(c,String(i))));meta=metadadosRelatorio(consulta.f,tipos.find(([id])=>id===f.tipo)?.[1],op.nivel===3?'Todas as unidades autorizadas':op.unidade);exportar.disabled=false;excel.disabled=false;resultado.dataset.relatorioPronto='true';resultado.replaceChildren(indicadores(Object.entries(atual.totais).map(([k,v])=>[k,v??'Sem horários disponíveis no período'])),notas(atual.criterio),tabelaHost);mostrarTabela();});const exportar=botao('Exportar PDF',async()=>{if(!atual)return;exportar.disabled=true;try{await imprimirRelatorio(...paraExportar());}catch(e){notificar(e.message);}finally{exportar.disabled=false;}});exportar.disabled=true;const excel=botao('Exportar Excel',async()=>{if(!atual)return;excel.disabled=true;try{await (await import('../js/excelRelatorios.js')).exportarExcelRelatorio(...paraExportar());}catch(e){notificar(e.message);}finally{excel.disabled=false;}});excel.disabled=true;const csv=botao('Exportar CSV',()=>{if(!atual)return;try{const [r,m]=paraExportar();exportarCsvRelatorio(r,m);}catch(e){notificar(e.message);}});csv.dataset.admExportarCsv='';const acoes=grupo(exportar,excel,csv);host.replaceChildren(card('Relatórios',consulta.f,ordenacao,acoes,resultado));await consulta.consultar();}
  // Mensagens: o chat da equipe, os pedidos de mais aulas, o horário do chat com o aluno e (com a permissão) as
  // conversas dos alunos. O item do menu mostra as mensagens da equipe ainda não lidas.
  // Mensagens (09/11/2026): o chat estilo WhatsApp (grupos da unidade, equipe, instrutores e alunos transferidos pela
  // Recepção) e os pedidos de mais aulas. O item do menu mostra o total de não lidas.
  const fonteChat=servico.chatResumo?fonteEquipe(servico):null;
  const marcarNaoLidas=n=>ui.marcarContador?.('mensagens',n,'mensagens não lidas');
+ let chatAberto=null;
  async function caixaMensagens(){
-  const host=pain('mensagens');if(!host||host.querySelector('[data-adm-chat]'))return;
+  // 19/11/2026: o chat não consulta com a seção escondida; ao voltar para ela, relê a lista na hora.
+  const host=pain('mensagens');if(!host)return;if(host.querySelector('[data-adm-chat]')){chatAberto?.recarregar();return;}
   const chat=el('div');chat.dataset.admChat='';
   host.replaceChildren(...(fonteChat?[chat]:[]));
-  if(fonteChat)montarChat(chat,fonteChat,{aoMudarNaoLidas:marcarNaoLidas});
+  if(fonteChat)chatAberto=montarChat(chat,fonteChat,{aoMudarNaoLidas:marcarNaoLidas});
  }
  async function contarNaoLidas(){if(!fonteChat)return;try{marcarNaoLidas((await fonteChat.listar()).reduce((s,i)=>s+(i.naoLidas||0),0));}catch{}}
  // Os cartões das funções novas ficam na seção de cada assunto, no fim do painel (recriados quando a seção redesenha).
@@ -198,10 +228,24 @@ export async function montarAdministracao(root,servico,ui){
   if(!vigiadas.has(marca)){vigiadas.add(marca);new MutationObserver(()=>{if(!host.hidden)anexar();}).observe(host,{childList:true});}}
  function extrasDaSecao(id){
   if(id==='recursos')anexarNaSecao('recursos','frota',()=>[...(servico.painelManutencoes?[cartaoManutencoes(servico)]:[]),...(servico.checklists?[cartaoAlertasChecklist(servico)]:[])]);
+  // 06/12/2026 (pedido do João): a ocupação por hora, logo abaixo dos relatórios (carregada no primeiro uso).
+  if(id==='relatorios'&&servico.ocupacaoPorHora&&op.permissoes.includes('relatorios'))anexarNaSecao('relatorios','ocupacao-hora',()=>{const c=el('div');import('./ocupacaoPorHora.js').then(m=>m.montarOcupacaoPorHora(c,{servico,unidades:opcoesUnidades,master})).catch(e=>c.replaceChildren(notas(e.message)));return [c];});
   if(id==='relatorios'&&servico.avaliacoesResumo)anexarNaSecao('relatorios','avaliacoes',()=>[cartaoAvaliacoes(servico)]);
  }
  async function permissoes(){const host=pain('permissoes'),contas=(await consultarAcessos()).filter(c=>['operador','gerencia'].includes(c.perfil)),lista=el('div'),usuario=select(contas.map(c=>[c.id,c.nome+' · '+NOMES_PERFIL[c.perfil]]));function mostrar(){const c=contas.find(c=>c.id===usuario.value);lista.replaceChildren();if(!c){lista.append(notas('Nenhuma conta elegível.'));return;}const checks=el('div',undefined,'adm-permissoes');for(const p of permissoesDoPerfil(c.perfil)){const b=entrada('checkbox');b.checked=!c.permissoesNegadas?.includes(p);b.dataset.permissao=p;b.disabled=p==='consultar';checks.append(campo(p.replaceAll('-',' '),b));}lista.append(checks,botao('Salvar restrições',()=>formularioAdministrativo(root,'Confirmar permissões',[['justificativa','Justificativa','textarea','']],d=>executar(()=>configurarPermissoes(c.id,[...checks.querySelectorAll('input:not(:checked)')].map(i=>i.dataset.permissao),d.justificativa),'Restrições aplicadas. A sessão afetada foi invalidada.'))));}usuario.onchange=mostrar;host.replaceChildren(card('Permissões por conta',notas('A hierarquia é fixa. Este controle restringe capacidades específicas; não eleva um perfil inferior a Master.'),campo('Conta',usuario),lista));mostrar();}
- function unidadesPagina(){pain('unidades').replaceChildren(card('Unidades',gradeTabela(['Unidade','Alunos','Instrutores','Veículos',''],unidades.filter(u=>!op.unidadeConsulta||u.id===op.unidadeConsulta).map(u=>[u.nome,estado.alunos.filter(a=>(a.unidadePrincipal||a.unidade)===u.id).length,estado.recursos.filter(r=>r.tipo==='Instrutores'&&r.unidade===u.id).length,estado.recursos.filter(r=>r.tipo==='Veículos'&&r.unidade===u.id).length,grupo(botao('Consultar agendas',()=>{memoriaConsultas['agenda-global']={unidade:u.id};ui.navegar('agenda-global');render('agenda-global');}),botao('Configurar bloqueio',()=>configurar(u.id)))]))));}
+ // 18/11/2026 (tarefa 19): no padrão das listagens: "Cadastrar unidade" no topo (Master), a contagem e as Ações em menu
+ // (consultar agendas, configurar bloqueio e realocar instrutores e veículos para a unidade).
+ // 04/12/2026 (ponta solta da tarefa 19): a coluna "Pontos de encontro" (as categorias com ponto; "Nenhum" na unidade nova
+ // sem ponto) e, nas Ações, "Pontos de encontro": cadastrar, trocar o endereço e excluir.
+ async function unidadesPagina(){const lista=unidades.filter(u=>!op.unidadeConsulta||u.id===op.unidadeConsulta),podeCadastrar=master&&!!servico.cadastrarUnidade;
+  const pontos=servico.pontosDeEncontro?await servico.pontosDeEncontro().catch(()=>null):null;
+  const concluir=async({nova})=>{if(nova){notificar('Unidade cadastrada. Atualizando o painel…');setTimeout(()=>location.reload(),700);return;}await atualizar('Instrutores e veículos realocados.');};
+  const abrir=u=>abrirCadastroUnidade(root,servico,estado.recursos,{unidade:u?[u.id,u.nome]:null,aoConcluir:concluir});
+  const tabela=gradeTabela(['Unidade','Alunos','Instrutores','Veículos',...(pontos?['Pontos de encontro']:[]),''],lista.map(u=>[u.nome,estado.alunos.filter(a=>(a.unidadePrincipal||a.unidade)===u.id).length,estado.recursos.filter(r=>r.tipo==='Instrutores'&&r.unidade===u.id).length,estado.recursos.filter(r=>r.tipo==='Veículos'&&r.unidade===u.id).length,...(pontos?[resumoPontos(pontos.get(u.id))]:[]),
+   menuAcoes([['Consultar agendas',()=>{memoriaConsultas['agenda-global']={unidade:u.id};ui.navegar('agenda-global');render('agenda-global');}],['Configurar bloqueio',()=>configurar(u.id)],...(podeCadastrar&&servico.realocarNaUnidade?[['Realocar instrutores e veículos',()=>abrir(u)]]:[]),...(master&&servico.pontosDeEncontro?[['Pontos de encontro',()=>abrirPontosEncontro(root,servico,[u.id,u.nome],{aoAlterar:atualizar})]]:[])],u.nome)]));
+  const cartao=card('Unidades',notas(lista.length+(lista.length===1?' unidade':' unidades')),tabela),titulo=cartao.querySelector('h2'),topo=el('div',undefined,'adm-card-topo');titulo.replaceWith(topo);
+  topo.append(titulo,...(podeCadastrar?[botao('Cadastrar unidade',()=>abrir(null),'op-button op-button-primary')]:[]));
+  pain('unidades').replaceChildren(cartao);}
  // 16/11/2026 (pedido do usuário): na agenda do Master e da Gerência, "Dia sem aula": a unidade (o Master escolhe; a
  // Gerência, entre as dela), a data e o motivo. O dia fica fechado na agenda com o motivo ("Sem aula · …") e ninguém
  // agenda. Com aula já marcada no dia, a API recusa (remanejar antes). A lista mostra os dias já fechados, com "Reabrir".
@@ -320,12 +364,22 @@ const PERFIL_DO_PAPEL={'Operador de CFC':'Recepção','Operador interunidades':'
    })]));
   });host.replaceChildren(card('Auditoria',consulta.f,lista));await consulta.consultar();
  }
- async function render(id){if(id==='acessos'&&!master){notificar('Acesso exclusivo do Master.');return;}if(id==='perfil')perfil();const pedido=++versaoRender;root.dataset.admSecaoPronta='';try{const novo=await servico.estado();if(pedido!==versaoRender)return;estado=novo;if(id==='visao-geral')await home();if(id==='agenda'&&!pain('agenda').querySelector('[data-admin-consulta-agendas]')){const b=botao('Consultar todas as agendas',()=>{ui.navegar('agenda-global');render('agenda-global');},'op-button op-button-primary adm-agenda-acao');b.dataset.adminConsultaAgendas='';const topo=el('div',undefined,'adm-agenda-topo');topo.append(b);if(servico.configurarUnidade&&(master||op.permissoes?.includes('registrar-frequencia'))){const s=botao('',()=>diaSemAula(),'op-button op-button-primary adm-agenda-acao adm-dia-sem-aula');s.textContent='Dia sem aula';s.dataset.adminDiaSemAula='';topo.append(s);}pain('agenda').prepend(topo);}if(id==='perfil')perfil();if(id==='verificacoes')await verificacoes();if(id==='agenda-global')await consultaAgenda();if(id==='provas'&&servico.diasProva)pain('provas').replaceChildren(cartaoDiasProva(servico,{veiculos:(estado.recursos||[]).filter(r=>r.tipo==='Ve\u00edculos'&&r.ativo!==false),instrutores:(estado.recursos||[]).filter(r=>r.tipo==='Instrutores'&&r.ativo!==false)}));if(id==='acessos'){if(!master)throw new Error('Acesso exclusivo do Master.');await acessos();}if(id==='relatorios')await relatorios();if(id==='mensagens')await caixaMensagens();if(master){if(id==='unidades')unidadesPagina();if(id==='permissoes')await permissoes();if(id==='configuracoes')configuracoes();}if(id==='auditoria'&&podeAuditar)await auditoria();extrasDaSecao(id);if(pedido===versaoRender)root.dataset.admSecaoPronta=id;}catch(e){notificar(e.message);}}
+ async function render(id){if(id==='acessos'&&!master){notificar('Acesso exclusivo do Master.');return;}if(id==='perfil')perfil();const pedido=++versaoRender;root.dataset.admSecaoPronta='';try{const novo=await servico.estado();if(pedido!==versaoRender)return;estado=novo;if(id==='visao-geral')await home();if(id==='agenda'&&!pain('agenda').querySelector('[data-admin-consulta-agendas]')){const b=botao('Consultar todas as agendas',()=>{ui.navegar('agenda-global');render('agenda-global');},'op-button op-button-primary adm-agenda-acao');b.dataset.adminConsultaAgendas='';const topo=el('div',undefined,'adm-agenda-topo');topo.append(b);if(servico.configurarUnidade&&(master||op.permissoes?.includes('registrar-frequencia'))){const s=botao('',()=>diaSemAula(),'op-button op-button-primary adm-agenda-acao adm-dia-sem-aula');s.textContent='Dia sem aula';s.dataset.adminDiaSemAula='';topo.append(s);}pain('agenda').prepend(topo);}if(id==='perfil')perfil();if(id==='verificacoes')await verificacoes();if(id==='agenda-global')await consultaAgenda();if(id==='provas'&&servico.diasProva)pain('provas').replaceChildren(cartaoDiasProva(servico,{veiculos:(estado.recursos||[]).filter(r=>r.tipo==='Ve\u00edculos'&&r.ativo!==false),instrutores:(estado.recursos||[]).filter(r=>r.tipo==='Instrutores'&&r.ativo!==false)}));if(id==='acessos'){if(!master)throw new Error('Acesso exclusivo do Master.');await acessos();}if(id==='relatorios')await relatorios();if(id==='mensagens')await caixaMensagens();if(master){if(id==='unidades')await unidadesPagina();if(id==='permissoes')await permissoes();if(id==='configuracoes')configuracoes();}if(id==='auditoria'&&podeAuditar)await auditoria();extrasDaSecao(id);if(pedido===versaoRender)root.dataset.admSecaoPronta=id;}catch(e){notificar(e.message);}}
  let ultimaVersao=localStorage.getItem('sipa.operador.demo.v2'),sincronizando=false;
  async function sincronizar(){const atual=localStorage.getItem('sipa.operador.demo.v2');if(sincronizando||atual===ultimaVersao||root.querySelector('dialog[open]'))return;sincronizando=true;try{await ui.recarregar();await render(root.dataset.opSecao);ultimaVersao=atual;}catch(e){notificar(e.message);}finally{sincronizando=false;}}
  window.addEventListener('storage',e=>{if(e.key==='sipa.operador.demo.v2')sincronizar();});window.addEventListener('focus',sincronizar);root.addEventListener('close',sincronizar,true);setInterval(sincronizar,15000);
- if(mensagens)acompanharMensagens(root,servico,ui);
+ // 19/11/2026 (tarefa 18): com a leitura vencida, a seção desenha na hora com os dados guardados e o serviço relê em segundo
+ // plano. Se algo mudou, as listas são redesenhadas como depois de um comando (com os filtros de cada uma) e o Início
+ // também; as seções com filtro próprio (relatórios, agendas, acessos) ficam como estão e usam os dados novos na próxima
+ // consulta. Nada é redesenhado com um diálogo aberto ou com alguém digitando num campo do painel.
+ const digitando=()=>{const a=document.activeElement;return !!a&&root.contains(a)&&!!a.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]),textarea,select,[contenteditable=true]');};
+ servico.aoMudarDados?.(async()=>{if(!root.isConnected||sincronizando||root.querySelector('dialog[open]')||digitando())return;sincronizando=true;try{estado=await servico.estado();await ui.recarregar();if(root.dataset.opSecao==='visao-geral')await render('visao-geral');}catch(e){notificar(e.message);}finally{sincronizando=false;}});
+ // 18/11/2026: com o chat, o número do menu é só o dele (o que a pessoa vê e lê ao abrir a conversa).
+ // 04/12/2026 (ponta solta da tarefa 16): com o chat, o "Enviar mensagem" da lista e da ficha do aluno abre o chat já na
+ // conversa (antes abria o diálogo e o painel antigo de mensagens no lugar do chat). O aviso antigo fica só sem o chat.
+ if(fonteChat&&pain('mensagens'))atenderEnviarMensagem(root,{gerencia:true,abrirChat:async()=>{ui.navegar('mensagens');await render('mensagens');return chatAberto;}});
+ else if(mensagens)acompanharMensagens(root,servico,ui);
  root.addEventListener('click',e=>{const n=e.target.closest('[data-op-nav]');if(n)render(n.dataset.opNav);});ui.navegar('visao-geral',false);await render('visao-geral');
  contarNaoLidas();const relogioNaoLidas=setInterval(()=>{if(!root.isConnected){clearInterval(relogioNaoLidas);return;}if(document.visibilityState==='visible'&&root.dataset.opSecao!=='mensagens')contarNaoLidas();},60000);
 }
-export function imprimirRelatorio(r,meta){return exportarPdfRelatorio(r,typeof meta==='string'?{titulo:meta}:meta);}
+export async function imprimirRelatorio(r,meta){const {exportarPdfRelatorio}=await import('../js/pdfRelatorios.js');return exportarPdfRelatorio(r,typeof meta==='string'?{titulo:meta}:meta);}

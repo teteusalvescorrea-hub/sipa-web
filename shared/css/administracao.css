@@ -258,3 +258,19 @@ html[data-theme=dark] .adm-afastamento-ajuda,html[data-theme=dark] .adm-afastame
 .op-unidade [data-op-avaliacoes] .op-summary-list li{font-size:13px;line-height:1.5;padding:9px 0}
 .op-unidade .op-avaliacoes-resumo{margin:0;padding:12px 14px;border:1px solid var(--op-line);border-radius:10px;background:var(--op-soft);font-weight:600}
 html[data-theme=dark] .op-unidade .op-avaliacoes-resumo{background:#203247}
+/* 04/12/2026 (ponta solta da tarefa 19): pontos de encontro da unidade (Unidades > Ações > Pontos de encontro). */
+.op-pontos-dialog{width:min(860px,calc(100vw - 32px))}
+.op-pontos-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 0}
+.op-pontos-topo .adm-nota{margin:0}
+.op-pontos-aviso{margin:12px 0 0;padding:10px 12px;border:1px solid var(--op-line);border-left:4px solid #f79009;border-radius:8px;background:var(--op-soft);font-size:12.5px;line-height:1.5;color:var(--sipa-texto-neutro)}
+.op-pontos-aviso[hidden]{display:none}
+.op-pontos-lista{margin-top:12px}
+.op-pontos-lista .op-table{min-width:520px}
+.op-pontos-local{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.op-pontos-local span{color:var(--sipa-texto-neutro)}
+.op-pontos-local a{width:fit-content}
+.op-pontos-form .op-instrutor-fields>label[hidden]{display:none}
+.op-pontos-form .op-checkbox-line,.op-instrutor-fields>.op-checkbox-line{display:flex;align-items:center;gap:8px;font-weight:600}
+.op-instrutor-fields>.op-checkbox-line input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:0 0 auto}
+html[data-theme=dark] .op-pontos-aviso{background:#203247;border-color:#3c536a;border-left-color:#f79009}
+@media(max-width:600px){.op-pontos-topo>.op-button{width:100%}}

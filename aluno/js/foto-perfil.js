@@ -1,4 +1,4 @@
-// 09/11/2026: a foto de perfil do aluno (Meu perfil). Clicar na imagem escolhe uma foto (JPG ou PNG, até 5 MB); com foto,
+// 09/11/2026: a foto de perfil do aluno (Meu perfil). Clicar na imagem escolhe uma foto (JPG ou PNG); antes de enviar, o aluno a enquadra (18/11/2026); com foto,
 // abre as opções de trocar ou remover. A foto vai como fundo do quadrado, então a inicial (texto) pode ser reescrita à vontade.
 import {desenvolvimentoAtivo} from '../../shared/js/ambiente.js';
 import {confirmarAcao,avisarErro} from '../../shared/components/confirmarAcao.js';
@@ -22,9 +22,15 @@ if(avatar&&!desenvolvimentoAtivo()){
  entrada.onchange=async()=>{
   const arquivo=entrada.files[0];entrada.value='';if(!arquivo)return;
   if(!/^image\/(jpeg|png)$/.test(arquivo.type)){avisarErro('Escolha uma foto JPG ou PNG.',{titulo:'Foto não aceita'});return;}
-  if(arquivo.size>5*1024*1024){avisarErro('A foto deve ter até 5 MB.',{titulo:'Foto muito grande'});return;}
+  // 18/11/2026 (pedido do usuário): antes de enviar, o aluno enquadra a foto (recorteFoto.js); vai o recorte quadrado.
+  // O recorte sai pequeno (512 × 512), então a foto escolhida pode ter até 15 MB.
+  if(arquivo.size>15*1024*1024){avisarErro('A foto deve ter até 15 MB.',{titulo:'Foto muito grande'});return;}
+  let recorte;
+  try{recorte=await (await import('./components/recorteFoto.js')).recortarFoto(arquivo);}
+  catch(e){avisarErro(e?.message||'Não foi possível abrir esta foto.',{titulo:'Foto não aceita'});return;}
+  if(!recorte)return;
   avatar.classList.add('profile-avatar-enviando');
-  try{const corpo=new FormData();corpo.append('arquivo',arquivo,arquivo.name||'foto');await api.Post('alunos/me/foto',corpo);mostrar(arquivo);}
+  try{const corpo=new FormData();corpo.append('arquivo',recorte,recorte.name);await api.Post('alunos/me/foto',corpo);mostrar(recorte);}
   catch(e){avisarErro(e?.message||'Não foi possível salvar a foto.');}
   finally{avatar.classList.remove('profile-avatar-enviando');}
  };

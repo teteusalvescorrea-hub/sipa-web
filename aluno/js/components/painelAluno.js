@@ -12,8 +12,9 @@ import {montarAgendamentoAutomatico} from './preferenciasAluno.js';
 import {obterUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
 import {formatarCpf,formatarTelefone} from '../../../shared/js/formatacao.js';
 import {formatarData,dataBrasilia,horaBrasilia,dataHoraBrasilia,hojeBrasil} from '../../../shared/js/calendario.js';
-import {situacaoExame,resumoExames,etapasHabilitacao} from '../domain/habilitacaoAluno.js';
-import {MOTIVOS_CANCELAMENTO_LOCAL,UNIDADES_LOCAIS,normalizarUnidadeLocal,nomeUnidadeLocal} from '../domain/dominioAluno.js';
+import {situacaoExame,resumoExames,etapasHabilitacao,dataDoAgendamentoDaProva,agendamentosDeProvaFuturos} from '../domain/habilitacaoAluno.js';
+import {MOTIVOS_CANCELAMENTO_LOCAL,unidadesLocais,normalizarUnidadeLocal,nomeUnidadeLocal} from '../domain/dominioAluno.js';
+import {MENSAGEM_PRIMEIRA_AULA_24H,antesDas24Horas} from '../domain/primeiraAula.js';
 export {preencherProgressoAlunoLocal as apresentarProgresso,preencherDadosAlunoLocal as apresentarPerfil,listarAulasAlunoLocal as apresentarAulas,iniciarReservaAlunoLocal as apresentarAgendamento,montarSenhaPerfilLocal as montarAlteracaoSenha};
 // "Antes da sua aula": a partir de 768px o resumo não recebe clique (mouse), então ao alargar a janela o bloco abre.
 if(typeof matchMedia==='function')matchMedia('(max-width:767px)').addEventListener?.('change',e=>{const b=document.getElementById('lesson-attendance');if(b&&!e.matches)b.open=true;});
@@ -70,12 +71,36 @@ function apresentarAcompanhamento(dados,apos){
  });
  secao.append(etapas,el('p','A Recepção agenda suas provas quando os exames estiverem em dia.','progress-admin-note'));
  // Fase 6: o PDF do agendamento da prova, anexado pela autoescola.
- const comPdf=(dados.provas||[]).flatMap(p=>(p.tentativas||[]).filter(t=>t.temAgendamento&&!t.resultado).map(t=>({...t,nome:p.nome})));
- if(comPdf.length){const box=el('div',undefined,'progress-agendamentos-prova');box.dataset.agendamentosProva='';box.append(el('h3','Agendamento da prova'));
-  for(const t of comPdf){const b=el('button','Baixar agendamento · '+t.nome+(t.data?' · '+formatarData(t.data.slice(0,10)):'')+(t.hora?' às '+t.hora:t.periodo?' ('+(t.periodo===1?'manhã':'tarde')+')':''),'progress-pdf-prova');b.type='button';b.dataset.agendamentoProva=t.id;
-   b.onclick=async()=>{b.disabled=true;try{const api=await import('../../../shared/js/api.js');const blob=await api.Get('alunos/me/provas/'+t.id+'/agendamento',{binario:true});window.open(URL.createObjectURL(blob),'_blank','noopener');}catch(e){alert(e?.message||'Não foi possível baixar o agendamento.');}finally{b.disabled=false;}};box.append(b);}
-  secao.append(box);}
+ const tentativas=(dados.provas||[]).flatMap(p=>(p.tentativas||[]).filter(t=>t.temAgendamento&&!t.resultado).map(t=>({data:t.data,hora:t.hora,id:t.id,campo:'agendamentoProva',erro:'Não foi possível baixar o agendamento.',
+  texto:'Baixar agendamento · '+p.nome+(t.data?' · '+formatarData(t.data.slice(0,10)):'')+(t.hora?' às '+t.hora:t.periodo?' ('+(t.periodo===1?'manhã':'tarde')+')':''),
+  arquivo:async()=>(await import('../../../shared/js/api.js')).Get('alunos/me/provas/'+t.id+'/agendamento',{binario:true})})));
+ montarAgendamentosDaProva(secao,el,tentativas,hoje);
  raiz.append(secao);
+ datasDeProvaEnviadas(secao,el,tentativas,hoje).catch(()=>{});
+}
+
+// 04/12/2026 (tarefa 13): "Agendamento da prova" só com as provas de hoje em diante (fuso de Brasília); com mais de
+// uma, a mais próxima vem primeiro e em destaque. As passadas continuam em "Meus documentos".
+function montarAgendamentosDaProva(secao,el,itens,hoje){
+ const lista=agendamentosDeProvaFuturos(itens,hoje),antigo=secao.querySelector('[data-agendamentos-prova]');
+ if(!lista.length){antigo?.remove();return;}
+ const box=el('div',undefined,'progress-agendamentos-prova');box.dataset.agendamentosProva='';box.append(el('h3','Agendamento da prova'));
+ for(const i of lista){const b=el('button',i.texto,'progress-pdf-prova');b.type='button';b.dataset[i.campo]=i.id;
+  if(i.proxima){b.classList.add('progress-pdf-prova-proxima');b.dataset.proximaProva='';b.append(el('span','Próxima','progress-pdf-prova-selo'));}
+  b.onclick=async()=>{b.disabled=true;try{const blob=await i.arquivo();window.open(URL.createObjectURL(blob),'_blank','noopener');}catch(e){alert(e?.message||i.erro);}finally{b.disabled=false;}};box.append(b);}
+ if(antigo)antigo.replaceWith(box);else secao.append(box);
+}
+
+// 22/11/2026 (tarefa 13): a "Data de agendamento da prova" que a Recepção envia (data + PDF) também aparece aqui, com
+// a data no botão; o PDF abre direto (o mesmo documento de "Meus documentos").
+async function datasDeProvaEnviadas(secao,el,tentativas,hoje){
+ const {desenvolvimentoAtivo}=await import('../../../shared/js/ambiente.js');if(desenvolvimentoAtivo())return;
+ const api=await import('../../../shared/js/api.js'),docs=await api.Get('alunos/me/documentos');
+ const itens=(Array.isArray(docs)?docs:[]).filter(d=>d.categoria===5&&String(d.mime).includes('pdf')).map(d=>{const q=dataDoAgendamentoDaProva(d.titulo);
+  return q&&{...q,id:d.id,campo:'documentoProva',erro:'Não foi possível abrir o agendamento.',texto:'Abrir agendamento · '+d.titulo.replace(/^Agendamento da prova · /,''),
+   arquivo:()=>api.Get('alunos/me/documentos/'+d.id+'/arquivo',{binario:true})};}).filter(Boolean);
+ if(!itens.length||!secao.isConnected)return;
+ montarAgendamentosDaProva(secao,el,[...tentativas,...itens],hoje);
 }
 
 function preencherDadosAlunoLocal(dados) {
@@ -234,20 +259,20 @@ function abrirCancelamentoAlunoLocal(aula,dados,origem,aoConfirmar,servico){
 
 // Aba Interesses (Minhas aulas): horários ocupados em que o aluno marcou interesse, com o Desmarcar.
 function montarInteressesAluno(servico){
-    const painel=document.createElement('section');painel.id='student-interests';painel.className='student-interests';painel.hidden=true;painel.setAttribute('aria-label','Interesses em antecipar');
+    const painel=document.createElement('section');painel.id='student-interests';painel.className='student-interests';painel.hidden=true;painel.setAttribute('aria-label','Fila de espera');
     const titulo=document.createElement('h2'),ajuda=document.createElement('p'),lista=document.createElement('div'),erro=document.createElement('p');
-    titulo.textContent='Interesses em antecipar';ajuda.textContent='Horários ocupados em que você marcou interesse. Se um deles vagar, a recepção entra em contato para remarcar uma aula sua.';erro.setAttribute('role','status');
+    titulo.textContent='Fila de espera';ajuda.textContent='Horários ocupados em que você entrou na fila. Se um deles vagar, você recebe uma mensagem perguntando se ainda tem interesse; quem confirmar primeiro fica com o horário.';erro.setAttribute('role','status');
     painel.append(titulo,ajuda,erro,lista);
     async function carregar(){
         lista.replaceChildren();let itens;
         try{itens=await servico.listarInteresses();}catch(e){erro.textContent=e.message||'Não foi possível consultar seus interesses.';return;}
-        if(!itens.length){const p=document.createElement('p');p.className='sipa-local-empty';p.textContent='Nenhum interesse marcado. Na agenda, escolha um horário ocupado e clique em "Tenho interesse".';lista.append(p);return;}
+        if(!itens.length){const p=document.createElement('p');p.className='sipa-local-empty';p.textContent='Você não está em nenhuma fila. Na agenda, clique num horário ocupado para entrar na fila de espera.';lista.append(p);return;}
         for(const i of itens){
             const card=document.createElement('article'),cabecalho=document.createElement('div'),h=document.createElement('h3'),situacao=document.createElement('strong'),info=document.createElement('p');
             card.className='student-local-lesson';card.dataset.interesse=i.id;cabecalho.className='local-lesson-heading';situacao.className='local-lesson-status';
             h.textContent=formatarData(i.data)+' às '+i.hora;situacao.textContent=i.situacao;info.textContent=['Categoria '+(i.categoria||'—'),i.unidade].filter(Boolean).join(' · ');cabecalho.append(h,situacao);card.append(cabecalho,info);
-            if(i.aberto){const desmarcar=document.createElement('button');desmarcar.type='button';desmarcar.className='local-lesson-cancel';desmarcar.textContent='Desmarcar';desmarcar.setAttribute('aria-label','Desmarcar interesse de '+h.textContent);
-                desmarcar.onclick=async()=>{desmarcar.disabled=true;erro.textContent='';try{await servico.desmarcarInteresse(i.id);erro.textContent='Interesse desmarcado.';await carregar();}catch(e){erro.textContent=e.message;desmarcar.disabled=false;}};card.append(desmarcar);}
+            if(i.aberto){const desmarcar=document.createElement('button');desmarcar.type='button';desmarcar.className='local-lesson-cancel';desmarcar.textContent='Sair da fila';desmarcar.setAttribute('aria-label','Sair da fila de '+h.textContent);
+                desmarcar.onclick=async()=>{desmarcar.disabled=true;erro.textContent='';try{await servico.desmarcarInteresse(i.id);erro.textContent='Você saiu da fila.';await carregar();}catch(e){erro.textContent=e.message;desmarcar.disabled=false;}};card.append(desmarcar);}
             lista.append(card);
         }
     }
@@ -274,14 +299,16 @@ export function separarAulasDoAluno(aulas,agora=Date.now()){
 // médicos" marca os avisos de atestado como lidos; os outros avisos são lidos um a um em "Avisos e ofertas".
 async function marcarNovidadesDasAbas(tabs,servico){
     if(!servico?.avisosNaoLidos)return;
-    let marcarIndicadorNovidades=()=>{};try{({marcarIndicadorNovidades}=await import('./mensagensAluno.js'));}catch{}
+    let marcarIndicadorNovidades=()=>{},avisosNaoVistos=l=>l,marcarAvisosVistos=()=>{};try{({marcarIndicadorNovidades,avisosNaoVistos,marcarAvisosVistos}=await import('./mensagensAluno.js'));}catch{}
     const selo=(b,n,texto)=>{if(!b)return;let s=b.querySelector('.aba-novidade');if(!s){s=document.createElement('span');s.className='aba-novidade';b.append(s);}s.textContent=n>99?'99+':String(n);s.hidden=!n;s.title=n?n+' '+texto:'';s.setAttribute('aria-label',s.title);};
     const contar=async()=>{if(!tabs.isConnected)return null;let l;try{l=await servico.avisosNaoLidos();}catch{return null;}
-        selo(tabs.querySelector('[data-vista=avisos]'),l.length,'aviso(s) não lido(s)');selo(tabs.querySelector('[data-vista=atestados]'),l.filter(m=>m.tipo===4).length,'resultado(s) de atestado novo(s)');marcarIndicadorNovidades(l.length);return l;};
+        // 18/11/2026 (pedido do usuário): com a aba "Avisos e ofertas" aberta, os avisos de agora ficam vistos e o balão some.
+        if(tabs.querySelector('[data-vista=avisos][aria-pressed=true]'))marcarAvisosVistos(l);const novos=avisosNaoVistos(l);
+        selo(tabs.querySelector('[data-vista=avisos]'),novos.length,'aviso(s) novo(s)');selo(tabs.querySelector('[data-vista=atestados]'),l.filter(m=>m.tipo===4).length,'resultado(s) de atestado novo(s)');marcarIndicadorNovidades(novos.length);return l;};
     let lendo=false;
     const lerAtestados=async()=>{if(lendo)return;lendo=true;try{const l=await contar();for(const m of (l||[]).filter(m=>m.tipo===4)){try{await servico.marcarMensagemLida(m.id);}catch{}}await contar();}finally{lendo=false;}};
     tabs.querySelector('[data-vista=atestados]')?.addEventListener('click',lerAtestados);
-    tabs.addEventListener('click',e=>{if(!e.target.closest('[data-vista=atestados]'))setTimeout(contar,800);});window.addEventListener('focus',contar);
+    tabs.addEventListener('click',e=>{if(e.target.closest('[data-vista=avisos]'))contar();if(!e.target.closest('[data-vista=atestados]'))setTimeout(contar,800);});window.addEventListener('focus',contar);
     await contar();
 }
 async function listarAulasAlunoLocal(servico,dados){
@@ -316,7 +343,7 @@ async function listarAulasAlunoLocal(servico,dados){
     // repetia as informações); por isso não há grupo "atestados" para a lista de baixo.
     void comAtestado;
     const grupos={realizadas,canceladas};
-    for(const [valor,nome] of [['confirmadas','Aulas confirmadas'],['realizadas','Aulas realizadas e faltas'],['canceladas','Aulas canceladas'],...(interesses?[['interesses','Interesses']]:[]),...(avisos?[['avisos','Avisos e ofertas']]:[]),['atestados','Atestados médicos']]){
+    for(const [valor,nome] of [['confirmadas','Aulas confirmadas'],['realizadas','Aulas realizadas e faltas'],['canceladas','Aulas canceladas'],...(interesses?[['interesses','Fila de espera']]:[]),...(avisos?[['avisos','Avisos e ofertas']]:[]),['atestados','Atestados médicos']]){
         const b=document.createElement('button');b.type='button';b.textContent=nome+(valor==='realizadas'?' ('+realizadas.length+')':'');b.dataset.vista=valor;b.setAttribute('aria-pressed',String(valor==='confirmadas'));
         b.onclick=()=>{
             tabs.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));if(tabs.scrollWidth>tabs.clientWidth){const r=b.getBoundingClientRect(),c=tabs.getBoundingClientRect();tabs.scrollLeft+=r.left-c.left-(c.width-r.width)/2;}principal.hidden=valor!=='confirmadas';anterior.hidden=['confirmadas','interesses','avisos'].includes(valor)||(valor==='atestados'&&!grupos.atestados);atestados.painel.hidden=valor!=='atestados';if(avisos){avisos.painel.hidden=valor!=='avisos';if(valor==='avisos')avisos.carregar();}if(interesses){interesses.painel.hidden=valor!=='interesses';if(valor==='interesses')interesses.carregar();}const limpeza=document.getElementById('cleanup-cancelamentos');if(limpeza)limpeza.hidden=valor!=='canceladas';
@@ -381,7 +408,14 @@ async function listarAulasAlunoLocal(servico,dados){
             if([1,3,4].includes(aula.status)&&!horarioPassou){
                 const cancelar=document.createElement('button');cancelar.type='button';cancelar.className='local-lesson-cancel';cancelar.textContent='Cancelar aula';cancelar.disabled=servico.capacidades?.cancelamento!==true||(aula.status===1&&!(Date.parse(aula.inicio)>Date.now()));
                 if(cancelar.disabled)cancelar.title=servico.capacidades?.cancelamento!==true?'Cancelamento indisponível até a validação da política de créditos pelo serviço.':'A aula já foi iniciada.';
-                cancelar.onclick=()=>abrirCancelamentoAlunoLocal(aula,dados,cancelar,async (motivo,opcoes)=>{await servico.cancelarReservaLocal(aula.id,motivo,opcoes);await listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal());},servico);acoes.append(cancelar);
+                cancelar.onclick=()=>abrirCancelamentoAlunoLocal(aula,dados,cancelar,async (motivo,opcoes)=>{await servico.cancelarReservaLocal(aula.id,motivo,opcoes);await listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal());},servico);
+                // 18/11/2026 (pedido do usuário): "Reagendar aula" ao lado do "Cancelar aula" (confirmada ou aguardando aceite, futura).
+                if(servico.reagendarAula&&[1,3].includes(aula.status)&&Date.parse(aula.inicio)>Date.now()){
+                    const reagendar=document.createElement('button');reagendar.type='button';reagendar.className='local-lesson-reagendar';reagendar.dataset.reagendarAula=aula.id;reagendar.textContent='Reagendar aula';
+                    reagendar.onclick=async()=>{reagendar.disabled=true;try{const {abrirReagendamentoAula}=await import('./reagendarAula.js');reagendar.disabled=false;abrirReagendamentoAula(aula,servico,reagendar,{aoConcluir:async()=>listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal())});}catch{reagendar.disabled=false;}};
+                    acoes.append(reagendar);
+                }
+                acoes.append(cancelar);
             }
             lista.append(card);
         }
@@ -400,6 +434,11 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
     const selecoes=new Map(),$=s=>document.querySelector(s),texto=(id,v)=>{const n=document.getElementById(id);if(n)n.textContent=v;};
     const botaoD=document.querySelector('.category-option[data-category=B]').cloneNode(true);botaoD.dataset.category='D';botaoD.querySelector('strong').textContent='Ônibus — Categoria D';botaoD.querySelector('.category-option-icon')?.remove();document.querySelector('.category-option[data-category=A]').after(botaoD);
     const contadorData=document.createElement('p');contadorData.className='time-selection-summary';contadorData.id='time-selection-summary';contadorData.hidden=true;contadorData.setAttribute('aria-live','polite');$('.time-area').append(contadorData);
+    // 06/12/2026 (Adriano 7.1): antes da primeira aula, o aviso das 24 horas (a regra é do back) logo abaixo do título dos
+    // horários; os horários dentro das 24 horas aparecem como "Antes de 24 h" (não "Ocupado").
+    const primeiraAula=()=>dados.aluno?.primeiroAgendamento===true;
+    const avisoPrimeiraAula=document.createElement('p');avisoPrimeiraAula.className='time-selection-summary';avisoPrimeiraAula.dataset.bookingPrimeiraAula='';avisoPrimeiraAula.setAttribute('role','note');avisoPrimeiraAula.textContent=MENSAGEM_PRIMEIRA_AULA_24H;avisoPrimeiraAula.hidden=!primeiraAula();
+    {const cabecalho=$('.time-area .time-header');if(cabecalho)cabecalho.after(avisoPrimeiraAula);else $('.time-area').prepend(avisoPrimeiraAula);}
     const unidade=$('#booking-unidade'),motorista=$('#motorista-select'),confirmar=$('#confirm-booking'),feedback=$('#booking-message');
     const chave=(dia,hora)=>[categoria,unidade.value,dia,hora].join('|');
     const ordenadas=()=>[...selecoes.values()].sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
@@ -408,9 +447,11 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
     // Fase 1: o aluno vê o que falta para agendar (validação da recepção, exames, teórica e LADV).
     if(dados.aluno?.pendenciasAgendamento?.length){mensagem('Agendamento bloqueado. Falta: '+dados.aluno.pendenciasAgendamento.join(', ')+'.');feedback.setAttribute('role','alert');feedback.dataset.bookingPendencias='';}
     else if(dados.aluno?.validadeContrato)feedback.title='Contrato válido até '+formatarData(dados.aluno.validadeContrato)+'.';
-    unidade.replaceChildren(...UNIDADES_LOCAIS.map(u=>new Option(nomeUnidadeLocal(u),u)));
+    // 04/12/2026 (tarefa 19): a lista sai do catálogo na hora, já com a unidade nova registrada no carregamento.
+    const locais=unidadesLocais();
+    unidade.replaceChildren(...locais.map(u=>new Option(nomeUnidadeLocal(u),u)));
     const vinculo=normalizarUnidadeLocal(dados.aluno?.unidade);
-    if(UNIDADES_LOCAIS.includes(vinculo))unidade.value=vinculo;
+    if(locais.includes(vinculo))unidade.value=vinculo;
     else unidade.prepend(new Option('Selecione uma unidade','',true,true));
     let unidadeAtual=unidade.value;
     unidade.hidden=false;unidade.required=true;unidade.disabled=false;unidade.style.display='block';
@@ -431,15 +472,17 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
     const temAulaParaAntecipar=hora=>dados.aulas.some(a=>a.categoria===categoria&&[1,3].includes(a.status)&&Date.parse(a.inicio)>Date.parse(data+'T'+hora+':00-03:00')&&noPrazo(a));
     function botaoInteresse(h){
         const b=document.createElement('button'),hora=document.createElement('span'),rotulo=document.createElement('small'),marcado=!!h.interesseId;
-        b.type='button';b.className='time-slot unavailable time-slot-interesse';b.dataset.hora=h.hora;b.dataset.ocupado='';b.setAttribute('aria-pressed',String(marcado));
-        hora.textContent=h.hora;rotulo.textContent=marcado?'Interesse marcado ✓':'Ocupado · Tenho interesse';b.append(hora,rotulo);b.setAttribute('aria-label',h.hora+' · '+rotulo.textContent);
+        // 18/11/2026 (pedido do usuário): o horário ocupado continua riscado, mas o clique entra na fila de espera dele.
+        // Quando vagar, cada aluno da fila recebe a mensagem perguntando se ainda tem interesse (quem confirmar primeiro fica).
+        b.type='button';b.className='time-slot unavailable time-slot-ocupado time-slot-fila';b.dataset.hora=h.hora;b.dataset.ocupado='';b.dataset.fila='';b.setAttribute('aria-pressed',String(marcado));
+        hora.textContent=h.hora;rotulo.textContent=marcado?'Na fila ✓':'Ocupado · Entrar na fila';b.append(hora,rotulo);b.setAttribute('aria-label',h.hora+' · '+(marcado?'você está na fila de espera':'ocupado, entrar na fila de espera'));
         const antecipa=temAulaParaAntecipar(h.hora);
-        b.disabled=!marcado&&!antecipa&&!saldoNaCategoria();b.title=b.disabled?semAulaNoPrazo():marcado?'Clique para desmarcar o interesse.':antecipa?'A recepção avisa você se este horário vagar.':'A recepção avisa você se este horário vagar, para marcar a aula com o seu saldo.';
+        b.disabled=!marcado&&!antecipa&&!saldoNaCategoria();b.title=b.disabled?semAulaNoPrazo():marcado?'Você está na fila. Clique para sair.':'Entre na fila: se o horário vagar, você recebe uma mensagem.';
         b.onclick=async()=>{
             if(ocupada||b.disabled)return;b.disabled=true;
             try{
-                if(marcado){await servico.desmarcarInteresse(h.interesseId);mensagem('Interesse desmarcado.');}
-                else{await servico.marcarInteresse({categoria,data,hora:h.hora});mensagem('Interesse marcado. Se o horário vagar, você recebe a oferta em Mensagens.');}
+                if(marcado){await servico.desmarcarInteresse(h.interesseId);mensagem('Você saiu da fila de espera de '+h.hora+'.');}
+                else{await servico.marcarInteresse({categoria,data,hora:h.hora});mensagem('Você entrou na fila de espera de '+h.hora+'. Se vagar, você recebe uma mensagem perguntando se ainda tem interesse.');}
                 await horarios();
             }catch(e){mensagem(e.message||'Não foi possível registrar o interesse.');feedback.setAttribute('role','alert');b.disabled=false;}
         };
@@ -482,7 +525,7 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
     function resumo(){
         $('#booking-unit-picker').hidden=categoria==='A';
         if(categoria==='D'||categoria==='A'){unidade.value=categoria==='D'?'Cobilândia':'Vila Velha';unidade.disabled=true;}else{unidade.value=normalizarUnidadeLocal(dados.aluno?.unidadeCarro||dados.aluno?.unidade);unidade.disabled=true;}
-        const saldo=dados.resumo.categorias[categoria];texto('summary-category',(NOMES_CATEGORIA[categoria])+' · Categoria '+categoria);texto('summary-unit',['B','D'].includes(categoria)?(selecoes.size>1?'Local indicado em cada aula':nomeLocalDaReserva({categoria,data:ordenadas()[0]?.data||data,unidade:unidade.value})):unidade.value?nomeUnidadeLocal(unidade.value):'Selecione uma unidade');$('#summary-unit').parentElement.querySelector('span').textContent=['B','D'].includes(categoria)?'LOCAL DA AULA':'UNIDADE';label.textContent=['B','D'].includes(categoria)?'Local da aula':'Unidade da aula';if(['B','D'].includes(categoria))unidade.selectedOptions[0].textContent=nomeLocalDaReserva({categoria,data,unidade:unidade.value});else for(const o of unidade.options)o.textContent=nomeUnidadeLocal(o.value);
+        const saldo=dados.resumo.categorias[categoria];texto('summary-category',(NOMES_CATEGORIA[categoria])+' · Categoria '+categoria);texto('summary-unit',['B','D'].includes(categoria)?(selecoes.size>1?'Local indicado em cada aula':nomeLocalDaReserva({categoria,data:ordenadas()[0]?.data||data,unidade:unidade.value})):unidade.value?nomeUnidadeLocal(unidade.value):'Selecione uma unidade');$('#summary-unit').parentElement.querySelector('span').textContent=['B','D'].includes(categoria)?'LOCAL DA AULA':'UNIDADE';label.textContent=['B','D'].includes(categoria)?'Local da aula':'Unidade da aula';if(['B','D'].includes(categoria)){if(unidade.selectedOptions[0])unidade.selectedOptions[0].textContent=nomeLocalDaReserva({categoria,data,unidade:unidade.value});}else for(const o of unidade.options)o.textContent=nomeUnidadeLocal(o.value);
         contadorData.hidden=!data;contadorData.textContent=[...selecoes.values()].filter(i=>i.data===data).length+' selecionada(s) nesta data · '+selecoes.size+' no total';
         texto('selected-lessons-count',String(selecoes.size));texto('booking-package-info','Saldo disponível: '+(saldo.disponiveis??'a conferir')+' aulas');
         // 17/11/2026 (pedido do usuário): com reposição por atestado autorizada na categoria, a próxima aula agendada vira a
@@ -511,7 +554,7 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
         pintar();
     }
     async function horarios(){
-        const versao=++revisao;texto('selected-date-label',data?formatarData(data):'Selecione uma data');$('#time-slots').replaceChildren();
+        const versao=++revisao;texto('selected-date-label',data?formatarData(data):'Selecione uma data');$('#time-slots').replaceChildren();avisoPrimeiraAula.hidden=!primeiraAula();
         let consulta;try{consulta=await servico.consultarRecursosLocal({categoria,data,unidade:unidade.value});}catch(e){if(versao===revisao)mensagem('Não foi possível consultar os horários: '+e.message);return;}
         if(versao!==revisao)return;
         impedimentoConsulta=consulta.permiteAgendar===false?(consulta.motivoElegibilidade||consulta.mensagem):'';
@@ -522,14 +565,20 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
         else if(!data){const vazio=document.createElement('div');vazio.className='empty-time-state';vazio.innerHTML='<svg class="booking-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p>Escolha uma data no calendário para consultar os horários.</p>';lista.append(vazio);}
         // 16/11/2026 (pedido do usuário): todos os horários do dia aparecem; o que não está livre fica riscado e mais escuro
         // ("Ocupado"), sem o "Tenho interesse".
+        // 18/11/2026: o ocupado por aula de outro aluno (motivo "ocupado" da API) entra na fila de espera (botaoInteresse);
+        // os outros (sem instrutor, intervalo) continuam só riscados.
         const livresDoDia=new Map(consulta.horarios.filter(h=>!h.ocupado).map(h=>[h.hora,h]));
+        const filaDoDia=servico.capacidades?.interesse&&servico.marcarInteresse&&!impedimentoConsulta?new Map(consulta.horarios.filter(h=>h.ocupado).map(h=>[h.hora,h])):new Map();
         const grade=data&&consulta.horarios.length?(new Date(data+'T12:00:00Z').getUTCDay()===6?GRADE_CENTRO.sabado:new Date(data+'T12:00:00Z').getUTCDay()===0?[]:GRADE_CENTRO.semana).map(n=>String(n).padStart(2,'0')+':00'):[];
         const todas=[...new Set([...grade,...consulta.horarios.map(h=>h.hora)])].sort();
         const nLivres=livresDoDia.size,nOcupados=todas.length-nLivres;$('.availability-status').hidden=!data;$('.availability-status').textContent=data?(nLivres+(nLivres===1?' livre':' livres')+(nOcupados?' · '+nOcupados+(nOcupados===1?' ocupado':' ocupados'):'')+(impedimentoConsulta?' · somente consulta':'')):'';
         for(const hora of todas){
             const h=livresDoDia.get(hora);
+            if(!h&&filaDoDia.has(hora)){lista.append(botaoInteresse(filaDoDia.get(hora)));continue;}
             if(!h){const o=document.createElement('button');o.type='button';o.className='time-slot unavailable time-slot-ocupado';o.disabled=true;o.dataset.hora=hora;o.dataset.ocupado='';
-             const t=document.createElement('span');t.textContent=hora;const r=document.createElement('small');r.textContent='Ocupado';o.append(t,r);o.setAttribute('aria-label',hora+' · ocupado');lista.append(o);continue;}
+             // 06/12/2026 (Adriano 7.1): na primeira aula, o horário dentro das 24 horas diz o porquê.
+             const cedo=primeiraAula()&&!!data&&antesDas24Horas(Date.parse(data+'T'+hora+':00-03:00'));if(cedo){o.title=MENSAGEM_PRIMEIRA_AULA_24H;o.dataset.antesDe24h='';}
+             const t=document.createElement('span');t.textContent=hora;const r=document.createElement('small');r.textContent=cedo?'Antes de 24 h':'Ocupado';o.append(t,r);o.setAttribute('aria-label',hora+' · '+(cedo?MENSAGEM_PRIMEIRA_AULA_24H:'ocupado'));lista.append(o);continue;}
             const b=document.createElement('button');b.type='button';b.className='time-slot';b.textContent=h.hora;b.dataset.hora=h.hora;
             b.title=impedimentoConsulta;
             b.onclick=()=>{

@@ -6,7 +6,11 @@ export function dataRelatorio(valor){
  if(/^\d{4}-\d{2}-\d{2}T/.test(s)&&!Number.isNaN(Date.parse(s)))return new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(s)).replace(',', '');
  return s;
 }
-export const ROTULOS_RESUMO={excecoes:'Operações excepcionais',agendadas:'Aulas agendadas',realizadas:'Aulas realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Aulas canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução'};
+// 06/12/2026: + os totais da ocupação por hora (aulas, frota e capacidade com instrutor).
+export const ROTULOS_RESUMO={excecoes:'Operações excepcionais',agendadas:'Aulas agendadas',realizadas:'Aulas realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Aulas canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução',aulasQueOcupam:'Aulas que ocupam o veículo',frotaOperacional:'Frota operacional (veículo × hora)',capacidadeInstrutor:'Capacidade com instrutor'};
+// 06/12/2026 (ocupação por hora): coluna com "(%)" no fim guarda a taxa em número; aparece com vírgula e "%" ("—" sem frota).
+const TAXA_COLUNA=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
+export const colunaDeTaxa=c=>/\(%\)$/.test(String(c??''));
 export const valorIndicador=(k,v)=>v==null?'Sem horários disponíveis no período':k==='ocupacao'?new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(v)+'%':String(v);
 const situacoes={recepcao:'Em análise pela recepção',gerencia:'Em análise pela gerência',aprovado:'Aprovada',rejeitado:'Reprovada',pendente:'Pendente',executada:'Executada',devolvido:'Devolvido',retido:'Retido','decisao-atestado':'Decisão de atestado','correcao-atestado':'Correção de atestado','cancelamento-excepcional':'Cancelamento excepcional','excecao-agenda':'Exceção de agenda','correcao-aluno':'Correção cadastral','situacao-recurso':'Situação do recurso','configuracao-unidade':'Configuração de unidade'};
 // 11/11/2026: tabelas da auditoria por extenso.
@@ -14,6 +18,7 @@ const TABELAS_AUDITORIA={USUARIOS:'Conta',MEMBROS_EQUIPE:'Equipe',MEMBROS_EQUIPE
 export function apresentarRelatorio(r){return {...r,linhas:r.linhas.map(l=>l.map((v,i)=>{
  const c=r.colunas[i];if(['Data','Cancelada em','Solicitação'].includes(c)||c==='Agrupamento'&&r.filtros.tipo==='dias')return dataRelatorio(v);
  if(c==='Responsável')return r.nomes?.[v]||(v?(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(v))?'Responsável registrado (nome indisponível)':String(v)):'Não informado');
+ if(colunaDeTaxa(c))return typeof v==='number'?TAXA_COLUNA.format(v)+'%':v==null||v===''?'—':String(v);
  if(c==='Tabela')return TABELAS_AUDITORIA[v]||String(v??'');
  if(c==='Referência')return r.nomes?.[v]||'Registro administrativo vinculado';
  if(['Situação','Crédito','Tipo / situação'].includes(c))return situacoes[v]||String(v??'').replace(/[-_]/g,' ');

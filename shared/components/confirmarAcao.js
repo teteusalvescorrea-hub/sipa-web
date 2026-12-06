@@ -7,6 +7,12 @@ html body dialog.sipa-confirmar.sipa-confirmar{max-width:min(440px,calc(100vw - 
 .sipa-confirmar-corpo{padding:20px 22px 8px}
 .sipa-confirmar h2{margin:0 0 8px;font-size:1.05rem;font-weight:600}
 .sipa-confirmar p{margin:0;line-height:1.5;color:#3a4a5e}
+.sipa-confirmar-resumo{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0 0;padding:10px 12px;border:1px solid #d6e2ee;border-radius:8px;background:#f6f9fc;font-size:.92rem}
+.sipa-confirmar-resumo dt{color:#5b6b7d}
+.sipa-confirmar-resumo dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sipa-confirmar-resumo{background:#101a26;border-color:#2c3b4d}:root:not([data-theme="light"]) .sipa-confirmar-resumo dt{color:#a9bccd}}
+:root[data-theme="dark"] .sipa-confirmar-resumo{background:#101a26;border-color:#2c3b4d}
+:root[data-theme="dark"] .sipa-confirmar-resumo dt{color:#a9bccd}
 .sipa-confirmar-acoes{display:flex;justify-content:flex-end;gap:8px;padding:16px 22px 20px}
 .sipa-confirmar-acoes button{min-height:40px;padding:8px 16px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
 .sipa-confirmar-voltar{border:1px solid #b9c8d7;background:#fff;color:#10233f}
@@ -26,7 +32,7 @@ function garantirEstilo() {
   document.head.append(s);
 }
 
-function montar(titulo, mensagem, botoes) {
+function montar(titulo, mensagem, botoes, itens) {
   garantirEstilo();
   const d = document.createElement('dialog');
   d.className = 'sipa-confirmar';
@@ -39,6 +45,17 @@ function montar(titulo, mensagem, botoes) {
   const p = document.createElement('p');
   p.textContent = mensagem;
   corpo.append(h, p);
+  // 18/11/2026: resumo opcional em pares rótulo/valor (ex.: a confirmação do dia de prova).
+  if (Array.isArray(itens) && itens.length) {
+    const dl = document.createElement('dl');
+    dl.className = 'sipa-confirmar-resumo';
+    for (const [rotulo, valor] of itens) {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = rotulo; dd.textContent = valor;
+      dl.append(dt, dd);
+    }
+    corpo.append(dl);
+  }
   const acoes = document.createElement('div');
   acoes.className = 'sipa-confirmar-acoes';
   acoes.append(...botoes);
@@ -55,11 +72,11 @@ function botao(texto, classe) {
   return b;
 }
 
-export function confirmarAcao(mensagem, { titulo = 'Confirmar', confirmar = 'Confirmar', cancelar = 'Voltar', perigo = false } = {}) {
+export function confirmarAcao(mensagem, { titulo = 'Confirmar', confirmar = 'Confirmar', cancelar = 'Voltar', perigo = false, itens = null } = {}) {
   return new Promise(resolver => {
     const voltar = botao(cancelar, 'sipa-confirmar-voltar');
     const ok = botao(confirmar, 'sipa-confirmar-ok' + (perigo ? ' perigo' : ''));
-    const d = montar(titulo, mensagem, [voltar, ok]);
+    const d = montar(titulo, mensagem, [voltar, ok], itens);
     let respondido = false;
     const responder = valor => {
       if (respondido) return;

@@ -2,6 +2,7 @@ import {localCarro,nomeCambio,recursoCarroConsultavel} from '../../../shared/js/
 import { UNIDADES_INSTITUCIONAIS, obterUnidadeInstitucional, normalizarChaveUnidade } from '../../../shared/js/catalogoUnidades.js';
 import { HORAS_AGENDAMENTO } from '../domain/agendamentoAluno.js';
 import {localCategoriaD,AVISO_ONIBUS,recursosOperacionaisD} from '../../../shared/js/categorias.js';
+import {MENSAGEM_PRIMEIRA_AULA_24H} from '../domain/primeiraAula.js';
 
 const criar = (tag, texto, classe) => { const n=document.createElement(tag); if(texto)n.textContent=texto; if(classe)n.className=classe; return n; };
 const marcados = (form,nome) => [...form.querySelectorAll('input[name="'+nome+'"]:checked')].map(n=>n.value);
@@ -11,7 +12,8 @@ function grupo(form,nome,titulo,opcoes,selecionados=[]) {
     form.append(f);return f;
 }
 const dias = [[1,'Segunda'],[2,'Terça'],[3,'Quarta'],[4,'Quinta'],[5,'Sexta'],[6,'Sábado']];
-const unidades = UNIDADES_INSTITUCIONAIS.map(u=>[u.id,u.nome]);
+// 04/12/2026 (tarefa 19): lidas ao montar a tela, e não no import, para trazer a unidade nova registrada no carregamento.
+export const opcoesUnidades = () => UNIDADES_INSTITUCIONAIS.map(u=>[u.id,u.nome]);
 function periodos(form) {
     const box=criar('div',null,'preference-periods');
     for(const [nome,horas] of [['Marcar manhã',HORAS_AGENDAMENTO.filter(h=>h<'11:00')],['Marcar tarde',HORAS_AGENDAMENTO.filter(h=>h>='13:00')]]){
@@ -30,9 +32,12 @@ export async function montarAgendamentoAutomatico(servico,aoConfirmar) {
     const bManual=botao('Agendamento manual','booking-mode-manual'),bAuto=botao('Agendamento automático','booking-mode-auto');modos.append(bManual,bAuto);manual.before(modos);
     const secao=criar('section',null,'student-preferences');secao.id='automatic-booking';secao.hidden=true;manual.after(secao);
     secao.append(criar('h2','Agendamento automático'),criar('p','Escolha suas preferências. A busca considera os próximos 90 dias. A proposta só vira reserva após sua confirmação.'));
+    // 06/12/2026 (Adriano 7.1): antes da primeira aula, o mesmo aviso das 24 horas do agendamento manual (a busca do back já
+    // pula esses horários).
+    if(dados.aluno?.primeiroAgendamento===true){const aviso=criar('p',MENSAGEM_PRIMEIRA_AULA_24H,'preference-primeira-aula');aviso.dataset.autoPrimeiraAula='';aviso.setAttribute('role','note');secao.append(aviso);}
     const form=criar('form');form.noValidate=true;const campos=criar('fieldset');campos.className='preference-fields';form.append(campos);secao.append(form);
     const label=criar('label','Categoria'),categoria=criar('select');categoria.name='categoria';categoria.id='auto-categoria';label.htmlFor=categoria.id;categoria.append(new Option('Categoria A — Moto','A'),new Option('Categoria B — Carro','B'),...((dados.categorias?.includes('D')||dados.resumo.categorias.D?.total>0)?[new Option('Categoria D — Ônibus','D')]:[]));if(dados.categorias?.length)for(const o of [...categoria.options])if(!dados.categorias.includes(o.value))o.remove();categoria.value=salvo?.categoria||dados.categorias?.[0]||'B';label.append(categoria);campos.append(label);
-    grupo(campos,'unidades','Unidades aceitas',unidades,salvo?.unidades||[dados.aluno?.unidade].filter(Boolean));
+    grupo(campos,'unidades','Unidades aceitas',opcoesUnidades(),salvo?.unidades||[dados.aluno?.unidade].filter(Boolean).map(normalizarChaveUnidade));
     grupo(campos,'dias','Dias da semana',dias,[]);
     grupo(campos,'horarios','Horários de início',HORAS_AGENDAMENTO.map(h=>[h,h]),[]);periodos(form);
     const instrutores=grupo(campos,'instrutores','Instrutores preferidos',[]),veiculos=grupo(campos,'veiculos','Veículos preferidos',[]);
@@ -72,7 +77,7 @@ export async function montarAgendamentoAutomatico(servico,aoConfirmar) {
         const fixa=categoria.value==='D'?'Cobilândia':categoria.value==='A'?'Vila Velha':dados.aluno?.unidadeCarro||dados.aluno?.unidade;
         const grupoUnidades=form.querySelector('[data-grupo=unidades]');
         grupoUnidades.hidden=Boolean(fixa);
-        if(fixa)grupoUnidades.querySelectorAll('input').forEach(i=>{i.checked=i.value===fixa;});
+        if(fixa)grupoUnidades.querySelectorAll('input').forEach(i=>{i.checked=i.value===normalizarChaveUnidade(fixa);});
         let aviso=form.querySelector('[data-local-fixo]');if(!aviso){aviso=criar('p');aviso.dataset.localFixo='';grupoUnidades.after(aviso);}aviso.hidden=!fixa;aviso.textContent=categoria.value==='D'?AVISO_ONIBUS:categoria.value==='B'?'Carro '+nomeCambio(dados.aluno.tipoCambio)+' · unidade cadastrada: '+(obterUnidadeInstitucional(fixa)?.nome||fixa)+'. O local pode variar conforme a data.':'Categoria A: aulas na pista Centro de Vila Velha.';
         const us=marcados(form,'unidades');
         for(const [tipo,box] of [['instrutor',instrutores],['veiculo',veiculos]]){

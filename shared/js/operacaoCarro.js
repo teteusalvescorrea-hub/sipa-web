@@ -37,7 +37,7 @@ export function operacaoCarro(aluno,data){
 export function localCarro(aluno,data){
  const op=operacaoCarro(aluno,data);if(!op)return null;
  const u=obterUnidadeInstitucional(op.destino);
- return {id:u.id,nome:u.nome,endereco:u.enderecoCompleto,unidadeAdministrativa:op.origem,deslocamento:op.deslocamento};
+ return {id:u.id,nome:u.nome,endereco:u.enderecoCompleto,unidadeAdministrativa:op.origem,deslocamento:op.deslocamento,...(u.mapsUrl?{mapsUrl:u.mapsUrl}:{})};
 }
 export function localReservaCarro(aula){
  if(aula.categoria!=='B')return null;

@@ -9,6 +9,8 @@ import {textoErro} from '../../../shared/js/apiErro.js';
 import {sair} from '../../../shared/js/services/authService.js';
 import {hojeBrasil,somarDias,comFusoBrasil} from '../../../shared/js/calendario.js';
 import {MOTIVOS_CANCELAMENTO,identificarMotivo} from '../domain/agendamentoAluno.js';
+import {traduzirPrimeiraAula} from '../domain/primeiraAula.js';
+import {registrarUnidadesDaApi,completarUnidadeNovaComLocal} from '../../../shared/js/catalogoUnidades.js';
 
 const numero=v=>v?.valor??v;
 const LETRA=Object.freeze({1:'A',2:'B',3:'D'}),NUMERO=Object.freeze({A:1,B:2,D:3});
@@ -17,7 +19,8 @@ const STATUS_MEDICO_API=Object.freeze({1:'recepcao',2:'gerencia',3:'aprovado',4:
 const categoria=c=>typeof c==='string'?c:/^[ABD]$/.test(c?.descricao)?c.descricao:LETRA[numero(c)];
 const nomeDe=v=>v?.nome??v??'';
 const statusMedico=v=>STATUS_MEDICO_API[numero(v)]??v;
-const comoErro=e=>{const n=new Error(textoErro(e));n.status=e?.status;return n;};
+// 06/12/2026 (Adriano 7.1): a recusa da primeira aula antes de 24 horas sai com o texto claro.
+const comoErro=e=>{const n=new Error(traduzirPrimeiraAula(textoErro(e)));n.status=e?.status;return n;};
 const chaveOperacao=()=>crypto.randomUUID();
 
 // Motivo do horário indisponível (null, "ocupado", "passado" ou "alunoOcupado"); a API antiga não manda.
@@ -53,7 +56,7 @@ export function adaptarPropostaAutomatica(p,aluno){
 // Conversa com a Recepção (ConversasDtos.cs): datas em Brasília sem fuso. O aluno vê o painel de quem escreveu
 // ("Recepção", "Gerência"), não o nome do membro.
 export const adaptarConversaAluno=c=>({autoescolaId:c?.autoescolaId,autoescola:c?.autoescola||'Autoescola',conversaId:c?.conversaId??null,ultimaMensagemEm:comFusoBrasil(c?.ultimaMensagemEm)??null,naoLidas:Number(c?.naoLidas)||0,podeEnviar:c?.podeEnviar===true});
-export const adaptarMensagemConversa=m=>({id:m?.id,texto:m?.texto??'',em:comFusoBrasil(m?.em)??null,daEquipe:m?.daEquipe===true,remetente:m?.remetente||(m?.daEquipe?'Recepção':'Você'),lida:m?.lida===true});
+export const adaptarMensagemConversa=m=>({id:m?.id,texto:m?.texto??'',em:comFusoBrasil(m?.em)??null,daEquipe:m?.daEquipe===true,remetente:m?.remetente||(m?.daEquipe?'Recepção':'Você'),lida:m?.lida===true,agendamentoId:m?.agendamentoId||null});
 
 // Solicitação médica (SolicitacaoMedicaReadDto) no formato de solicitacoesMedicas.js.
 export function adaptarSolicitacao(s,alunoId){
@@ -94,7 +97,7 @@ export function adaptarAula(a,alunoId,solicitacoes={}){
  const status=numero(a.status),cat=categoria(a.categoria),inicio=comFusoBrasil(a.dataHoraInicio);
  const solicitacao=a.solicitacaoMedica?(solicitacoes[a.solicitacaoMedica.id]||adaptarSolicitacao({...a.solicitacaoMedica,aulaIds:[a.id],categoria:a.categoria},alunoId)):null;
  const cancelamento=adaptarCancelamento(a,status,solicitacao);
- return {id:a.id,tipo:'aula',nome:'Aula prática',aluno:a.alunoId??alunoId,alunoId:a.alunoId??alunoId,categoria:cat,
+ return {id:a.id,tipo:'aula',nome:'Aula prática',aluno:a.alunoId??alunoId,alunoId:a.alunoId??alunoId,categoria:cat,contratacaoId:a.contratacaoId??null,
   unidade:a.unidade||'',unidadeId:a.unidadeId,enderecoReserva:a.local?.endereco||a.localAula||'',localAula:a.localAula||'',localAulaId:a.localAulaId,
   ...(a.local&&cat==='B'?{localReal:{nome:a.local.nome,endereco:a.local.endereco,mapsUrl:a.local.mapsUrl}}:{}),
   instrutor:a.motoristaId,instrutorId:a.motoristaId,veiculo:a.veiculoId,veiculoId:a.veiculoId,tipoCambio:CAMBIO[numero(a.veiculoTipoCambio)]??null,
@@ -156,6 +159,15 @@ export function adaptarDadosAluno(aluno,contratacoes,aulas,extras={}){
   acompanhamento:adaptarAcompanhamento(extras.acompanhamento,letras),contratacoes};
 }
 
+// 04/12/2026 (tarefa 19): as unidades que o aluno conhece pela API (as do alunos/me, as da matrícula, as das aulas e as
+// dos avisos). O aluno não lê o GET unidades (é da equipe): a que o catálogo fixo não tem (a nova do Master) entra nele
+// pelo registrarUnidadesDaApi antes de as telas montarem as listas. Vem só o nome: o alunos/me não manda o endereço.
+// O registrarUnidadesDaApi ignora o nome repetido e o que o catálogo já conhece.
+export function unidadesDoAlunoNaApi(aluno,aulas=[],mensagens=[]){
+ return [...(aluno?.unidades||[]),...(aluno?.matriculas||[]).flatMap(m=>[m?.unidadeBase,m?.unidadeCarro]),...(aulas||[]).map(a=>a?.unidade),...(mensagens||[]).map(m=>m?.unidade)]
+  .map(u=>typeof u==='string'?{nome:u}:u).filter(u=>String(u?.nome||'').trim());
+}
+
 // Até 92 dias por consulta (DA17): uma janela para trás e outra para frente.
 function janelas(hoje=hojeBrasil()){
  const status=[1,2,3,4,5,6,7];
@@ -173,8 +185,9 @@ export function criarServicoAluno(){
  const opcional=p=>p.then(v=>v,()=>null);
 
  async function carregar(){
-  const aluno=await api.Get('alunos/me');
-  const [contratacoes,listas,mensagens,acompanhamento]=await Promise.all([
+  // 19/11/2026 (tarefa 18): o alunos/me sai junto com as outras leituras (nenhuma depende dele).
+  const [aluno,contratacoes,listas,mensagens,acompanhamento]=await Promise.all([
+   api.Get('alunos/me'),
    api.Get('contratacoes'),
    Promise.all(janelas().map(j=>api.Get(api.ComParams('agendamentos',j)))),
    opcional(api.Get(api.ComParams('alunos/me/mensagens',{pagina:1,tamanho:100}))),
@@ -184,6 +197,8 @@ export function criarServicoAluno(){
   const ids=[...new Set(aulas.map(a=>a.solicitacaoMedica?.id).filter(Boolean))];
   const solicitacoes={};
   for(const [i,s] of (await Promise.all(ids.map(id=>opcional(api.Get('solicitacoes-medicas/'+id))))).entries())if(s)solicitacoes[ids[i]]=adaptarSolicitacao(s,aluno.id);
+  // 04/12/2026 (tarefa 19): a unidade nova entra no catálogo antes de as telas montarem as listas de unidades.
+  registrarUnidadesDaApi(unidadesDoAlunoNaApi(aluno,aulas,mensagens||[]));
   const novo=adaptarDadosAluno(aluno,contratacoes||[],aulas,{mensagens:mensagens||[],acompanhamento,solicitacoes});
   for(const r of recursosVistos.values())if(!novo.registros.some(x=>x.id===r.id))novo.registros.push(r);
   dados=novo;return dados;
@@ -208,11 +223,12 @@ export function criarServicoAluno(){
 
  // Horários do dia com os pares instrutor × veículo livres (incluirMotoristas). O horário ocupado por outro aluno
  // (motivo "ocupado") vem sem pares, para o "Tenho interesse"; passado e aula própria no horário ficam de fora.
- async function consultarRecursosLocal({categoria:cat,data}){
+ // 22/11/2026 (tarefa 4): o reagendamento manda a contratação da aula, para a consulta não exigir saldo (a aula já conta nele).
+ async function consultarRecursosLocal({categoria:cat,data,contratacaoId}){
   const vazio={horarios:[],contagem:{instrutores:0,veiculos:0},permiteAgendar:true};
   if(!data)return {...vazio,mensagem:'Escolha uma data no calendário para consultar os horários.'};
   let r;
-  try{r=await api.Get(api.ComParams('agendamentos/horarios-disponiveis',{categoria:NUMERO[cat],data,incluirMotoristas:true}));}
+  try{r=await api.Get(api.ComParams('agendamentos/horarios-disponiveis',{categoria:NUMERO[cat],data,incluirMotoristas:true,contratacaoId:contratacaoId||undefined}));}
   catch(e){if(e?.status===400||e?.status===404){const motivo=textoErro(e);return {...vazio,mensagem:motivo,permiteAgendar:false,motivoElegibilidade:motivo};}throw comoErro(e);}
   const instrutores=new Set(),veiculos=new Set();
   const horarios=(r.horarios||[]).map(h=>{
@@ -230,15 +246,18 @@ export function criarServicoAluno(){
    return {hora,fim,inicio:h.dataHoraInicio,pares};
   }).filter(h=>h&&(h.ocupado||h.pares.length));
   const mensagem=r.fechado?'Não há expediente nesta data.':horarios.some(h=>!h.ocupado)?'':'Nenhum horário com instrutor e veículo livres nesta data.';
+  // 04/12/2026 (pontos de encontro): o ponto de carro do dia (r.local) completa a unidade nova, que veio só com o nome.
+  if(cat==='B'&&r.local)completarUnidadeNovaComLocal(dados?.aluno?.unidadeCarro||dados?.aluno?.unidade,r.local);
   return {horarios,contagem:{instrutores:instrutores.size,veiculos:veiculos.size},mensagem,permiteAgendar:true,unidade:r.unidade,local:r.local};
  }
 
  // POST /api/agendamentos em lote (tudo ou nada), com o operacaoId como Idempotency-Key.
+ // 06/12/2026 (5.7 do Adriano): a aula da proposta do automático leva a unidade dela (unidadeId); a do manual não tem.
  async function reservarAulasLocais(pedido){
   const n=NUMERO[pedido.categoria];
   if(!n||!Array.isArray(pedido.aulas)||!pedido.aulas.length)throw new Error('Seleção de aulas inválida.');
   let resposta;
-  try{resposta=await api.Post('agendamentos',{categoria:n,aulas:pedido.aulas.map(x=>({dataHoraInicio:x.data+'T'+x.hora+':00',categoria:n,motoristaId:x.instrutorId,veiculoId:x.veiculoId}))},{cabecalhos:{'Idempotency-Key':pedido.operacaoId||chaveOperacao()}});}
+  try{resposta=await api.Post('agendamentos',{categoria:n,aulas:pedido.aulas.map(x=>({dataHoraInicio:x.data+'T'+x.hora+':00',categoria:n,motoristaId:x.instrutorId,veiculoId:x.veiculoId,...(x.unidadeId?{unidadeId:x.unidadeId}:{})}))},{cabecalhos:{'Idempotency-Key':pedido.operacaoId||chaveOperacao()}});}
   catch(e){invalidar();throw comoErro(e);}
   invalidar();const novo=await dadosAlunoLocal(),ids=resposta?.ids||[];
   const salvas=ids.map(id=>novo.aulas.find(a=>a.id===id)).filter(Boolean);
@@ -302,6 +321,9 @@ export function criarServicoAluno(){
   consultarHistorico:async id=>(await api.Get('agendamentos/'+id)).historico||[],
   disponibilidadeLocal,motivoFechamentoDoDia,consultarRecursosLocal,reservarAulasLocais,cancelarReservaLocal,solicitarCancelamentoMedico,
   consultarPoliticaCancelamento:id=>api.Get('agendamentos/'+id+'/politica-cancelamento'),
+  // 18/11/2026: "Reagendar aula" (Minhas aulas). 22/11/2026 (tarefa 4): a mesma aula muda de data e horário, no par livre
+  // escolhido, dentro do prazo. Devolve {agendamentoId, dataHoraInicio, aguardandoAceite}.
+  reagendarAula:async(id,{data,hora,instrutorId,veiculoId},chave)=>{try{return await api.Post('agendamentos/'+id+'/reagendar',{dataHoraInicio:data+'T'+hora+':00',motoristaId:instrutorId,veiculoId},{cabecalhos:{'Idempotency-Key':chave||chaveOperacao()}});}catch(e){throw comoErro(e);}finally{invalidar();}},
   documentoMedico:async id=>{try{return await api.Get('solicitacoes-medicas/'+id+'/documento',{binario:true});}catch(e){throw comoErro(e);}},
   metadadosDocumentoMedico:id=>api.Get('solicitacoes-medicas/'+id+'/documento/metadados'),
   alterarSenhaLocal:async({atual,nova})=>{try{await api.Put('usuarios/me/senha',{senhaAtual:atual,novaSenha:nova});}catch(e){throw comoErro(e);}},
@@ -312,7 +334,7 @@ export function criarServicoAluno(){
   consultarAvisos:async filtro=>{try{const r=await api.Get(api.ComParams('alunos/me/mensagens',filtro),{comTotal:true});return {...r,itens:r.itens.map(m=>({...m,unidade:nomeDe(m.unidade),remetente:nomeDe(m.remetente)||'Recepção'}))};}catch(e){throw comoErro(e);}},
   // 18/11/2026 (pedido do usuário): avisos ainda não lidos (resultado do atestado = tipo 4, aula cancelada pela
   // autoescola, ofertas), para o número no item "Minhas aulas" e nas abas "Avisos e ofertas" e "Atestados médicos".
-  avisosNaoLidos:async()=>{const r=await api.Get(api.ComParams('alunos/me/mensagens',{lidas:false,pagina:1,tamanho:100}));return (Array.isArray(r)?r:r?.itens||[]).filter(m=>!m.lidaEm).map(m=>({id:m.id,tipo:Number(m.tipo?.valor??m.tipo)||0}));},
+  avisosNaoLidos:async()=>{const r=await api.Get(api.ComParams('alunos/me/mensagens',{lidas:false,pagina:1,tamanho:100}));return (Array.isArray(r)?r:r?.itens||[]).filter(m=>!m.lidaEm).map(m=>({id:m.id,tipo:Number(m.tipo?.valor??m.tipo)||0,atualizadoEm:m.atualizadoEm||null}));},
   marcarMensagemLida:async id=>{try{await api.Post('alunos/me/mensagens/'+id+'/leitura');}catch(e){throw comoErro(e);}finally{invalidar();}},
   // Conversa com a Recepção (uma por autoescola em que o aluno tem matrícula), separada dos avisos.
   conversas:async()=>{try{return (await api.Get('alunos/me/conversas')||[]).map(adaptarConversaAluno);}catch(e){throw comoErro(e);}},

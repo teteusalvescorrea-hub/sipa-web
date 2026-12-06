@@ -62,12 +62,13 @@ test('paginação do relatório: 25 por página, faixa exibida e limites',()=>{
  assert.equal(paginaRelatorio(linhas,9).pagina,3);assert.equal(paginaRelatorio(linhas,0).pagina,1);
  assert.deepEqual((({paginas,total,resumo,linhas})=>({paginas,total,resumo,linhas}))(paginaRelatorio([],1)),{paginas:1,total:0,resumo:'',linhas:[]});
 });
-test('verificação médica: Gerência aguarda a Recepção e só decide depois do encaminhamento; Master mantém tudo',()=>{
+// 06/12/2026 (Adriano 6.5): ninguém encaminha mais pela tela (o atestado já nasce na Gerência).
+test('verificação médica: Gerência decide o que está com ela; ninguém encaminha; Master corrige',()=>{
  const g=st=>acoesDoAtestado({status:st}),m=st=>acoesDoAtestado({status:st},{master:true});
  assert.deepEqual(g('recepcao'),{encaminhar:false,aguardandoRecepcao:true,decidir:false});
  assert.deepEqual(g('gerencia'),{encaminhar:false,aguardandoRecepcao:false,decidir:true});
  for(const st of ['aprovado','rejeitado'])assert.deepEqual(g(st),{encaminhar:false,aguardandoRecepcao:false,decidir:false});
- assert.deepEqual(m('recepcao'),{encaminhar:true,aguardandoRecepcao:false,decidir:false});
+ assert.deepEqual(m('recepcao'),{encaminhar:false,aguardandoRecepcao:false,decidir:false});
  for(const st of ['gerencia','aprovado','rejeitado'])assert.equal(m(st).decidir,true);
  assert.deepEqual(acoesDoAtestado({status:'gerencia'},{inconsistente:true}),{encaminhar:false,aguardandoRecepcao:false,decidir:false});
  assert.equal(acoesDoAtestado({status:'recepcao'},{master:true,inconsistente:true}).encaminhar,false);

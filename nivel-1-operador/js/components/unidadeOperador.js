@@ -87,7 +87,9 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         const montarProvas=()=>hostProvas.replaceChildren(cartaoDiasProva(servico,{veiculos:(dados.recursos||[]).filter(r=>r.tipo==='Veículos'&&r.ativo!==false),instrutores:(dados.recursos||[]).filter(r=>r.tipo==='Instrutores'&&r.ativo!==false)}));linkProvas?.addEventListener('click',montarProvas);}
     if(comSit){const hostSit=navegacao.registrarSecao('sit','Lançamento no SIT','Confira as aulas agendadas e marque as que já foram lançadas no SIT do Detran.');
         const linkSit=raiz.querySelector('[data-op-nav=sit]');if(linkSit)linkSit.dataset.opUltimo='1';
-        const montarSit=()=>hostSit.replaceChildren(cartaoSit(servico,{aoMudar:contarSit}));montarSit();
+        // 19/11/2026 (tarefa 18): o cartão monta no clique (antes já na entrada, com a seção fechada); o número do menu sai
+        // do contarSit, que divide o pedido do dia com o cartão (cache curto do serviço).
+        const montarSit=()=>hostSit.replaceChildren(cartaoSit(servico,{aoMudar:contarSit}));
         raiz.querySelector('[data-op-nav=sit]')?.addEventListener('click',montarSit);contarSit();}
     raiz.addEventListener('close',e=>{if(e.target.matches('dialog'))e.target.querySelector(':scope>.op-modal-feedback')?.remove();},true);
     raiz.hidden=false;raiz.classList.add('op-mode-demo','op-unidade');
@@ -177,7 +179,10 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         lista.replaceChildren(tabela(['Aluno / CPF','Categoria','Unidade principal','Aulas de carro','Etapa','Ações'],ordenarLinhas(alunos.map(a=>{
             const n=el('div'),abrir=botao(a.nome,()=>abrirFicha(a.id),'op-link');abrir.dataset.opAluno=a.id;n.append(abrir,el('small',formatarCpf(a.cpf)));const acoes=el('div',undefined,'op-linha-acoes');{const podeAlterar=!!servico.corrigirAluno&&permissoes.includes('corrigir-registro'),ativo=a.situacao!=='Inativo',chave=chaveSituacao(ativo,a.nome,()=>formularioAdministrativo(raiz,(ativo?'Inativar':'Ativar')+' aluno',[['justificativa','Justificativa','textarea','']],async d=>{await servico.corrigirAluno(a.id,{situacao:ativo?'Inativo':'Regular'},d.justificativa);await dadosAtualizados();},{descricao:a.nome+(ativo?' deixa de poder reservar aulas.':' volta a poder reservar aulas.')}));chave.dataset.opSituacaoAluno=a.id;if(!podeAlterar){chave.disabled=true;chave.title=(ativo?'Ativo':'Inativo')+' · só a Gerência ativa ou inativa o aluno';}acoes.append(chave);}const podeEditar=permissoes.includes('editar-cadastro');
             const menu=menuAcoes(a.nome,[['Visualizar',()=>abrirFicha(a.id),'olho'],['Editar',podeEditar&&(()=>abrirFicha(a.id,'cadastro',{editar:true})),'lapis'],['Enviar mensagem',podeEnviarMensagem()&&(()=>pedirMensagem(a))]]);menu.gatilho.dataset.opAlunoAcoes=a.id;acoes.append(menu.caixa);
-            return [n,textoCategorias(a),nomeUnidade(principal(a)),carro(a)?nomeUnidade(carro(a)):'Não se aplica',badge(situacaoCadastro(a)),acoes];
+            // 06/12/2026 (Adriano 6.1): ao lado da etapa, quantas pendências o aluno tem para agendar (a lista vai na dica e na ficha).
+            const etapa=el('div',undefined,'op-aluno-etapa');etapa.append(badge(situacaoCadastro(a)));
+            if(a.pendencias?.length){const p=el('span',a.pendencias.length+(a.pendencias.length===1?' pendência':' pendências'),'op-badge op-status-pending op-aluno-pendencias');p.title='Falta para agendar: '+a.pendencias.join(', ');p.dataset.opPendencias=a.id;etapa.append(p);}
+            return [n,textoCategorias(a),nomeUnidade(principal(a)),carro(a)?nomeUnidade(carro(a)):'Não se aplica',etapa,acoes];
         }),ordemAlunos).slice((pagina-1)*10,pagina*10),'Nenhum aluno encontrado para os filtros informados.',{estado:ordemAlunos,aoMudar:()=>{pagina=1;listar();}}));
         paginacao.replaceChildren();if(total>1){paginacao.append(botao('Anterior',()=>{pagina=Math.max(1,pagina-1);listar();}));for(let i=Math.max(1,pagina-2);i<=Math.min(total,pagina+2);i++){const b=botao(String(i),()=>{pagina=i;listar();});if(i===pagina)b.setAttribute('aria-current','page');paginacao.append(b);}paginacao.append(botao('Próxima',()=>{pagina=Math.min(total,pagina+1);listar();}));}
     }
@@ -228,7 +233,8 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         if(!confirmarCadastro.open)confirmarCadastro.showModal();
     });
 
-    // "Enviar mensagem" (lista e ficha): a seção Mensagens (Recepção e Gerência) abre o diálogo e depois a conversa.
+    // "Enviar mensagem" (lista e ficha): a seção Mensagens (Recepção e Gerência) abre o chat já na conversa do aluno
+    // (atenderEnviarMensagem, em shared/js/chatFontes.js).
     function podeEnviarMensagem(){return permissoes.includes('responder-mensagem')&&!!servico.enviarMensagemAluno&&identidade.nivel!==3;}
     function pedirMensagem(a){raiz.dispatchEvent(new CustomEvent('sipa-mensagem-iniciar',{detail:{alunoId:a.id,nome:a.nome}}));}
     const ficha=modal(raiz,'Ficha completa do aluno','opFicha'),fichaConteudo=el('div',undefined,'op-ficha-conteudo');ficha.append(fichaConteudo);let abaFicha='cadastro',consultaFicha=0;
@@ -244,7 +250,10 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         const acoes=el('div',undefined,'op-ficha-acoes-notas');
         if(podeAlterar&&!c.validadoEm&&servico.validarCadastroDoAluno){const b=botao('Validar cadastro',()=>executar(()=>servico.validarCadastroDoAluno(a.id),'Cadastro validado. O aluno já pode agendar quando as etapas estiverem concluídas.',renderizarFicha),'op-button op-button-primary');b.dataset.opValidarCadastro='';acoes.append(b);}
         if(podeAlterar){const b=botao('Editar contrato',()=>editarContrato(a));b.dataset.opEditarContrato='';acoes.append(b);const anexo=botao(c.temArquivo?'Trocar arquivo':'Anexar contrato',()=>anexarContrato(a));anexo.dataset.opAnexarContrato='';acoes.append(anexo);}
-        const bloco=blocoFicha('Contrato',camposFicha([['Cadastro',validado],['Tipo de CNH',c.tipoCnhNome||'Não informado'],['Data do contrato',textoData(c.dataContrato)],['Válido até',textoData(c.validade)],['Situação do contrato',situacaoContrato(c.validade)],['KM',c.km?'KM '+nomeUnidade(c.km).replace(/^Unidade /,''):'Não informado'],['Arquivo',arquivo]]),acoes);
+        // 06/12/2026 (Adriano 6.1): o que falta para o aluno agendar, como o back calcula (só exibição; sem matrícula, não aparece).
+        const pendencias=Array.isArray(a.pendencias)?a.pendencias:null,agendamento=pendencias&&el('span',undefined,'op-ficha-validado'+(pendencias.length?'':' ok'));
+        if(agendamento){agendamento.dataset.opPendencias='';agendamento.append(pendencias.length?'Agendamento bloqueado':'✓ Liberado para agendar');if(pendencias.length)agendamento.append(el('small','Falta: '+pendencias.join(', ')+'.'));}
+        const bloco=blocoFicha('Contrato',camposFicha([['Cadastro',validado],...(agendamento?[['Agendamento',agendamento]]:[]),['Tipo de CNH',c.tipoCnhNome||'Não informado'],['Data do contrato',textoData(c.dataContrato)],['Válido até',textoData(c.validade)],['Situação do contrato',situacaoContrato(c.validade)],['KM',c.km?'KM '+nomeUnidade(c.km).replace(/^Unidade /,''):'Não informado'],['Arquivo',arquivo]]),acoes);
         bloco.dataset.opContrato='';return bloco;
     }
     function editarContrato(a){
@@ -402,8 +411,12 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     // 13/11/2026: os filtros próprios da lista de veículos (a unidade e a situação são os mesmos da barra).
     const filtrosVeiculos={busca:'',categoria:'',cambio:''},ORDEM_CATEGORIA={A:1,B:2,D:3},semTraco=v=>String(v||'').toLocaleUpperCase('pt-BR').replace(/[^0-9A-Z]/g,'');
     async function dadosAtualizados(){dados=await servico.consultar();atualizar();}
+    // 19/11/2026 (tarefa 18): as notas são lidas quando a seção Instrutores está à vista (antes, já na entrada, com ela
+    // fechada). Sem como observar a troca de seção, vale o de antes.
+    const observaSecao=typeof MutationObserver!=='undefined';
+    if(verAvaliacoes&&observaSecao)new MutationObserver(()=>{if(raiz.dataset.opSecao==='instrutores')garantirMedias('Instrutores','instrutores');}).observe(raiz,{attributes:true,attributeFilter:['data-op-secao']});
     function recursos(tipo,secao){
-        if(tipo==='Instrutores')garantirMedias(tipo,secao);
+        if(tipo==='Instrutores'&&(!observaSecao||raiz.dataset.opSecao===secao))garantirMedias(tipo,secao);
         // 13/11/2026: moto e ônibus são operação compartilhada: os de outra unidade também aparecem na lista de veículos (só
         // para consulta; editar continua só para a unidade dona). O ônibus de Cobilândia sumia com outra unidade no topo.
         // 17/11/2026 (pedido do usuário): os instrutores de moto e de ônibus atendem todas as unidades: os ativos de outra

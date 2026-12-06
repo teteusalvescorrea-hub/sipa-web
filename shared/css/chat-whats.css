@@ -105,3 +105,23 @@ html[data-theme=dark] .chat-wa-tique.lida { color: #6cc0ff; }
 [data-theme=dark] .chat-wa-bolha.minha .chat-wa-autor, html[data-theme=dark] .chat-wa-bolha.minha .chat-wa-autor { color: #9fd0ff; }
 /* 17/11/2026 (pedido do usuário): ao chegar no fim da lista ou das mensagens, a rolada não passa para a página. */
 .chat-wa-itens,.chat-wa-mensagens{overscroll-behavior:contain}
+
+/* 18/11/2026 (pedido do usuário): esqueleto do carregamento (lista e conversa), no lugar do chat vazio que piscava. */
+.chat-wa-esq-item { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--wa-borda); }
+.chat-wa-esq-avatar, .chat-wa-esq-linha, .chat-wa-esq-bolha, .chat-wa-esq-cabecalho::before { background: linear-gradient(90deg, var(--wa-chip) 25%, var(--wa-hover) 50%, var(--wa-chip) 75%); background-size: 200% 100%; animation: chat-wa-brilho 1.2s ease-in-out infinite; }
+.chat-wa-esq-avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; }
+.chat-wa-esq-meio { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.chat-wa-esq-linha { display: block; height: 11px; width: 70%; border-radius: 6px; }
+.chat-wa-esq-linha.curta { width: 45%; }
+.chat-wa-esq-cabecalho { height: 64px; flex: none; padding: 12px 18px; background: var(--wa-lista); border-bottom: 1px solid var(--wa-borda); box-sizing: border-box; }
+.chat-wa-esq-cabecalho::before { content: ""; display: block; width: 40%; height: 14px; margin-top: 13px; border-radius: 7px; }
+.chat-wa-esq-bolha { height: 34px; max-width: 72%; border-radius: 4px 12px 12px 12px; align-self: flex-start; }
+.chat-wa-esq-bolha.minha { align-self: flex-end; border-radius: 12px 4px 12px 12px; }
+@keyframes chat-wa-brilho { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .chat-wa-esq-avatar, .chat-wa-esq-linha, .chat-wa-esq-bolha, .chat-wa-esq-cabecalho::before { animation: none; } }
+@media (max-width: 820px) { .chat-wa-esq-bolha { max-width: 86%; } }
+
+/* 18/11/2026: atalho da mensagem automática sobre uma aula ("Reagendar esta aula"). */
+.chat-wa-link { display: inline-flex; align-items: center; margin-top: 8px; min-height: 32px; padding: 0 14px; border-radius: 16px; background: var(--wa-chip-ativo); color: #fff; font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.chat-wa-link:hover { filter: brightness(1.08); }
+.chat-wa-link:focus-visible { outline: 2px solid var(--wa-azul); outline-offset: 2px; }

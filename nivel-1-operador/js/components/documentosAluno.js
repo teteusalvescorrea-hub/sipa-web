@@ -2,6 +2,12 @@
 // aluno, em "Meus documentos". O contrato da matrícula e o agendamento da prova também aparecem (cada um tem a sua tela).
 import {el,botao,campo,select,entrada,campoArquivo,modal} from './uiOperador.js';
 import {confirmarAcao} from '../../../shared/components/confirmarAcao.js';
+import {faltaNaDataProva} from './enviarArquivoAluno.js';
+
+// 22/11/2026 (decisão do João): na ficha, o tipo "Agendamento de prova" segue a mesma regra do "Enviar arquivo": data
+// da prova e PDF obrigatórios (a API confere de novo com agendamentoDaProva).
+export const CATEGORIA_AGENDAMENTO_PROVA='5';
+const ACEITA_TODOS='.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png',ACEITA_PDF='.pdf,application/pdf';
 
 export const CATEGORIAS_DOCUMENTO=[['1','Contrato'],['2','Regras de roupas e calçados'],['3','LADV'],['4','Resultado de prova'],['5','Agendamento de prova'],['6','Outro documento']];
 const data=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'':d.toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});};
@@ -34,12 +40,18 @@ export function blocoDocumentosAluno(raiz,servico,aluno,{podeAlterar=false,infor
  function abrirAnexo(){
   const d=modal(raiz,'Anexar documento','opAnexarDocumento'),f=el('form',undefined,'op-form-fields');
   const categoria=select([['','Selecione o tipo'],...CATEGORIAS_DOCUMENTO]),titulo=entrada('text'),arquivo=entrada('file'),erro=el('p');erro.setAttribute('role','alert');
-  categoria.required=true;titulo.maxLength=150;titulo.placeholder='Opcional (sem título, vale o tipo)';arquivo.required=true;arquivo.accept='.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+  categoria.required=true;titulo.maxLength=150;titulo.placeholder='Opcional (sem título, vale o tipo)';arquivo.required=true;arquivo.accept=ACEITA_TODOS;
+  const dataProva=entrada('date');dataProva.dataset.opDataProva='';const campoData=campo('Data da prova',dataProva);campoData.hidden=true;
   const todos=el('label',undefined,'op-docs-todos'),marca=entrada('checkbox');todos.append(marca,el('span','Vale para todos os alunos da autoescola (ex.: regras de roupas e calçados)'));
   const salvar=el('button','Anexar','op-button op-button-primary');salvar.type='submit';
-  f.append(campo('Tipo',categoria),campo('Título',titulo),campo('Arquivo',campoArquivo(arquivo)),todos,erro,salvar);d.append(f);
-  f.onsubmit=async e=>{e.preventDefault();if(!f.reportValidity())return;salvar.disabled=true;erro.textContent='';
-   try{await servico.anexarDocumentoAluno(aluno.id,{categoria:Number(categoria.value),titulo:titulo.value.trim(),paraTodos:marca.checked,arquivo:arquivo.files[0]});d.close();informar('Documento anexado. Já aparece para o aluno em "Meus documentos".');await carregar();}
+  const campoTitulo=campo('Título',titulo);
+  const ehProva=()=>categoria.value===CATEGORIA_AGENDAMENTO_PROVA;
+  categoria.addEventListener('change',()=>{const p=ehProva();campoData.hidden=!p;dataProva.required=p;arquivo.accept=p?ACEITA_PDF:ACEITA_TODOS;todos.hidden=p;campoTitulo.hidden=p;if(p)marca.checked=false;erro.textContent='';});
+  f.append(campo('Tipo',categoria),campoData,campoTitulo,campo('Arquivo',campoArquivo(arquivo)),todos,erro,salvar);d.append(f);
+  f.onsubmit=async e=>{e.preventDefault();if(!f.reportValidity())return;erro.textContent='';
+   const prova=ehProva();if(prova){const falta=faltaNaDataProva({data:dataProva.value,arquivo:arquivo.files?.[0]||null});if(falta){erro.textContent=falta;return;}}
+   salvar.disabled=true;
+   try{await servico.anexarDocumentoAluno(aluno.id,{categoria:Number(categoria.value),titulo:titulo.value.trim(),paraTodos:prova?false:marca.checked,arquivo:arquivo.files[0],...(prova?{agendamentoDaProva:true,dataProva:dataProva.value}:{})});d.close();informar('Documento anexado. Já aparece para o aluno em "Meus documentos".');await carregar();}
    catch(x){erro.textContent=x.message;}finally{salvar.disabled=false;}};
   d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
  }

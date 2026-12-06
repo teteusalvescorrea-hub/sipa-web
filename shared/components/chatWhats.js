@@ -12,7 +12,11 @@ import {confirmarAcao,avisarErro} from './confirmarAcao.js';
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!=null)n.textContent=texto;if(classe)n.className=classe;return n;};
 const CSS=new URL('../css/chat-whats.css',import.meta.url).href;
 export function carregarCssChat(){carregarCss();}
-function carregarCss(){if(!document.querySelector('link[data-chat-whats]')){const l=document.createElement('link');l.rel='stylesheet';l.href=CSS;l.dataset.chatWhats='';document.head.append(l);}}
+// Devolve o <link> do CSS (o que já estava na página, quando a página o traz no <head>).
+function carregarCss(){let l=document.querySelector('link[data-chat-whats]')||[...document.querySelectorAll('link[rel=stylesheet]')].find(x=>x.href===CSS);if(!l){l=document.createElement('link');l.rel='stylesheet';l.href=CSS;l.dataset.chatWhats='';document.head.append(l);}return l;}
+// 18/11/2026 (pedido do usuário): esqueleto até os dados chegarem, no lugar do chat vazio que piscava antes do real.
+function esqueletoLista(n=6){const itens=[];for(let i=0;i<n;i++){const li=el('li',null,'chat-wa-esq-item');li.setAttribute('aria-hidden','true');const meio=el('span',null,'chat-wa-esq-meio');meio.append(el('span',null,'chat-wa-esq-linha'),el('span',null,'chat-wa-esq-linha curta'));li.append(el('span',null,'chat-wa-esq-avatar'),meio);itens.push(li);}return itens;}
+function esqueletoMensagens(){const area=document.createDocumentFragment();for(const [lado,largura] of [['',46],[' minha',34],['',58],[' minha',40],['',30]]){const b=el('div',null,'chat-wa-esq-bolha'+lado);b.style.width=largura+'%';b.setAttribute('aria-hidden','true');area.append(b);}return area;}
 
 export const dataDe=v=>{if(!v)return null;if(v instanceof Date)return v;const s=String(v);return new Date(/Z$|[+-]\d\d:\d\d$/.test(s)?s:s+'-03:00');};
 const fuso={timeZone:'America/Sao_Paulo'};
@@ -23,7 +27,10 @@ const iniciais=n=>String(n||'?').split(/\s+/).filter(p=>/\p{L}/u.test(p)).slice(
 const COR={'Pedidos de aulas':'pedido',Alunos:'aluno',Aluno:'aluno',Grupos:'grupo',Grupo:'grupo','Recepção':'recepcao','Gerência':'gerencia',Master:'master',Instrutores:'instrutor',Instrutor:'instrutor'};
 
 export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirUnica=false}={}){
- carregarCss();host.replaceChildren();host.classList.add('chat-wa');
+ const css=carregarCss();host.replaceChildren();host.classList.add('chat-wa');host.setAttribute('aria-busy','true');
+ // Sem o CSS ainda, a caixa fica invisível (sem o salto de layout); com ele, o esqueleto aparece.
+ if(!css.sheet){host.style.visibility='hidden';const mostrar=()=>{host.style.visibility='';};css.addEventListener('load',mostrar,{once:true});css.addEventListener('error',mostrar,{once:true});setTimeout(mostrar,1500);}
+ const visivel=()=>document.visibilityState==='visible'&&host.isConnected&&host.getClientRects().length>0;
  const lista=el('section',null,'chat-wa-lista'),painel=el('section',null,'chat-wa-conversa');
  const topo=el('header',null,'chat-wa-topo');topo.append(el('h2',titulo));
  const busca=el('input');busca.type='search';busca.placeholder='Pesquisar conversa';busca.setAttribute('aria-label','Pesquisar conversa');busca.className='chat-wa-busca';
@@ -31,8 +38,13 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
  const itens=el('ul',null,'chat-wa-itens');itens.setAttribute('role','list');
  lista.append(topo,busca,filtros,itens);
  const vazio=el('div',null,'chat-wa-vazio');vazio.append(el('strong','Suas conversas'),el('span','Escolha uma conversa na lista para ver e enviar mensagens.'));
- painel.append(vazio);host.append(lista,painel);
- let jaAbriu=false,todos=[],filtro='Tudo',aberto=null,mensagens=[],ultimoCarregado=null,ocupado=false,versao=0;
+ // Antes da 1ª lista: itens em esqueleto e, onde a conversa única abre sozinha (o aluno no computador), a conversa também.
+ const abreSozinha=abrirUnica&&!matchMedia('(max-width: 820px)').matches;
+ itens.append(...esqueletoLista());
+ if(abreSozinha){const area=el('div',null,'chat-wa-mensagens chat-wa-esq');area.append(esqueletoMensagens());painel.append(el('div',null,'chat-wa-esq-cabecalho'),area);}else painel.append(vazio);
+ host.append(lista,painel);
+ let jaAbriu=false,carregou=false,todos=[],filtro='Tudo',aberto=null,mensagens=[],ultimoCarregado=null,ocupado=false,versao=0,lendo=false,ultimaAssinatura='';
+ chips();
 
  function chips(){
   // Todas as categorias do perfil aparecem sempre (vazias mostram "Nenhuma conversa").
@@ -42,7 +54,7 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
    b.onclick=()=>{filtro=c;desenharLista();};return b;}));
  }
  function desenharLista(){
-  chips();const termo=busca.value.trim().toLocaleLowerCase('pt-BR');
+  chips();if(!carregou)return;const termo=busca.value.trim().toLocaleLowerCase('pt-BR');
   const visiveis=todos.filter(i=>(filtro==='Tudo'||(filtro==='Não lidas'?i.naoLidas>0:i.categoria===filtro||(i.categorias||[]).includes(filtro)))&&(!termo||[i.nome,i.subtitulo,i.categoria].some(v=>String(v||'').toLocaleLowerCase('pt-BR').includes(termo))));
   if(!visiveis.length){itens.replaceChildren(el('li',filtro==='Não lidas'?'Nenhuma conversa não lida.':filtro==='Pedidos de aulas'?'Nenhum pedido de mais aulas em aberto.':'Nenhuma conversa encontrada.','chat-wa-nada'));return;}
   itens.replaceChildren(...visiveis.map(i=>{
@@ -56,12 +68,19 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
    meio.append(linha1,linha2);b.append(av,meio);b.setAttribute('aria-label',i.nome+(i.naoLidas?', '+i.naoLidas+' não lidas':''));b.onclick=()=>abrir(i);li.append(b);return li;}));
  }
  async function recarregarLista(){
-  try{todos=await fonte.listar();}catch(e){itens.replaceChildren(el('li',e.message||'Não foi possível carregar as conversas.','chat-wa-nada'));return;}
-  if(aberto){const atual=todos.find(i=>i.chave===aberto.chave);if(atual)aberto={...atual,naoLidas:0};}
-  desenharLista();aoMudarNaoLidas?.(todos.reduce((s,i)=>s+(i.naoLidas||0),0));
+  try{todos=await fonte.listar();}catch(e){if(!carregou){carregou=true;host.removeAttribute('aria-busy');if(painel.querySelector('.chat-wa-esq'))painel.replaceChildren(vazio);}itens.replaceChildren(el('li',e.message||'Não foi possível carregar as conversas.','chat-wa-nada'));return;}
+  const primeira=!carregou;carregou=true;host.removeAttribute('aria-busy');
+  // 18/11/2026 (pedido do usuário): a conversa aberta e à vista não conta como não lida (o balão some na hora). Se o
+  // servidor ainda a tem como não lida (a mensagem chegou com a seção escondida e o atualizarAberta desenhou sem ler),
+  // a leitura vai ao servidor agora, para o remetente ver o ✓✓ e o balão não voltar no contador de fora da seção.
+  if(aberto){const atual=todos.find(i=>i.chave===aberto.chave);if(atual){if(visivel()&&atual.tipo!=='pedido'){if(atual.naoLidas>0&&!lendo){lendo=true;Promise.resolve().then(()=>fonte.ler(atual)).catch(()=>{}).finally(()=>{lendo=false;});}atual.naoLidas=0;}aberto={...atual,naoLidas:0};}}
+  // 19/11/2026 (tarefa 18): a lista só é redesenhada quando muda (antes, a cada consulta, mesmo igual).
+  const assinatura=JSON.stringify([todos,aberto?.chave||null,filtro,busca.value]);if(primeira||assinatura!==ultimaAssinatura)desenharLista();ultimaAssinatura=assinatura;contarNaoLidas();
   // Uma conversa só (o aluno com a Recepção): já abre, no computador.
-  if(abrirUnica&&!aberto&&!jaAbriu&&todos.length===1&&!matchMedia('(max-width: 820px)').matches){jaAbriu=true;abrir(todos[0]);}
+  if(abreSozinha&&!aberto&&!jaAbriu&&todos.length===1){jaAbriu=true;abrir(todos[0]);}
+  else if(primeira&&!aberto&&painel.querySelector('.chat-wa-esq'))painel.replaceChildren(vazio);
  }
+ function contarNaoLidas(){aoMudarNaoLidas?.(todos.reduce((s,i)=>s+(i.naoLidas||0),0));}
  function bolhas(area,lista){
   area.replaceChildren();let diaAnterior='';
   if(!lista.length)area.append(el('p','Nenhuma mensagem ainda. Escreva a primeira.','chat-wa-sem'));
@@ -71,16 +90,22 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
    if(m.autor&&(m.minha?m.autorVisivel:aberto?.mostrarAutor))b.append(el('strong',m.autor,'chat-wa-autor'));
    const quando=el('small',d?d.toLocaleTimeString('pt-BR',{...fuso,hour:'2-digit',minute:'2-digit'}):'','chat-wa-quando');
    if(m.minha){const lida=m.lida&&aberto?.tipo!=='grupo',t=el('span',lida?'✓✓':'✓','chat-wa-tique'+(lida?' lida':''));t.setAttribute('aria-label',lida?'Lida':'Enviada');t.title=lida?'Lida':'Enviada';quando.append(' ',t);}
-   b.append(el('p',m.texto),quando);area.append(b);}
+   b.append(el('p',m.texto));
+   // 18/11/2026: a mensagem automática sobre uma aula traz o atalho (ex.: "Reagendar esta aula").
+   if(m.link?.href){const a=el('a',m.link.rotulo||'Abrir','chat-wa-link');a.href=m.link.href;b.append(a);}
+   b.append(quando);area.append(b);}
   area.scrollTop=area.scrollHeight;
  }
  async function abrir(item){
-  const minhaVersao=++versao;aberto={...item};mensagens=[];ultimoCarregado=null;host.classList.add('com-conversa');desenharLista();
+  const minhaVersao=++versao,tinhaNaoLidas=item.naoLidas>0;aberto={...item};mensagens=[];ultimoCarregado=null;host.classList.add('com-conversa');
+  // 18/11/2026 (pedido do usuário): abriu, o balão da conversa e o contador do menu somem na hora.
+  const daLista=todos.find(i=>i.chave===item.chave);if(daLista&&daLista.naoLidas&&item.tipo!=='pedido'){daLista.naoLidas=0;contarNaoLidas();}
+  desenharLista();
   const cab=el('header',null,'chat-wa-cabecalho'),voltar=el('button','‹','chat-wa-voltar');voltar.type='button';voltar.setAttribute('aria-label','Voltar para a lista');voltar.onclick=()=>{host.classList.remove('com-conversa');aberto=null;desenharLista();painel.replaceChildren(vazio);};
   const av=el('span',iniciais(item.nome),'chat-wa-avatar '+(COR[item.categoria]||''));const info=el('div',null,'chat-wa-info');info.append(el('strong',item.nome),el('small',[item.categoria,item.subtitulo].filter(Boolean).join(' · ')));
   const acoes=el('div',null,'chat-wa-acoes');for(const a of fonte.acoes?.(item)||[]){const b=el('button',a.rotulo,'chat-wa-acao');b.type='button';b.onclick=async()=>{if(a.confirmar&&!await confirmarAcao(a.confirmar,{titulo:a.rotulo}))return;b.disabled=true;try{await a.executar();await recarregarLista();const novo=todos.find(i=>i.chave===item.chave);if(novo)abrir(novo);else{host.classList.remove('com-conversa');aberto=null;painel.replaceChildren(vazio);}}catch(e){avisarErro(e.message);b.disabled=false;}};acoes.append(b);}
   cab.append(voltar,av,info,acoes);
-  const area=el('div',null,'chat-wa-mensagens');area.setAttribute('aria-live','polite');area.append(el('p','Carregando…','chat-wa-sem'));
+  const area=el('div',null,'chat-wa-mensagens');area.setAttribute('aria-live','polite');area.setAttribute('aria-busy','true');area.classList.add('chat-wa-esq');area.append(esqueletoMensagens());
   const form=el('form',null,'chat-wa-envio'),texto=el('textarea',null,'chat-wa-texto');texto.rows=1;texto.maxLength=2000;texto.placeholder=item.somenteLeitura?'Somente leitura':'Digite uma mensagem';texto.setAttribute('aria-label','Mensagem');texto.disabled=!!item.somenteLeitura;
   const enviar=el('button',null,'chat-wa-enviar');enviar.type='submit';enviar.setAttribute('aria-label','Enviar');enviar.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5 21 12 3 3.5l2.5 7L15 12l-9.5 1.5L3 20.5Z"/></svg>';enviar.disabled=!!item.somenteLeitura;
   const erro=el('p',null,'chat-wa-erro');erro.setAttribute('role','alert');form.append(texto,enviar);
@@ -90,9 +115,10 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
    try{const m=await fonte.enviar(aberto,t);texto.value='';texto.style.height='auto';if(m){mensagens.push(m);ultimoCarregado=m.em;}bolhas(area,mensagens);recarregarLista();}
    catch(x){erro.textContent=x.message||'Não foi possível enviar.';}finally{ocupado=false;enviar.disabled=false;texto.focus();}};
   painel.replaceChildren(cab,area,erro,form);
-  try{mensagens=await fonte.mensagens(item,null);}catch(e){if(minhaVersao===versao)area.replaceChildren(el('p',e.message,'chat-wa-sem'));return;}
-  if(minhaVersao!==versao)return;ultimoCarregado=mensagens.at(-1)?.em||null;bolhas(area,mensagens);if(!item.somenteLeitura)texto.focus();
-  if(item.naoLidas&&item.tipo!=='pedido'){try{await fonte.ler(item);}catch{}await recarregarLista();}
+  const pronta=()=>{area.classList.remove('chat-wa-esq');area.removeAttribute('aria-busy');};
+  try{mensagens=await fonte.mensagens(item,null);}catch(e){if(minhaVersao===versao){pronta();area.replaceChildren(el('p',e.message,'chat-wa-sem'));}return;}
+  if(minhaVersao!==versao)return;ultimoCarregado=mensagens.at(-1)?.em||null;pronta();bolhas(area,mensagens);if(!item.somenteLeitura)texto.focus();
+  if(tinhaNaoLidas&&item.tipo!=='pedido'){try{await fonte.ler(item);}catch{}await recarregarLista();}
  }
  async function atualizarAberta(){
   if(!aberto||ocupado)return;const atual=aberto,minhaVersao=versao;
@@ -100,11 +126,15 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
    const area=painel.querySelector('.chat-wa-mensagens');if(!area)return;
    if(fonte.incremental){const ids=new Set(mensagens.map(m=>m.id));const add=novas.filter(m=>!ids.has(m.id));if(!add.length)return;mensagens.push(...add);}
    else{const assinatura=l=>l.map(m=>m.id+(m.lida?'L':'')).join('|');if(assinatura(novas)===assinatura(mensagens))return;mensagens=novas;}
-   ultimoCarregado=mensagens.at(-1)?.em||ultimoCarregado;bolhas(area,mensagens);if(document.visibilityState==='visible'){try{await fonte.ler(atual);}catch{}}}catch{}
+   ultimoCarregado=mensagens.at(-1)?.em||ultimoCarregado;bolhas(area,mensagens);
+   // Só lê com a conversa à vista (não na seção escondida); depois relê a lista para o contador bater.
+   if(visivel()&&atual.tipo!=='pedido'){try{await fonte.ler(atual);}catch{}if(minhaVersao===versao)await recarregarLista();}}catch{}
  }
  busca.addEventListener('input',desenharLista);
  const primeiraCarga=recarregarLista();
- const relogio=setInterval(()=>{if(!host.isConnected){clearInterval(relogio);return;}if(document.visibilityState!=='visible')return;atualizarAberta();recarregarLista();},8000);
+ // 19/11/2026 (tarefa 18): só consulta com o chat à vista. Com a seção escondida, o contador do menu de cada painel segue
+ // sozinho e, ao abrir a seção de novo, o painel chama recarregar() na hora.
+ const relogio=setInterval(()=>{if(!host.isConnected){clearInterval(relogio);return;}if(!visivel())return;atualizarAberta();recarregarLista();},8000);
  // 10/11/2026: abre a conversa pela chave (a Antecipação de aulas abre a do aluno). Sem ela na lista, abre a reserva:
  // a primeira mensagem cria a conversa.
  async function abrirChave(chave,reserva){await primeiraCarga;const item=todos.find(i=>i.chave===chave)||reserva;if(!item)return false;await abrir(item);return true;}

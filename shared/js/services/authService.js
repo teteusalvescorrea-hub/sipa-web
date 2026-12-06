@@ -21,12 +21,23 @@ export const login = async (login, senha, perfil = null) => {
 };
 
 
-// POST /api/usuarios/trocar-senha-provisoria — devolve o TokenReadDto já com o token.
-export const trocarSenhaProvisoria = async (login, senhaProvisoria, novaSenha, perfil = null) => {
+// POST /api/usuarios/trocar-senha-provisoria/codigo (18/11/2026) — primeiro acesso do aluno: manda o código de 6
+// números ao e-mail da conta; chamada de novo, reenvia. Devolve { emailMascarado, enviado, validadeMinutos,
+// reenviarEmSegundos }. Sem e-mail na conta: erro com codigo "sem-email".
+export const pedirCodigoPrimeiroAcesso = async (login, senhaProvisoria, perfil = null) => {
 
     limparSessao();
 
-    const resposta = await Post("usuarios/trocar-senha-provisoria", { login, senhaProvisoria, novaSenha, ...(perfil ? { perfil } : {}) });
+    return Post("usuarios/trocar-senha-provisoria/codigo", { login, senhaProvisoria, ...(perfil ? { perfil } : {}) });
+};
+
+
+// POST /api/usuarios/trocar-senha-provisoria — devolve o TokenReadDto já com o token. O aluno manda o código do e-mail.
+export const trocarSenhaProvisoria = async (login, senhaProvisoria, novaSenha, perfil = null, codigo = null) => {
+
+    limparSessao();
+
+    const resposta = await Post("usuarios/trocar-senha-provisoria", { login, senhaProvisoria, novaSenha, ...(perfil ? { perfil } : {}), ...(codigo ? { codigo } : {}) });
 
     if (resposta?.token) {
         salvarToken(resposta.token);

@@ -115,8 +115,10 @@ export function montarAgenda(raiz, painel, obterEstado, { aoAgendar, aoRealocar,
                 const frota=frotaDaAgenda(),motoForaDaPista=todasAsUnidades&&categoriaHorario==='A'&&!frota.some(recursoMotoCentral);
                 const mensagem = motivo || (motoForaDaPista?'Moto atende só na pista do Centro':motivoDoRecurso(d,hora,categoriaHorario,todasAsUnidades?frota[0]?.unidade||unidade:unidade));
                 // 17/11/2026 (pedido do usuário): o almoço do instrutor aparece como "Horário de almoço".
-                const curto = mensagem.startsWith('Horário passado')?'Passado':mensagem.includes('almoço')?'Horário de almoço':mensagem.includes('Intervalo')?'Intervalo':mensagem;
-                const bloqueado = el("p", curto, `op-slot-closed${mensagem.includes("almoço") ? " op-slot-almoco" : ""}`); bloqueado.title = mensagem; celula.append(bloqueado); if (curto === "Horário de almoço") linha.classList.add("op-slot-almoco-cheio");
+                // 18/11/2026 (tarefa 12): o horário passado não escreve "Passado": a célula fica inativa (apagada), só com a dica.
+                const passado = mensagem.startsWith('Horário passado');
+                const curto = passado?'':mensagem.includes('almoço')?'Horário de almoço':mensagem.includes('Intervalo')?'Intervalo':mensagem;
+                const bloqueado = el("p", curto, `op-slot-closed${passado ? " op-slot-inativo" : ""}${mensagem.includes("almoço") ? " op-slot-almoco" : ""}`); bloqueado.title = passado ? "Horário passado" : mensagem; if (passado) { bloqueado.dataset.opSlotInativo = ""; bloqueado.setAttribute("aria-label", "Horário passado"); linha.classList.add("op-slot-inativo-linha"); } celula.append(bloqueado); if (curto === "Horário de almoço") linha.classList.add("op-slot-almoco-cheio");
             } else {
                 // O próprio evento já identifica a ocupação; evita um segundo
                 // bloco repetitivo abaixo da aula, sem liberar outro agendamento.
