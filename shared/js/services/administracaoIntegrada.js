@@ -322,6 +322,9 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
  }
  const comando=enviar=>(...args)=>{const p=enviar(...args);p.then(descartarCache,descartarCache);return p;};
  const Post=comando(PostApi),Put=comando(PutApi),Patch=comando(PatchApi),Delete=comando(DeleteApi);
+ // 06/12/2026 (indicadores): leitura das rotas api/indicadores/* (ver indicadoresUnidade, indicadoresRede e indicadoresRecepcao).
+ const filtroIndicadores=(f={})=>({dias:[7,30,90].includes(Number(f.dias))?Number(f.dias):30,categoria:f.categoria?NUMERO[f.categoria]??(Number(f.categoria)||undefined):undefined});
+ async function indicadores(rota,filtro){const r=await opcional(GetCache(ComParams(rota,filtro),CURTA));return r==null?null:structuredClone(r);}
  // Snapshot de leitura no formato do front (objetos novos: quem altera o retorno não suja o cache).
  // 19/11/2026 (tarefa 18): adaptado uma vez por conjunto de respostas. Com as mesmas respostas do cache, o retrato guardado
  // volta em cópia (listas e itens novos), sem readaptar todos os alunos e aulas a cada troca de seção.
@@ -572,6 +575,16 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   // 06/12/2026 (pedido do João): a ocupação por hora, por unidade do escopo e geral (a conta e o escopo são da API).
   // f: inicio, fim, categoria (A, B ou D; sem ela, B) e unidade (chave do catálogo; vazia = todas). null = rota ausente.
   async ocupacaoPorHora(f={}){exigirCapacidade(op,'relatorios');return opcional(Get(ComParams('relatorios/ocupacao-por-hora',{de:f.inicio,ate:f.fim,categoria:NUMERO[f.categoria||'B'],unidadeId:f.unidade?u.guid(f.unidade):undefined})));},
+  // 06/12/2026 (indicadores): as telas de indicadores. A conta é toda da API (uma leitura por filtro, cache de 10 s; todo
+  // comando descarta). null = rota ausente no servidor (a tela avisa ou volta para a de antes). Cada chamada recebe uma
+  // cópia (a tela pode mexer no que recebe sem sujar o cache).
+  // Gerência (e Master numa unidade): f.dias (7, 30 ou 90), f.categoria (A, B, D ou 1, 2, 3; vazia = todas) e a unidade
+  // (f.unidadeId = Guid da lista "unidades" da resposta; ou f.unidade = chave do catálogo; sem nenhuma, a do painel).
+  async indicadoresUnidade(f={}){exigirCapacidade(op,'relatorios');return indicadores('indicadores/unidade',{...filtroIndicadores(f),unidadeId:f.unidadeId||u.guid(f.unidade||op.unidadeConsulta||op.unidade)||undefined});},
+  // Master: a rede toda (números do topo e o placar por unidade).
+  async indicadoresRede(f={}){if(!master)throw new Error('Somente o Master vê os indicadores da rede.');exigirCapacidade(op,'relatorios',3);return indicadores('indicadores/rede',filtroIndicadores(f));},
+  // Recepção: as listas do dia (sem parâmetros; cada lista vem null quando falta a tela dela no papel).
+  async indicadoresRecepcao(){exigirCapacidade(op,'consultar',1);return indicadores('indicadores/recepcao',{});},
   // 19/11/2026: o contador do menu e o cartão do SIT pedem o mesmo dia: um pedido só (10 s; o lançamento descarta o cache).
   async relatorioSit(data){return chamar(GetCache(ComParams('agenda/relatorio-sit',{data:data||undefined}),CURTA));},
   // 16/11/2026: os dias do período com aulas do SIT (total, lançadas e pendentes), para o calendário da tela.

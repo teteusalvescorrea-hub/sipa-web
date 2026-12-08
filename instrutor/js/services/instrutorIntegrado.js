@@ -128,7 +128,11 @@ export function criarServicoInstrutor(){
  const provas=async({de,ate}={})=>{const q=new URLSearchParams();if(de)q.set('de',de);if(ate)q.set('ate',ate);const s=q.toString();try{return (await api.Get('motoristas/me/provas'+(s?'?'+s:'')))||[];}catch(e){throw comoErro(e);}};
  // 24/11/2026: o resultado da prova (3 aprovado, 4 reprovado, 6 faltou).
  const registrarResultadoProva=async(tentativaId,statusProvaId)=>{try{return await api.Post('motoristas/me/provas/'+tentativaId+'/resultado',{statusProvaId});}catch(e){throw comoErro(e);}};
+ // 06/12/2026 (indicadores): o bloco do Início (aulas sem presença marcada e os 3 números do mês), pronto da API.
+ // null = rota ausente no servidor (o Início fica como antes). A satisfação vem sem valor (as notas ficam com a autoescola).
+ let rotaIndicadores=true;
+ const indicadores=async()=>{if(!rotaIndicadores)return null;try{return await api.Get('indicadores/instrutor/me');}catch(e){if(semRota(e)){rotaIndicadores=false;return null;}throw comoErro(e);}};
  // 18/11/2026 (tarefa 8): o instrutor não vê mais as próprias avaliações (só Gerência e Master; a API responde 403).
  // 06/12/2026 (junção com o Matheus): vale a tarefa 8; o quadro quinzenal do Matheus (24/11) fica de fora até o João decidir.
- return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,registrarResultadoProva,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
+ return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,registrarResultadoProva,indicadores,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
 }
