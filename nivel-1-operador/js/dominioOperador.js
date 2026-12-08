@@ -134,10 +134,16 @@ export function validarCadastroAluno(dados, identidade, alunos = [], instante = 
     if (!['A','B','D','AB','AD'].includes(categoria)) erros.categoria='Selecione a categoria.';
     // Fase 1: tipo de CNH e data do contrato (até hoje) são obrigatórios; Cortesia e Permuta só o Master. O KM saiu do
     // cadastro: sem ele, vale a unidade principal.
-    if (!['1','2','3','4'].includes(String(dados.tipoCnh||''))) erros.tipoCnh='Selecione o tipo de CNH.';
-    else if (['3','4'].includes(String(dados.tipoCnh)) && identidade?.nivel!==3) erros.tipoCnh='Somente o Master cadastra aluno como Cortesia ou Permuta.';
+    // 07/12/2026 (Adriano 7.2): o tipo de CNH aparece como "Modalidade de ingresso".
+    if (!['1','2','3','4'].includes(String(dados.tipoCnh||''))) erros.tipoCnh='Selecione a modalidade de ingresso.';
+    else if (['3','4'].includes(String(dados.tipoCnh)) && identidade?.nivel!==3) erros.tipoCnh='Somente o Master cadastra a modalidade Cortesia ou Permuta.';
     if (!dataValida(dados.dataContrato)) erros.dataContrato='Informe a data do contrato.';
     else if (dados.dataContrato > agoraBrasil(instante).slice(0,10)) erros.dataContrato='A data do contrato não pode ser depois de hoje.';
+    // 07/12/2026 (Adriano 7.6): a LADV do cadastro é opcional; a aprovada exige a validade (a API recusa sem ela).
+    if (['Aprovada','Aprovado'].includes(dados.ladvSituacao) && !dataValida(dados.ladvValidade)) erros.ladvValidade='Informe a validade da LADV.';
+    // 07/12/2026 (revisão da onda 1): o balcão manda a data da LADV = hoje, e a API recusa validade antes dela (com um
+    // texto sobre a "data do exame", que a tela não tem).
+    else if (['Aprovada','Aprovado'].includes(dados.ladvSituacao) && dados.ladvValidade < agoraBrasil(instante).slice(0,10)) erros.ladvValidade='A validade da LADV não pode ser antes de hoje.';
     if (dados.km && !UNIDADES.some(([id])=>id===unidade(dados.km))) erros.km='Selecione o KM.';
     if (!UNIDADES.some(([id])=>id===unidade(identidade?.unidade))) erros.unidade='Unidade principal inválida. Confira o vínculo do operador.';
     if (['B','AB'].includes(categoria) && !UNIDADES.some(([id])=>id===unidade(dados.unidadeCarro))) erros.unidadeCarro='Selecione a unidade para aulas de carro.';
@@ -148,6 +154,44 @@ export function validarCadastroAluno(dados, identidade, alunos = [], instante = 
     if (!String(dados.observacoes||'').trim()) erros.observacoes='Preencha as observações administrativas.';
     else if(String(dados.observacoes).length>2000)erros.observacoes='Use até 2000 caracteres nas observações.';
     return erros;
+}
+const dataCurtaBr=iso=>dataValida(iso)?iso.split('-').reverse().join('/'):'';
+// 07/12/2026 (Adriano 6.1): o status único do agendamento pelo aluno, como o back calcula (SituacaoLiberacaoEnum): 1 Não
+// elegível, 2 Pendente, 3 Pedido e 4 Liberado. Back sem o campo: deduz do contrato e das pendências. Sem contrato e sem o
+// status (modo local): null. A classe é a do selo (pendente, neutro, pedido ou ok).
+export const PENDENCIA_LIBERACAO='Liberação para agendamento';
+const SITUACOES_LIBERACAO=Object.freeze({1:['Não elegível','pendente'],2:['Pendente','neutro'],3:['Pedido','pedido'],4:['Liberado','ok']});
+const ID_SITUACAO_LIBERACAO=Object.freeze({'Não elegível':1,Pendente:2,Pedido:3,Liberado:4});
+// O que falta além da própria liberação (o que torna o aluno "Não elegível").
+export const pendenciasDeAptidao=a=>(Array.isArray(a?.pendencias)?a.pendencias:[]).filter(p=>p!==PENDENCIA_LIBERACAO);
+export function situacaoLiberacaoDoAluno(a){
+    let id=Number(a?.situacaoLiberacaoId)||ID_SITUACAO_LIBERACAO[a?.situacaoLiberacao]||0;
+    if(!SITUACOES_LIBERACAO[id]){const c=a?.contrato;if(!c)return null;id=c.agendamentoLiberadoEm?4:pendenciasDeAptidao(a).length?1:c.liberacaoSolicitadaEm?3:2;}
+    const [rotulo,classe]=SITUACOES_LIBERACAO[id];return {id,rotulo,classe};
+}
+// 07/12/2026 (Adriano 6.1): o título do "Habilitar agendamento" desabilitado (Não elegível).
+export const faltaParaHabilitar=a=>{const p=pendenciasDeAptidao(a);return 'Falta: '+(p.length?p.join(', '):'requisitos para agendar')+'.';};
+// 07/12/2026 (Adriano 7.2): o que falta para "Validar cadastro" (a API recusa sem modalidade, data do contrato ou KM).
+export const faltaParaValidar=c=>[!c?.tipoCnh&&'modalidade de ingresso',!c?.dataContrato&&'data do contrato',!c?.km&&'KM'].filter(Boolean);
+// 07/12/2026 (Adriano 7.2): as aulas marcadas depois do novo vencimento do contrato continuam (nada é cancelado).
+export function textoAulasDepoisDoVencimento(lista,validade){
+    const n=Array.isArray(lista)?lista.length:Number(lista)||0;if(n<1)return '';
+    const quando=dataValida(validade)?'depois de '+dataCurtaBr(validade):'depois do vencimento';
+    return n===1?`1 aula ${quando} continua marcada.`:`${n} aulas ${quando} continuam marcadas.`;
+}
+// 07/12/2026 (Adriano 7.6): o selo da LADV pela situação do back (SituacaoLadvEnum). Sem LADV (sem matrícula): ''.
+const ID_SITUACAO_LADV=Object.freeze({'Não informada':1,Pendente:2,Regular:3,'Sem validade':4,Vencida:5,Reprovada:6,Dispensada:7});
+export function seloLadv(ladv){
+    if(!ladv)return '';
+    const id=Number(ladv.situacaoId)||ID_SITUACAO_LADV[ladv.situacao]||0,validade=dataCurtaBr(ladv.validade);
+    return {1:'Sem LADV',2:'LADV pendente',3:validade?'LADV até '+validade:'',4:'LADV sem validade',5:'LADV vencida',6:'LADV reprovada',7:'LADV dispensada'}[id]||'';
+}
+// 07/12/2026 (Adriano 7.2): o que a tela faz depois do cadastro no balcão. O convite (202) e o aluno da casa habilitado
+// nesta unidade (200) não têm senha provisória para mostrar; os avisos dos anexos (contrato e LADV) vão juntos, como erro.
+export function desfechoDoCadastro(criado,nome=''){
+    const aviso=[criado?.avisoContrato,criado?.avisoLadv].filter(Boolean).join(' ');
+    const texto=criado?.conviteId?'Convite enviado. A modalidade entra na matrícula quando o aluno aceitar.':criado?.habilitado?'Aluno habilitado nesta unidade.':criado?.contaExistente?nome+' já tinha acesso à agIA e foi cadastrado como aluno. Ele entra com o mesmo CPF e a senha que já usa.':'';
+    return {mensagem:[texto,aviso].filter(Boolean).join(' '),erro:!!aviso,senha:!texto};
 }
 export function cadastrarRecurso(estado,identidade,dados,id){
  autorizar(identidade,'cadastrar-recurso');

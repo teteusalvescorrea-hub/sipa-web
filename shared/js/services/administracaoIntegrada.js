@@ -34,6 +34,31 @@ const FINANCEIRO_ID=Object.freeze({Pendente:1,Regular:2,'Em atraso':3});
 const EXAME_ID=Object.freeze({toxicologico:1,oftalmologico:2,psicologico:3,medico:4,ladv:5,pratica:6});
 // Fase 1: tipo de CNH do contrato (Cortesia e Permuta só o Master cadastra).
 export const TIPOS_CNH=Object.freeze([['1','CNH Brasil'],['2','CNH Social'],['3','Cortesia'],['4','Permuta']].map(Object.freeze));
+// 07/12/2026 (Adriano 7.2): o tipo de CNH do contrato aparece na tela como "Modalidade de ingresso".
+export const ROTULO_MODALIDADE='Modalidade de ingresso';
+// Filtro da lista: '' = todas; 'sem' = contrato sem modalidade; '1' a '4' = a modalidade do contrato.
+export function daModalidade(aluno,filtro=''){
+ if(!filtro)return true;
+ if(filtro==='sem')return !!aluno?.contrato&&!aluno.contrato.tipoCnh;
+ return String(aluno?.contrato?.tipoCnh||'')===String(filtro);
+}
+// 07/12/2026 (Adriano 7.6): filtro da LADV pela situação do back (SituacaoLadvEnum): 3 Regular e 7 Dispensada; 5 Vencida;
+// 4 Sem validade; 1 Não informada, 2 Pendente e 6 Reprovada.
+const LADV_FILTRO=Object.freeze({regular:[3,7],vencida:[5],'sem-validade':[4],'nao-informada':[1,2,6]});
+export function daLadv(aluno,filtro=''){
+ if(!filtro)return true;
+ return !!LADV_FILTRO[filtro]?.includes(Number(aluno?.ladv?.situacaoId)||0);
+}
+// 07/12/2026 (Adriano 7.6): a LADV do cadastro no balcão (Pendente = 1, Aprovada = 2; o resto não vai).
+const SITUACAO_LADV_CADASTRO=Object.freeze({Pendente:1,Aprovada:2,Aprovado:2});
+// 07/12/2026 (Adriano 6.1): a justificativa de desfazer a validação e de revogar a liberação (como a correção cadastral).
+function justificativaCorrecao(v){const j=String(v||'').trim();if(j.length<5||j.length>2000)throw new Error('Informe a justificativa (5 a 2000 caracteres).');return j;}
+// 07/12/2026 (Adriano 7.2): a resposta do PUT contrato (ContratoAtualizadoReadDto). As aulas depois do novo vencimento
+// continuam marcadas; a tela só avisa. Sem corpo (back antigo, 204), vem vazia.
+export function adaptarContratoAtualizado(r){
+ return {validadeContrato:r?.validadeContrato||'',situacao:descricao(r?.situacao)||'',
+  aulasDepoisDoVencimento:(Array.isArray(r?.aulasDepoisDoVencimento)?r.aulasDepoisDoVencimento:[]).map(a=>({id:a.id,dataHoraInicio:String(a.dataHoraInicio||''),categoria:categoria(a.categoria)||'',status:descricao(a.status)||''}))};
+}
 const EXAME_CHAVE=Object.freeze(Object.fromEntries(Object.entries(EXAME_ID).map(([k,v])=>[v,k])));
 const SITUACAO_EXAME_ID=Object.freeze({Pendente:1,Aprovado:2,Reprovado:3,'Não se aplica':4});
 const SITUACAO_EXAME=Object.freeze({1:'Pendente',2:'Aprovado',3:'Reprovado',4:'Não se aplica',5:'Vencido'});
@@ -154,9 +179,17 @@ export function adaptarAlunoEquipe(a,u){
   ...(saldos.length?{creditos,aulasAdquiridas:Object.fromEntries(Object.entries(creditos).map(([k,v])=>[k,v.contratadas]))}:{}),
   observacoes:a.observacoes||'',bloqueioAdministrativo:{ativo:(m.bloqueioAdministrativo??a.bloqueioAdministrativo)===true},
   // Fase 1: o contrato e a validação do cadastro pela Recepção.
-  contrato:m.contrato?{tipoCnh:String(numero(m.contrato.tipoCnh)||''),tipoCnhNome:descricao(m.contrato.tipoCnh)||'',dataContrato:m.contrato.dataContrato||'',validade:m.contrato.validadeContrato||'',km:u.chave(m.contrato.km)||'',temArquivo:m.contrato.temArquivo===true,validadoEm:m.contrato.validadoEm||null,validadoPor:m.contrato.validadoPor||'',liberacaoSolicitadaEm:m.contrato.liberacaoSolicitadaEm||null,agendamentoLiberadoEm:m.contrato.agendamentoLiberadoEm||null,agendamentoLiberadoPor:m.contrato.agendamentoLiberadoPor||''}:null,
-  // 06/12/2026 (Adriano 6.1): o que falta para agendar, como o back calcula (só exibição). Sem matrícula, não vem.
+  contrato:m.contrato?{tipoCnh:String(numero(m.contrato.tipoCnh)||''),tipoCnhNome:descricao(m.contrato.tipoCnh)||'',dataContrato:m.contrato.dataContrato||'',validade:m.contrato.validadeContrato||'',km:u.chave(m.contrato.km)||'',temArquivo:m.contrato.temArquivo===true,validadoEm:m.contrato.validadoEm||null,validadoPor:m.contrato.validadoPor||'',liberacaoSolicitadaEm:m.contrato.liberacaoSolicitadaEm||null,agendamentoLiberadoEm:m.contrato.agendamentoLiberadoEm||null,agendamentoLiberadoPor:m.contrato.agendamentoLiberadoPor||'',
+   // 07/12/2026 (Adriano 7.2): a situação do contrato calculada no back (SituacaoContratoEnum), os dias até vencer
+   // (negativo depois do vencimento) e quantas aulas marcadas passam do vencimento.
+   situacao:descricao(m.contrato.situacao)||'',situacaoId:Number(numero(m.contrato.situacao))||0,diasParaVencer:m.contrato.diasParaVencer??null,aulasDepoisDoVencimento:Number(m.contrato.aulasDepoisDoVencimento)||0}:null,
+  // 06/12/2026 (Adriano 6.1): o que falta para agendar, como o back calcula (só exibição). 07/12/2026: agora vem também sem
+  // matrícula (["Sem matrícula nesta autoescola"]); continua só quando vier lista.
   ...(Array.isArray(a.pendencias)?{pendencias:a.pendencias.map(String)}:{}),
+  // 07/12/2026 (Adriano 6.1): o status único do agendamento (Não elegível, Pendente, Pedido, Liberado) e a LADV, como o back
+  // calcula. Sem matrícula, a LADV vem nula.
+  situacaoLiberacao:descricao(a.situacaoLiberacao)||'',situacaoLiberacaoId:Number(numero(a.situacaoLiberacao))||0,
+  ladv:a.ladv?{situacao:descricao(a.ladv.situacao)||'',situacaoId:Number(numero(a.ladv.situacao))||0,validade:a.ladv.validade||'',regular:a.ladv.regular===true,arquivoId:a.ladv.arquivoId||null,arquivoEnviadoEm:a.ladv.arquivoEnviadoEm||null}:null,
   acesso:acesso.possuiConta===false?'Sem conta de acesso':(acesso.deveTrocarSenha??a.deveTrocarSenha)?'Conta criada · primeiro acesso pendente':'Ativo',contaId:acesso.possuiConta===false?null:a.id,ultimoAcessoEm:acesso.ultimoAcessoEm||null,
   // Contratações da ficha (GET alunos/{id}): pacote (ou avulsa), aulas, categorias e situação da aprovação.
   ...(Array.isArray(a.contratacoes)?{contratacoes:a.contratacoes.map(c=>({id:c.id,pacote:c.pacoteNome||'',quantidade:c.quantidadeAulas,categorias:(c.categorias||[]).map(categoria).filter(Boolean),status:descricao(c.status),tipoAula:descricao(c.tipoAula)||''}))}:{}),
@@ -510,12 +543,20 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async cadastrar(dados,solicitacaoId=chaveOperacao()){
    regras.autorizar(op,'cadastrar');const erros=base.validarCadastro(dados,[]);if(Object.keys(erros).length)throw Object.assign(new Error(Object.values(erros)[0]),{campos:erros});
    const cat=dados.categoria,quantidades={B:dados.quantidadeCarro,A:dados.quantidadeMoto,D:dados.quantidadeOnibus};
+   // 07/12/2026 (Adriano 7.6): a LADV opcional do cadastro (Pendente ou Aprovada; "Não informada" não vai).
+   const ladvId=SITUACAO_LADV_CADASTRO[dados.ladvSituacao];
    const r=await chamar(Post('alunos/pela-autoescola',{nome:String(dados.nome).trim(),cpf:digitos(dados.cpf),dataNascimento:dados.nascimento,email:String(dados.email).trim(),telefone:digitos(dados.telefone),categorias:categoriasId(cat),
     unidadeId:u.guid(op.unidade),unidadeCarroId:cat.includes('B')?u.guid(dados.unidadeCarro):null,tipoCnhId:Number(dados.tipoCnh)||null,dataContrato:dados.dataContrato||null,kmUnidadeId:u.guid(dados.km)||null,tipoCambioId:cat.includes('B')?CAMBIO_ID[dados.tipoCambio]??null:null,observacoes:String(dados.observacoes||'').trim(),
-    aulas:['A','B','D'].filter(c=>cat.includes(c)).map(c=>({categoria:NUMERO[c],quantidade:Number(quantidades[c])})),...(Number(dados.tipoAula)?{tipoAula:Number(dados.tipoAula)}:{})},comChave(solicitacaoId)));
+    aulas:['A','B','D'].filter(c=>cat.includes(c)).map(c=>({categoria:NUMERO[c],quantidade:Number(quantidades[c])})),...(Number(dados.tipoAula)?{tipoAula:Number(dados.tipoAula)}:{}),
+    ...(ladvId?{ladv:{situacaoId:ladvId,data:dados.ladvData||hojeBrasil(),validade:dados.ladvValidade||null,fonte:'Cadastro no balcão'}}:{})},comChave(solicitacaoId)));
    // O contrato anexado no cadastro sobe logo depois; uma falha aqui não desfaz o cadastro (a ficha anexa de novo).
    let avisoContrato='';if(r?.id&&dados.contratoArquivo?.size){try{await this.anexarContrato(r.id,dados.contratoArquivo);}catch(e){avisoContrato='O cadastro foi criado, mas o contrato não foi anexado: '+(e?.message||'tente de novo pela ficha')+'.';}}
-   return {id:r?.id,contaExistente:!!r?.contaExistente,...respostaSenha(r),linkAcesso:r?.linkAcesso||null,avisoContrato};
+   // 07/12/2026 (Adriano 7.6): o arquivo da LADV (categoria 3, só deste aluno) sobe do mesmo jeito; a falha vira aviso.
+   let avisoLadv='';if(r?.id&&dados.ladvArquivo?.size){try{await this.anexarDocumentoAluno(r.id,{categoria:3,arquivo:dados.ladvArquivo,paraTodos:false});}catch(e){avisoLadv='O cadastro foi criado, mas a LADV não foi anexada: '+(e?.message||'tente de novo pela ficha')+'.';}}
+   // 07/12/2026 (Adriano 7.2): 202 {conviteId} = convite enviado (a matrícula nasce no aceite); 200 {id} sem senha, link ou
+   // conta existente = aluno já da casa, habilitado nesta unidade. Nos dois, sem senha provisória para mostrar.
+   return {id:r?.id,contaExistente:!!r?.contaExistente,...respostaSenha(r),linkAcesso:r?.linkAcesso||null,avisoContrato,avisoLadv,
+    conviteId:r?.conviteId||null,habilitado:!!r?.id&&!r?.senhaProvisoria&&!r?.linkAcesso&&!r?.contaExistente};
   },
   // Fase 1: validação do cadastro e contrato do aluno.
   // 11/11/2026: nome próprio (antes "validarCadastro", o mesmo da validação do formulário, que ficava apagada e chamava
@@ -523,7 +564,20 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async validarCadastroDoAluno(id){regras.autorizar(op,'anotar');await chamar(Post(`alunos/${id}/validar-cadastro`,{}));},
   // 24/11/2026: "Habilitar agendamento" (a API confere os requisitos e avisa o aluno).
   async liberarAgendamentoDoAluno(id){regras.autorizar(op,'anotar');await chamar(Post(`alunos/${id}/liberar-agendamento`,{}));},
-  async salvarContrato(id,{tipoCnh,dataContrato,km}){regras.autorizar(op,'anotar');await chamar(Put(`alunos/${id}/contrato`,{tipoCnhId:Number(tipoCnh)||null,dataContrato:dataContrato||null,kmUnidadeId:u.guid(km)||null}));},
+  // 07/12/2026 (Adriano 7.2): devolve a validade, a situação e as aulas que passam do novo vencimento (nada é cancelado).
+  async salvarContrato(id,{tipoCnh,dataContrato,km}){regras.autorizar(op,'anotar');return adaptarContratoAtualizado(await chamar(Put(`alunos/${id}/contrato`,{tipoCnhId:Number(tipoCnh)||null,dataContrato:dataContrato||null,kmUnidadeId:u.guid(km)||null})));},
+  // 07/12/2026 (Adriano 6.1): desfazer a validação (limpa também a liberação e o pedido) e revogar a liberação, com
+  // justificativa (Gerência e Master: capacidade de correção). A tela só mostra com a função no serviço.
+  async desfazerValidacaoDoAluno(id,justificativa){exigirCapacidade(op,'corrigir-registro');const j=justificativaCorrecao(justificativa);await chamar(Post(`alunos/${id}/desfazer-validacao`,{justificativa:j}));},
+  async revogarLiberacaoDoAluno(id,justificativa){exigirCapacidade(op,'corrigir-registro');const j=justificativaCorrecao(justificativa);await chamar(Post(`alunos/${id}/revogar-liberacao`,{justificativa:j}));},
+  // 07/12/2026 (Adriano 7.7): a lista de pendências dos alunos (GET alunos/pendencias), como veio: {total, contagens, itens}.
+  // Sem "pagina", vem tudo (Excel e PDF). A unidade vai pela chave do catálogo ou pelo Guid. Import dinâmico: a consulta
+  // não entra no carregamento das páginas.
+  async pendenciasDosAlunos(filtros={}){
+   regras.autorizar(op,'consultar');const {consultaPendencias}=await import('../pendenciasAlunos.js');
+   const unidade=filtros.unidadeId||filtros.unidade;
+   return chamar(Get(consultaPendencias({...filtros,unidadeId:unidade?guidDaUnidade(u,unidade):undefined})));
+  },
   async anexarContrato(id,arquivo){regras.autorizar(op,'anotar');if(!arquivo?.size)throw new Error('Escolha o arquivo do contrato (PDF, JPG ou PNG).');const corpo=new FormData();corpo.append('arquivo',arquivo,arquivo.name||'contrato');await chamar(Post(`alunos/${id}/contrato/arquivo`,corpo));},
   // 17/11/2026: as reposições por atestado do aluno: as que ainda não viraram aula (a próxima aula agendada da categoria
   // vira a reposição) e as já usadas.
@@ -600,6 +654,13 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async verificar(id,tipo,dados){
    regras.autorizar(op,'verificar');if(tipo==='teorica')throw new Error('Utilize o fluxo de tentativas para a prova teórica.');
    if(!EXAME_ID[tipo]||!String(dados.fonte||'').trim())throw new Error('Informe a etapa, a situação e a fonte da verificação.');
+   // 07/12/2026 (Adriano 7.6): a LADV não grava "Vencido" (virava situação nula e o back apagava a LADV) nem "Não se aplica"
+   // (a API recusa: a dispensa vem só do lote de Habilitados), e a aprovada exige a validade, como a API.
+   if(tipo==='ladv'){
+    if(dados.status==='Vencido')throw new Error('A LADV vencida se corrige com a nova validade.');
+    if(dados.status==='Não se aplica')throw new Error('A LADV não aceita "Não se aplica".');
+    if(dados.status==='Aprovado'&&!/^\d{4}-\d{2}-\d{2}$/.test(dados.validade||''))throw new Error('Informe a validade da LADV aprovada.');
+   }
    await chamar(Put(`alunos/${id}/exames`,{[tipo]:{situacaoId:SITUACAO_EXAME_ID[dados.status]??null,data:dados.data||null,validade:dados.validade||null,fonte:String(dados.fonte).trim().slice(0,240)}}));
   },
   async salvarExames(id,dados){

@@ -9,7 +9,11 @@ import {faltaNaDataProva} from './enviarArquivoAluno.js';
 export const CATEGORIA_AGENDAMENTO_PROVA='5';
 const ACEITA_TODOS='.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png',ACEITA_PDF='.pdf,application/pdf';
 
-export const CATEGORIAS_DOCUMENTO=[['1','Contrato'],['2','Regras de roupas e calçados'],['3','LADV'],['4','Resultado de prova'],['5','Agendamento de prova'],['6','Outro documento']];
+// 07/12/2026 (Adriano 7.2): sem a categoria 1 (Contrato) no anexo: o contrato se anexa no bloco Contrato da ficha (a API
+// recusa a 1 aqui). Os anexos antigos de contrato continuam na lista, com o nome que vem da API.
+// 07/12/2026 (Adriano 7.6): a LADV (3) é de um aluno só: desmarca e desabilita "para todos".
+export const CATEGORIA_LADV='3';
+export const CATEGORIAS_DOCUMENTO=[['2','Regras de roupas e calçados'],['3','LADV'],['4','Resultado de prova'],['5','Agendamento de prova'],['6','Outro documento']];
 const data=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'':d.toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});};
 
 export function blocoDocumentosAluno(raiz,servico,aluno,{podeAlterar=false,informar=()=>{}}={}){
@@ -45,13 +49,13 @@ export function blocoDocumentosAluno(raiz,servico,aluno,{podeAlterar=false,infor
   const todos=el('label',undefined,'op-docs-todos'),marca=entrada('checkbox');todos.append(marca,el('span','Vale para todos os alunos da autoescola (ex.: regras de roupas e calçados)'));
   const salvar=el('button','Anexar','op-button op-button-primary');salvar.type='submit';
   const campoTitulo=campo('Título',titulo);
-  const ehProva=()=>categoria.value===CATEGORIA_AGENDAMENTO_PROVA;
-  categoria.addEventListener('change',()=>{const p=ehProva();campoData.hidden=!p;dataProva.required=p;arquivo.accept=p?ACEITA_PDF:ACEITA_TODOS;todos.hidden=p;campoTitulo.hidden=p;if(p)marca.checked=false;erro.textContent='';});
+  const ehProva=()=>categoria.value===CATEGORIA_AGENDAMENTO_PROVA,ehLadv=()=>categoria.value===CATEGORIA_LADV;
+  categoria.addEventListener('change',()=>{const p=ehProva(),l=ehLadv();campoData.hidden=!p;dataProva.required=p;arquivo.accept=p?ACEITA_PDF:ACEITA_TODOS;todos.hidden=p;campoTitulo.hidden=p;if(p||l)marca.checked=false;marca.disabled=l;erro.textContent='';});
   f.append(campo('Tipo',categoria),campoData,campoTitulo,campo('Arquivo',campoArquivo(arquivo)),todos,erro,salvar);d.append(f);
   f.onsubmit=async e=>{e.preventDefault();if(!f.reportValidity())return;erro.textContent='';
    const prova=ehProva();if(prova){const falta=faltaNaDataProva({data:dataProva.value,arquivo:arquivo.files?.[0]||null});if(falta){erro.textContent=falta;return;}}
    salvar.disabled=true;
-   try{await servico.anexarDocumentoAluno(aluno.id,{categoria:Number(categoria.value),titulo:titulo.value.trim(),paraTodos:prova?false:marca.checked,arquivo:arquivo.files[0],...(prova?{agendamentoDaProva:true,dataProva:dataProva.value}:{})});d.close();informar('Documento anexado. Já aparece para o aluno em "Meus documentos".');await carregar();}
+   try{await servico.anexarDocumentoAluno(aluno.id,{categoria:Number(categoria.value),titulo:titulo.value.trim(),paraTodos:prova||ehLadv()?false:marca.checked,arquivo:arquivo.files[0],...(prova?{agendamentoDaProva:true,dataProva:dataProva.value}:{})});d.close();informar('Documento anexado. Já aparece para o aluno em "Meus documentos".');await carregar();}
    catch(x){erro.textContent=x.message;}finally{salvar.disabled=false;}};
   d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
  }

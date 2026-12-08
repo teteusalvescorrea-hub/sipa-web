@@ -26,6 +26,7 @@ export function mensagemDataProva({data='',hora='',local=''}={},comArquivo=false
 }
 
 // Os tipos que aparecem para este aluno (as provas práticas só das categorias dele).
+// 07/12/2026 (Adriano 7.2): sem o tipo "Contrato": o contrato se anexa no bloco Contrato da ficha (a API recusa a categoria 1).
 export function tiposDeArquivo(categorias=[]){
  const praticas=['B','A','D'].filter(c=>categorias.includes(c)).map(c=>({
   id:'pratica-'+c,categoria:'5',titulo:'Agendamento da prova prática de '+NOMES[c]+' ('+c+')',rotulo:'Prova prática de '+NOMES[c]+' ('+c+')',grupo:'Agendamento de prova',
@@ -38,7 +39,6 @@ export function tiposDeArquivo(categorias=[]){
   ...praticas,
   {id:'resultado',categoria:'4',titulo:'Resultado de prova',rotulo:'Resultado de prova',grupo:'Outros',mensagem:'O resultado da sua prova chegou! Abra o arquivo para conferir.'},
   {id:'ladv',categoria:'3',titulo:'LADV (licença de aprendizagem)',rotulo:'LADV',grupo:'Outros',mensagem:'Sua LADV (licença de aprendizagem) foi emitida! Leve o documento original em todas as aulas práticas.'},
-  {id:'contrato',categoria:'1',titulo:'Contrato',rotulo:'Contrato',grupo:'Outros',mensagem:'Seu contrato está disponível para consulta.'},
   {id:'outro',categoria:'6',titulo:'',rotulo:'Outro arquivo',grupo:'Outros',mensagem:'Enviamos um novo arquivo para você.'}
  ].map(t=>t.id===ID_DATA_PROVA?t:{...t,mensagem:t.mensagem+RODAPE});
 }

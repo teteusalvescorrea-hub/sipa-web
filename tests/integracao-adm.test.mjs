@@ -121,6 +121,9 @@ test('comandos da Recepção: agenda, cancela e marca falta pela API; cadastro e
  await assert.rejects(s.registrarFrequencia('a2',6,'x'),/motivo/);
  const criado=await s.cadastrar({nome:'Bruno Lima',cpf:'111.444.777-35',nascimento:'1999-05-05',tipoCnh:'1',dataContrato:'2026-01-10',km:'Vila Velha',telefone:'27988887777',email:'b@x.com',categoria:'B',tipoCambio:'manual',unidadeCarro:'Cobilândia',quantidadeCarro:'10',observacoes:'Pacote de balcão'},'chave-1');
  assert.equal(criado.senhaProvisoria,'Xy7-provisoria');
+ // 07/12/2026 (Adriano 7.2): conta nova (201 com senha) não é convite nem aluno já da casa; sem LADV informada, o corpo
+ // continua só com a modalidade (tipoCnhId), a data do contrato e o KM, sem a chave "ladv".
+ assert.equal(criado.conviteId,null);assert.equal(criado.habilitado,false);assert.equal(criado.avisoLadv,'');
  const cad=chamadas.find(c=>c.url.includes('pela-autoescola'));assert.equal(cad.cabecalhos['Idempotency-Key'],'chave-1');
  assert.deepEqual(JSON.parse(cad.corpo),{nome:'Bruno Lima',cpf:'11144477735',dataNascimento:'1999-05-05',email:'b@x.com',telefone:'27988887777',categorias:[2],unidadeId:'g-cobi',unidadeCarroId:'g-cobi',tipoCnhId:1,dataContrato:'2026-01-10',kmUnidadeId:'g-centro',tipoCambioId:1,observacoes:'Pacote de balcão',aulas:[{categoria:2,quantidade:10}]});
  const r=await s.redefinirSenhaAluno('al1',{justificativa:'Aluno esqueceu a senha'});assert.equal(r.senhaProvisoria,'Nova-9876');

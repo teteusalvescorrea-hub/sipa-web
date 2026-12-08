@@ -7,10 +7,16 @@ import {formatarData} from '../../../shared/js/calendario.js';
 import {fimDaAula,ocupaRecurso} from '../../../shared/js/disponibilidade.js';
 import {localCategoriaD,NOMES_CATEGORIA} from '../../../shared/js/categorias.js';
 import {obterUnidadeInstitucional,nomeUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
+import {pendenciasDeAptidao} from '../dominioOperador.js';
 
 // Por que um aluno encontrado na busca não pode agendar neste par. A API é quem decide a elegibilidade; isto só explica
 // na tela o motivo mais provável (decisão do João em 03/11: o aluno aparece, sem poder ser escolhido, com a pendência).
-function motivoInelegivel(a,p,dados,data,hora){
+// 07/12/2026 (Adriano 7.6): também as pendências da regra única (ex.: "falta: LADV").
+// 07/12/2026 (revisão da onda 1): primeiro o motivo objetivo calculado aqui (inativo, categoria, câmbio, bloqueio, créditos,
+// aula no horário e contrato vencido na data), que é o que tira o aluno da lista com as chaves desligadas; depois, as
+// pendências da API sem a liberação e sem "Sem matrícula", que só barram o balcão com as chaves ligadas.
+const SEM_MATRICULA='Sem matrícula nesta autoescola';
+export function motivoInelegivel(a,p,dados,data,hora){
  if(a.situacao==='Inativo')return 'aluno inativo';
  if(!String(a.categoria||'').includes(p.categoria))return `não tem a categoria ${p.categoria}`;
  const v=dados.recursos.find(r=>r.id===p.veiculoId);
@@ -18,6 +24,8 @@ function motivoInelegivel(a,p,dados,data,hora){
  if(a.bloqueioAdministrativo?.ativo)return 'agendamento bloqueado pela administração';
  const c=a.creditos?.[p.categoria];if(c&&!(c.disponiveis>0))return `sem aulas disponíveis na categoria ${p.categoria}`;
  if(dados.aulas.some(x=>x.alunoId===a.id&&x.data===data&&x.inicio===hora&&ocupaRecurso(x)))return 'já tem aula neste horário';
+ const validade=String(a.contrato?.validade||'').slice(0,10);if(validade&&data>validade)return `contrato válido só até ${formatarData(validade)}`;
+ const pendencias=pendenciasDeAptidao(a).filter(x=>x!==SEM_MATRICULA);if(pendencias.length)return 'falta: '+pendencias.join(', ');
  return 'não elegível neste horário (confira a ficha do aluno)';
 }
 // Consulta e confirmação passam pelo serviço autorizado; nenhuma identidade vem da URL.
@@ -75,7 +83,8 @@ export function montarReservaRecepcao(raiz,servico,executar){
      for(const a of outros){const linha=el('div',undefined,'op-reserva-inelegivel');linha.dataset.opReservaInelegivel=a.id;linha.append(el('strong',a.nome),el('span',`${a.cpf?'CPF: '+formatarCpf(a.cpf)+' · ':''}Não pode agendar: ${motivoInelegivel(a,p,dados,data,hora)}`));lista.append(linha);}
      // Sem aluno para escolher, a orientação dos créditos não aparece (o aviso da lista basta).
      saldo.hidden=!encontrados.length;
-     if(!encontrados.length&&!outros.length)lista.append(el('p','Nenhum aluno autorizado e elegível encontrado. Confira categoria, créditos, bloqueios administrativos e conflitos do aluno.','op-reserva-vazio'));
+     // 07/12/2026 (Adriano 7.6): a lista vazia, curta.
+     if(!encontrados.length&&!outros.length)lista.append(el('p','Nenhum aluno apto neste horário.','op-reserva-vazio'));
     }catch(e){erro.textContent=e.message;}
    }
    busca.addEventListener('input',pesquisar);par.addEventListener('change',pesquisar);

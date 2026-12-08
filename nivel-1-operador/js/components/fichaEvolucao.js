@@ -82,12 +82,32 @@ export function montarExamesProvas(destino,a,ctx){
  destino.append(el('h4','Autorizações para aulas práticas'));
  for(const tipo of ['ladv','pratica']){
   const atual=etapaParaAgendamento(a,tipo),f=el('form',undefined,'op-acompanhamento'),bloqueado=!permitido||atual?.origem==='oficial';f.dataset.opAutorizacao=tipo;
-  const status=select(['Não informado','Pendente','Aprovado','Reprovado','Vencido'],atual?.status||'Não informado'),dia=entrada('date',atual?.data||hojeBrasil()),validade=entrada('date',atual?.validade||''),fonte=entrada('text',atual?.fonte||'');
+  // 07/12/2026 (Adriano 7.6): a LADV sem "Vencido" (a vencida se corrige com a nova validade) e sem "Não se aplica"; a linha
+  // antiga abre como o back a lê (Vencido = aprovada com a validade passada; Não se aplica = não informada).
+  const ladv=tipo==='ladv',SITUACOES_LADV=['Não informado','Pendente','Aprovado','Reprovado'],legado={Vencido:'Aprovado','Não se aplica':'Não informado'};
+  const status=select(ladv?SITUACOES_LADV:['Não informado','Pendente','Aprovado','Reprovado','Vencido'],(ladv?legado[atual?.status]:null)||atual?.status||'Não informado'),dia=entrada('date',atual?.data||hojeBrasil()),validade=entrada('date',atual?.validade||''),fonte=entrada('text',atual?.fonte||'');
   for(const [nome,c] of Object.entries({status,data:dia,validade,fonte})){c.name=nome;c.disabled=bloqueado;}
   dia.required=fonte.required=true;dia.max=hojeBrasil();fonte.maxLength=240;
-  f.append(el('h4',ETAPAS[tipo]),campo('Situação',status),campo('Data da conferência',dia),campo('Validade (se aplicável)',validade),campo('Fonte da informação',fonte));
-  const b=el('button','Salvar autorização',primario);b.type='submit';b.disabled=bloqueado;f.append(b);
-  envio(f,()=>ctx.executar(()=>ctx.servico.verificar(a.id,tipo,{status:status.value,data:dia.value,validade:validade.value,fonte:fonte.value}),'Autorização registrada.',ctx.reabrir));destino.append(f);
+  // 07/12/2026 (Adriano 7.6): a LADV aprovada exige a validade (a API recusa sem ela).
+  const exigeValidade=()=>{validade.required=ladv&&status.value==='Aprovado';};if(ladv){status.addEventListener('change',exigeValidade);exigeValidade();}
+  f.append(el('h4',ETAPAS[tipo]),...(ladv?[el('p','Registro interno. A LADV é emitida pelo Detran.','op-help')]:[]),campo('Situação',status),campo('Data da conferência',dia),campo(ladv?'Validade':'Validade (se aplicável)',validade),campo('Fonte da informação',fonte));
+  const erro=ladv?erroFormulario(f):null,b=el('button','Salvar autorização',primario);b.type='submit';b.disabled=bloqueado;f.append(b);
+  envio(f,async()=>{
+   if(erro){erro.textContent='';validade.removeAttribute('aria-invalid');if(status.value==='Aprovado'&&!dataValida(validade.value)){erro.textContent='Informe a validade da LADV.';validade.setAttribute('aria-invalid','true');validade.focus();return;}}
+   await ctx.executar(()=>ctx.servico.verificar(a.id,tipo,{status:status.value,data:dia.value,validade:validade.value,fonte:fonte.value}),'Autorização registrada.',ctx.reabrir);
+  });destino.append(f);
+  // 07/12/2026 (Adriano 7.6): o arquivo da LADV (categoria 3, só deste aluno): "Ver LADV" com o anexo e "Anexar LADV". Fora do
+  // formulário (o envio reabilita os botões dele). Só com as funções no serviço (o modo local não tem a rota).
+  if(ladv&&(ctx.servico.arquivoDocumentoAluno||ctx.servico.anexarDocumentoAluno)){
+   const acoes=el('div',undefined,'op-ficha-acoes');acoes.dataset.opArquivoLadv='';
+   if(a.ladv?.arquivoId&&ctx.servico.arquivoDocumentoAluno){const ver=botao('Ver LADV',async()=>{try{const arq=await ctx.servico.arquivoDocumentoAluno(a.id,a.ladv.arquivoId);window.open(URL.createObjectURL(arq),'_blank','noopener');}catch(e){alert(e.message);}},'op-link');ver.dataset.opVerLadv='';acoes.append(ver);}
+   if(ctx.servico.anexarDocumentoAluno){
+    const arquivo=el('input');arquivo.type='file';arquivo.accept='.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';arquivo.hidden=true;arquivo.dataset.opArquivoLadvEntrada='';
+    arquivo.addEventListener('change',async()=>{const x=arquivo.files[0];arquivo.value='';if(x)await ctx.executar(()=>ctx.servico.anexarDocumentoAluno(a.id,{categoria:3,arquivo:x,paraTodos:false}),'LADV anexada.',ctx.reabrir);});
+    const anexar=botao('Anexar LADV',()=>arquivo.click());anexar.disabled=!ctx.permissoes.includes('anotar');anexar.dataset.opAnexarLadv='';acoes.append(anexar,arquivo);
+   }
+   if(acoes.childElementCount)destino.append(acoes);
+  }
  }
 }
 // Aba Provas: um card por prova. O card só agenda (Não solicitado, Solicitado, Agendado + data);

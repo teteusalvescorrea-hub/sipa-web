@@ -5,7 +5,8 @@ import {tiposDeArquivo} from '../nivel-1-operador/js/components/enviarArquivoAlu
 // 17/11/2026 (pedido do usuário): os tipos rápidos do "Enviar arquivo para o aluno", pelas categorias do aluno.
 test('enviar arquivo: provas práticas só das categorias do aluno, com a mensagem pronta',()=>{
  const ab=tiposDeArquivo(['A','B']).map(t=>t.id);
- assert.deepEqual(ab,['data-prova','teorica','pratica-B','pratica-A','resultado','ladv','contrato','outro']);
+ // 07/12/2026 (Adriano 7.2): sem o "Contrato" (o contrato se anexa no bloco Contrato da ficha; a API recusa a categoria 1).
+ assert.deepEqual(ab,['data-prova','teorica','pratica-B','pratica-A','resultado','ladv','outro']);
  const carro=tiposDeArquivo(['B']).find(t=>t.id==='pratica-B');
  assert.equal(carro.categoria,'5');
  assert.equal(carro.titulo,'Agendamento da prova prática de carro (B)');
