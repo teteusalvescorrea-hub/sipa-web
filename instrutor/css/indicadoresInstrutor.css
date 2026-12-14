@@ -1,0 +1,17 @@
+/* 06/12/2026 (indicadores): o pouco que a tela de indicadores do Instrutor (instrutor/js/indicadoresInstrutor.js) precisa
+   além do CSS comum (shared/css/indicadores.css):
+   - a linha dos botões "Aula realizada" e "Aluno faltou" embaixo de cada aula da lista "Aulas sem presença marcada". Os
+     botões são os da agenda (in-button, de instrutor.css, claro e escuro). No estreito, os dois dividem a largura (alvo
+     grande para o dedo); no largo, ficam do tamanho do texto;
+   - os 3 números do mês numa linha só a partir do tablet (o comum quebra em 2 colunas até 900 px, o que deixaria um
+     cartão sozinho). No celular, ficam em 2 colunas como nas outras telas. */
+.ind .in-ind-acoes{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 10px}
+.ind .in-ind-acoes .in-button{flex:1 1 0;min-width:0;white-space:nowrap}
+@container ind (min-width:420px){
+  .ind [data-ind-secao=mes] .ind-numeros{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* 06/12/2026 (indicadores): sem "Minha satisfação" (a API não manda a média), os 2 cartões dividem a linha. */
+  .ind [data-ind-secao=mes] .ind-numeros:has(> :nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container ind (min-width:641px){
+  .ind .in-ind-acoes .in-button{flex:0 0 auto}
+}

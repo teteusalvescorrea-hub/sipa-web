@@ -14,6 +14,7 @@ import {secaoProvasDoDia,painelProvasHistorico} from './provasInstrutor.js';
 import {fonteInstrutor} from '../../shared/js/chatFontes.js';
 import {cartaoSenha} from '../../shared/components/alterarSenha.js';
 import {seloTipoAula,tipoDaAula,textoTipoAula,REPOSICAO_ATESTADO} from '../../shared/js/tiposAula.js';
+import {montarIndicadoresInstrutor} from './indicadoresInstrutor.js';
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!=null)n.textContent=texto;if(classe)n.className=classe;return n;};
 const paths={car:'<path d="M5 17h14M6 17v2m12-2v2M4 13l2-5a2 2 0 0 1 1.9-1.4h8.2A2 2 0 0 1 18 8l2 5v4H4v-4Zm0 0h16M7.5 14.5h.01M16.5 14.5h.01"/>',chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',home:'<path d="m3 10 9-7 9 7v11h-6v-7H9v7H3V10Z"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 11h18m-12 4h1m4 0h1m-6 3h1m4 0h1"/>',history:'<path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',checklist:'<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2.5h6V4M9 13l2 2 4-4"/>',user:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>',exit:'<path d="M10 4H4v16h6m4-12 4 4-4 4m-6-4h12"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',moon:'<path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',check:'<path d="m5 12 4 4L19 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3h.01"/>',left:'<path d="m14 5-7 7 7 7"/>',right:'<path d="m10 5 7 7-7 7"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>'};
 function icone(nome){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');s.classList.add('in-icon');s.innerHTML=paths[nome]||paths.info;return s;}
@@ -91,9 +92,38 @@ export async function montarPainel(root,servico,{aoSair}={}){
  if(acoes&&a.status===1){for(const [status,texto] of [[5,'Aula realizada'],[6,'Aluno faltou']]){const b=botao(texto,()=>confirmar(a,status,b));b.dataset.registrar=status;b.disabled=!podeRegistrar(a,estado.instrutor.id);if(b.disabled)b.title='Disponível quando a aula confirmada já tiver começado.';controles.append(b);}}
  n.append(controles);return n;}
  function lista(aulas,acoes=true){const l=el('div',null,'in-list');for(const a of aulas)l.append(linha(a,acoes));if(!aulas.length)l.append(el('p','Nenhuma aula neste período.','in-empty'));return l;}
+ // 06/12/2026 (indicadores): o bloco do Início com as aulas sem presença marcada e os 3 números do mês (tela em
+ // indicadoresInstrutor.js). Montado uma vez e reaproveitado a cada desenho do Início (o atualizar() redesenha a cada 15 s
+ // e depois de marcar presença ou falta); a tela decide quando reler (redesenhar). Sem a rota na API, o bloco some.
+ let blocoIndicadores=null,controleIndicadores=null;
+ async function abrirAgendaNoDia(dia){secao='agenda';if(location.hash!=='#agenda')history.pushState(null,'','#agenda');await irParaDia(dia);}
+ function indicadoresDoInicio(){
+  if(!servico.indicadores)return null;
+  if(!blocoIndicadores){blocoIndicadores=el('section',null,'in-indicadores');blocoIndicadores.dataset.inIndicadores='';
+   montarIndicadoresInstrutor(blocoIndicadores,{servico,estado:()=>estado,linha,abrirAgendaNoDia,avisar,aoLer:acertarMetricas}).then(c=>{controleIndicadores=c;},()=>{blocoIndicadores.hidden=true;acertarMetricas();});}
+  else controleIndicadores?.redesenhar?.();
+  return blocoIndicadores;
+ }
+ // 07/12/2026 (indicadores): "Realizadas no mês" é a mesma conta do "Aulas dadas" do bloco (as aulas realizadas do
+ // instrutor, em todas as autoescolas, do dia 1º até agora). Ele sai do Início só com o "Neste mês" do bloco na tela: a
+ // leitura pronta (ou relendo, com os números de antes). Na 1ª leitura, sem a rota na API ou com erro, o 4º card fica.
+ function mesNoBloco(){const raiz=blocoIndicadores&&!blocoIndicadores.hidden?blocoIndicadores.querySelector('[data-ind]'):null;return !!raiz&&['pronto','carregando'].includes(raiz.dataset.indEstado)&&!!raiz.querySelector('[data-ind-secao="mes"]');}
+ function metricasDoInicio(resumo){
+  const comBloco=mesNoBloco(),metricas=el('div',null,'in-metrics'),numeros=[['Agendadas hoje',resumo.agendadas,'agendadas'],['Realizadas hoje',resumo.realizadas,'realizadas'],['Faltas hoje',resumo.faltas,'faltas'],...(comBloco?[]:[['Realizadas no mês',resumo.realizadasMes,'realizadas-mes']])];
+  if(comBloco)metricas.classList.add('in-metrics-3');
+  for(const [texto,n,atributo] of numeros){const c=el('article',null,'in-card in-metric'),valor=el('strong',String(n));valor.dataset.metrica=atributo;c.append(el('span',texto),valor);metricas.append(c);}
+  return metricas;
+ }
+ // Fim de cada leitura do bloco (pronta, sem rota, erro ou "Tentar novamente"): com o Início na tela, troca só os números
+ // do dia quando o 4º card mudou (sem esperar o próximo atualizar(), de 15 s).
+ function acertarMetricas(){
+  if(secao!=='inicio')return;const atual=conteudo.querySelector('.in-metrics');
+  if(atual&&atual.classList.contains('in-metrics-3')!==mesNoBloco())atual.replaceWith(metricasDoInicio(resumoInstrutor(estado,estado.instrutor.id)));
+ }
  function inicio(){
- const resumo=resumoInstrutor(estado,estado.instrutor.id),metricas=el('div',null,'in-metrics');
- for(const [texto,n,atributo] of [['Agendadas hoje',resumo.agendadas,'agendadas'],['Realizadas hoje',resumo.realizadas,'realizadas'],['Faltas hoje',resumo.faltas,'faltas'],['Realizadas no mês',resumo.realizadasMes,'realizadas-mes']]){const c=el('article',null,'in-card in-metric'),valor=el('strong',String(n));valor.dataset.metrica=atributo;c.append(el('span',texto),valor);metricas.append(c);}conteudo.append(metricas);
+ const bloco=indicadoresDoInicio();if(bloco)conteudo.append(bloco);
+ const resumo=resumoInstrutor(estado,estado.instrutor.id);
+ conteudo.append(metricasDoInicio(resumo));
  const proxima=el('section',null,'in-card in-next-lesson');proxima.id='in-proxima';proxima.append(el('h2','Próxima aula'));
  if(resumo.proxima){const a=resumo.proxima,h=el('div',null,'in-lesson-head');h.append(el('strong',a.aluno.nome),badge(a));proxima.append(h,campos(dadosAula(a).filter(([campo])=>!['Aluno','Situação','Endereço','Instrutor'].includes(campo))));}
  else{proxima.classList.add('is-empty');proxima.append(el('p','Nenhuma outra aula confirmada hoje.','in-empty'));}

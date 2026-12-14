@@ -1,6 +1,7 @@
 import {podeConsultarAdministrativoAluno,vinculoAdministrativoAluno,exigirAdministrativoAluno,aulaSemAdministracaoAlheia} from '../shared/js/escopoAlunoAdministrativo.js';
 import {antecipacaoLocal} from './operador/antecipacaoLocal.js';
 import {mensagensLocal} from './operador/mensagensLocal.js';
+import {indicadoresLocal} from './indicadoresLocal.js';
 import {servicoOperador} from '../nivel-1-operador/js/servicoOperador.js';
 import * as regras from '../nivel-1-operador/js/dominioOperador.js';
 import {editarCadastro,provasDoAluno,SITUACOES_PROVA} from '../nivel-1-operador/js/fichaOperador.js';
@@ -46,5 +47,7 @@ export function criarServicoAdministrativo(adaptador,op,opcoes={}){
   async relatorio(f){return gerarRelatorio(permitido(await adaptador.ler()),op,f);},
   ...antecipacaoLocal(op),
   ...mensagensLocal(op),
+  // 06/12/2026 (indicadores): os indicadores com dados fictícios (dev/indicadoresLocal.js).
+  ...indicadoresLocal(op),
  };
 }

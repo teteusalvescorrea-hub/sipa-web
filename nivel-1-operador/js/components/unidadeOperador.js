@@ -95,6 +95,16 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     if(comLiberacoes){navegacao.registrarSecao('liberacoes','Liberações para agendar','Alunos que pediram para agendar as próprias aulas práticas. Confira a ficha e habilite o agendamento.');
         const linkLib=document.querySelector('.sipa-sidebar-menu [data-op-nav=liberacoes]'),linkAlunos=document.querySelector('.sipa-sidebar-menu [data-op-nav=alunos]');if(linkLib&&linkAlunos)linkAlunos.after(linkLib);
         if(linkLib)linkLib.lastChild.textContent='Liberações';}
+    // 06/12/2026 (indicadores): "Para resolver" no menu da Recepção, logo depois do Início: as listas do dia (tela em
+    // paraResolver.js, baixada no 1º clique; ao voltar ao item, só relê). Só a Recepção (a Gerência e o Master têm os
+    // Indicadores). ctx: as idas para as telas que já existem ("Ver todos" e o clique em cada item).
+    if(servico.indicadoresRecepcao&&(identidade.nivel||1)===1&&identidade.perfil!=='frota'){const hostResolver=navegacao.registrarSecao('para-resolver','Para resolver','');
+        const abrirSecao=id=>{const link=raiz.querySelector(`[data-op-nav="${id}"]`);if(link)link.click();else navegacao.navegar(id);};
+        const ctxResolver={servico,raiz,identidade,abrir:abrirSecao,abrirFicha:(id,aba)=>abrirFicha(id,aba),abrirAula:id=>{const a=dados.aulas.find(a=>a.id===id);if(a)detalhes.abrir(a);return !!a;},
+            iniciarConversa:(alunoId,nome)=>raiz.dispatchEvent(new CustomEvent('sipa-mensagem-iniciar',{detail:{alunoId,nome}}))};
+        const montarResolver=async()=>{try{if(hostResolver.indicadores?.recarregar&&hostResolver.firstElementChild){await hostResolver.indicadores.recarregar();return;}
+            await (await import('./paraResolver.js')).montarParaResolver(hostResolver,ctxResolver);}catch(e){hostResolver.textContent=e.message;}};
+        raiz.querySelector('[data-op-nav=para-resolver]')?.addEventListener('click',montarResolver);}
     if(comSit){const hostSit=navegacao.registrarSecao('sit','Lançamento no SIT','Confira as aulas agendadas e marque as que já foram lançadas no SIT do Detran.');
         const linkSit=raiz.querySelector('[data-op-nav=sit]');if(linkSit)linkSit.dataset.opUltimo='1';
         // 19/11/2026 (tarefa 18): o cartão monta no clique (antes já na entrada, com a seção fechada); o número do menu sai
@@ -137,7 +147,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     // Ordem do atendimento; verificações legadas continuam acessíveis na ficha.
     // 16/11/2026 (pedido do usuário): "Provas" logo abaixo de "Agendas". Antes ela ficava fora desta lista e, com os outros
     // itens movidos para o fim, acabava no topo do menu.
-    const nav=$('.sipa-sidebar-menu');for(const id of ['visao-geral','alunos','liberacoes','cadastro','agenda','provas','instrutores','recursos','verificacoes','perfil']){const link=$(`[data-op-nav=${id}]`);if(link)nav.append(link);}$('[data-op-nav=perfil]')?.setAttribute('data-op-ultimo',''); // 18/11/2026: as seções que entram depois (Antecipação, Mensagens, SIT) ficam antes de Meu perfil
+    const nav=$('.sipa-sidebar-menu');for(const id of ['visao-geral','para-resolver','alunos','liberacoes','cadastro','agenda','provas','instrutores','recursos','verificacoes','perfil']){const link=$(`[data-op-nav=${id}]`);if(link)nav.append(link);}$('[data-op-nav=perfil]')?.setAttribute('data-op-ultimo',''); // 18/11/2026: as seções que entram depois (Antecipação, Mensagens, SIT) ficam antes de Meu perfil
     // 09/11/2026: o Lançamento no SIT fica por último (as seções registradas depois entram antes dele).
     for(const n of nav.querySelectorAll('[data-op-ultimo]'))nav.append(n);
     $('.sipa-sidebar-logo').href='#visao-geral';$('.sipa-sidebar-logo').addEventListener('click',e=>{e.preventDefault();navegacao.navegar('visao-geral');});

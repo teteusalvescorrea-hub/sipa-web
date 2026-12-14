@@ -8,7 +8,9 @@ import { iconeSvg } from "./uiOperador.js";
 const ICONE_DA_SECAO = Object.freeze({
     mensagens: "chat", antecipacao: "timer", sit: "sit", "agenda-global": "calendar", acessos: "key", relatorios: "chart",
     auditoria: "gauge", provas: "exam", unidades: "building", permissoes: "lock", configuracoes: "sliders", "visao-geral": "home", agenda: "calendar",
-    alunos: "users", liberacoes: "unlock", cadastro: "user-plus", instrutores: "badge", perfil: "user", verificacoes: "check", recursos: "car"
+    alunos: "users", liberacoes: "unlock", cadastro: "user-plus", instrutores: "badge", perfil: "user", verificacoes: "check", recursos: "car",
+    // 06/12/2026 (indicadores): os itens novos do menu.
+    indicadores: "trend", "para-resolver": "inbox"
 });
 
 const SECOES = Object.freeze({
