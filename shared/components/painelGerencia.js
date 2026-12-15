@@ -45,7 +45,11 @@ function kpis(k){
 // host: o elemento do Início. opcoes: servico (painelGerencia), acoes (itens da faixa que o front já conta: [rot, n, sub,
 // aoAbrir, alerta]), abrir(secao) e extras (os cartões que continuam embaixo, ex.: solicitações da Recepção).
 // semRota: chamado quando a API ainda não tem a rota (servidor antigo), para o Início voltar ao formato anterior.
-export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},extras=[],semRota=null}){
+// 15/12/2026 (pedido do João: "quando você apertar tem que ir direto pro lugar que tem as informações"): idas (as do
+// painelAdministrativo, idasAdministracao.js) fazem cada número, barra, célula e nome abrir a tela já filtrada no período,
+// na categoria, na situação, no horário ou no registro do que foi clicado (data-bi-f: a chave da ida no mapa destinos,
+// refeito a cada desenho). Sem a ida, o clique fica como antes (a seção pelo data-bi-go).
+export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},idas={},extras=[],semRota=null}){
  carregarCss();
  const raiz=document.createElement('div');raiz.className='bi-g';raiz.dataset.biGerencia='';
  raiz.innerHTML=`<div class="bi-filtros" role="group" aria-label="Filtros do painel">
@@ -59,6 +63,15 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
  host.replaceChildren(raiz,...extras);
  const $=s=>raiz.querySelector(s),sel=$('[data-bi-cat]');sel.value=memoria.categoria;
  let D=null,versao=0;
+ const destinos=new Map();let seqDestino=0;
+ // O atributo data-bi-f da ida (vazio sem a função): o clique chama a ida no lugar do abrir(seção).
+ const vai=fn=>{if(typeof fn!=='function')return '';const k=String(++seqDestino);destinos.set(k,fn);return ` data-bi-f="${k}"`;};
+ const ir=(nome,...a)=>typeof idas[nome]==='function'?()=>idas[nome](...a):null;
+ const irPara=g=>{const fn=destinos.get(g.dataset.biF);if(fn)fn();else abrir(g.dataset.biGo);};
+ // O recorte do painel: hoje, o período (de, até), a categoria (o código da API: a ida converte) e a hora atual.
+ const dia=v=>String(v||'').slice(0,10),hojeIso=()=>dia(D.agora),ate=()=>dia(D.ate)||hojeIso(),de=()=>dia(D.de)||hojeIso();
+ const cat=()=>memoria.categoria||undefined,periodo=(extra={})=>({inicio:de(),fim:ate(),categoria:cat(),...extra});
+ const somar=(iso,n)=>{const d=data(iso);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 
  async function carregar(){
   const v=++versao;raiz.classList.add('bi-carregando');esconder();
@@ -83,34 +96,36 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
 
  function desenharTudo(){
   $('[data-bi-meta]').innerHTML=(D.dias===0?`<b>Hoje até ${esc(hora())}</b> ${esc(vsTxt())}`:`<b>${esc(rng(D.de,D.ate))}</b> ${esc(vsTxt())} · dias completos`)+'. Faixa de ação, Hoje na agenda, Capacidade e Jornada mostram a situação atual.';
-  rAcao();rDia();rKpis();rPerdas();rCap();rJornada();rMotivos();rPicos();rIns();
+  destinos.clear();rAcao();rDia();rKpis();rPerdas();rCap();rJornada();rMotivos();rPicos();rIns();
  }
 
  // ---------------------------------------------------------------- faixa de ação
  function rAcao(){
   const a=D.acoes;
   const itens=[...acoes.map(([rot,v,sub,aoAbrir,alerta],i)=>({rot,v,sub,alerta,go:'f'+i,fn:aoAbrir})),
-   {rot:'Sem aceite há mais de 24 h',v:a.semAceite24h,sub:'instrutor não respondeu',fn:()=>abrir('agenda-global')},
-   {rot:'Aulas de hoje sem presença',v:a.hojeSemPresenca,sub:'presença não registrada',alerta:a.hojeSemPresenca>0,fn:()=>abrir('agenda-global')},
-   {rot:'Fila de antecipação',v:a.horariosComInteressados,sub:a.interessados?pl(a.interessados,'aluno aguardando','alunos aguardando'):'ninguém aguardando',fn:()=>abrir('antecipacao')},
-   {rot:'Documentos de instrutor',v:a.documentosInstrutor,sub:a.documentosVencidos?pl(a.documentosVencidos,'vencido','vencidos'):a.documentosInstrutor?'vencem em até 30 dias':'nenhum vencendo',alerta:a.documentosVencidos>0,fn:()=>abrir('instrutores')},
+   {rot:'Sem aceite há mais de 24 h',v:a.semAceite24h,sub:'instrutor não respondeu',fn:ir('abrirAgendas',{status:'3',inicio:hojeIso(),fim:somar(hojeIso(),30),categoria:cat()})||(()=>abrir('agenda-global'))},
+   {rot:'Aulas de hoje sem presença',v:a.hojeSemPresenca,sub:'presença não registrada',alerta:a.hojeSemPresenca>0,fn:ir('abrirAgendas',{status:'1',inicio:hojeIso(),fim:hojeIso(),horaFim:hora(),categoria:cat()})||(()=>abrir('agenda-global'))},
+   // 15/12/2026 (revisão): a fila são os horários liberados com interessados: a Antecipação já nessa aba (sem a ida, a seção).
+   {rot:'Fila de antecipação',v:a.horariosComInteressados,sub:a.interessados?pl(a.interessados,'aluno aguardando','alunos aguardando'):'ninguém aguardando',
+    fn:ir('abrirAntecipacao',{aba:'liberados'})||(typeof idas.temSecao!=='function'||idas.temSecao('antecipacao')?()=>abrir('antecipacao'):null)},
+   {rot:'Documentos de instrutor',v:a.documentosInstrutor,sub:a.documentosVencidos?pl(a.documentosVencidos,'vencido','vencidos'):a.documentosInstrutor?'vencem em até 30 dias':'nenhum vencendo',alerta:a.documentosVencidos>0,fn:ir('abrirInstrutores',{categoria:cat()})||(()=>abrir('instrutores'))},
    // 06/12/2026 (8.4 do Adriano): os alertas de checklist abertos nos veículos da unidade (ficam até serem resolvidos).
    ...(a.alertasChecklist==null?[]:[{rot:'Alertas de checklist',v:a.alertasChecklist,sub:a.alertasChecklist?pl(a.veiculosComAlerta,'veículo precisa de manutenção','veículos precisam de manutenção'):'nenhum em aberto',alerta:a.alertasChecklist>0,fn:()=>abrir('recursos','[data-op-alertas-checklist]')}])];
   const box=$('[data-bi-acao]');
   box.innerHTML=`<div class="bi-acao-tit"><strong>Precisa de você</strong><span>situação às ${esc(hora())}</span></div><div class="bi-acao-lista">${itens.map((i,k)=>`<button type="button" class="bi-ai${i.alerta?' bi-alerta':''}${i.v?'':' bi-zero'}" data-bi-acao-item="${k}" aria-label="${esc(i.rot+': '+N(i.v)+'. '+i.sub)}"><span class="bi-rot">${esc(i.rot)}</span><span class="bi-num">${i.alerta?ICO.alerta:''}${N(i.v)}</span><span class="bi-sub">${esc(i.sub)}</span><span class="bi-seta" aria-hidden="true">→</span></button>`).join('')}</div>`;
-  box.querySelectorAll('[data-bi-acao-item]').forEach(b=>b.onclick=()=>itens[Number(b.dataset.biAcaoItem)].fn?.());
+  box.querySelectorAll('[data-bi-acao-item]').forEach(b=>{const fn=itens[Number(b.dataset.biAcaoItem)].fn;if(fn){b.onclick=()=>fn();return;}b.disabled=true;b.setAttribute('aria-disabled','true');b.classList.add('bi-sem-ida');});
  }
 
  // ---------------------------------------------------------------- 1: hoje na agenda
  function rDia(){
-  const h=D.hoje,hj=hojeD();
+  const h=D.hoje,hj=hojeD(),hj0=hojeIso();
   const p=[
-   {nome:'Realizadas',v:h.realizadas,cor:'var(--bi-real)',ink:'var(--bi-ink-real)'},
-   {nome:'Faltas',v:h.faltas,cor:'var(--bi-falta)',ink:'var(--bi-ink-falta)'},
-   {nome:'Presença não registrada',v:h.semPresenca,cor:'var(--bi-falta)',hatch:true},
-   {nome:'Confirmadas',v:h.confirmadas,cor:'var(--bi-d-conf)',ink:'var(--bi-ink-conf)',det:'inclui as aulas em andamento'},
-   {nome:'Aguardando aceite',v:h.aguardando,cor:'var(--bi-d-aguard)',ink:'var(--bi-ink-aguard)'},
-   {nome:'Canceladas',v:h.canceladas,cor:'var(--bi-neutral)',ink:'var(--bi-ink-neu)'}];
+   {nome:'Realizadas',st:'5',v:h.realizadas,cor:'var(--bi-real)',ink:'var(--bi-ink-real)'},
+   {nome:'Faltas',st:'6',v:h.faltas,cor:'var(--bi-falta)',ink:'var(--bi-ink-falta)'},
+   {nome:'Presença não registrada',st:'1',ate:true,v:h.semPresenca,cor:'var(--bi-falta)',hatch:true},
+   {nome:'Confirmadas',st:'1',v:h.confirmadas,cor:'var(--bi-d-conf)',ink:'var(--bi-ink-conf)',det:'inclui as aulas em andamento'},
+   {nome:'Aguardando aceite',st:'3',v:h.aguardando,cor:'var(--bi-d-aguard)',ink:'var(--bi-ink-aguard)'},
+   {nome:'Canceladas',st:'2',v:h.canceladas,cor:'var(--bi-neutral)',ink:'var(--bi-ink-neu)'}];
   const total=p.reduce((s,x)=>s+x.v,0),partes=p.filter(x=>x.v>0),pc=v=>total?Math.round(v/total*100):0;
   const ocup=h.ocupacao==null?null:Math.round(h.ocupacao),ant=h.ocupacaoSemanaPassada==null?null:Math.round(h.ocupacaoSemanaPassada);
   const ang=Math.PI*.8,tk=r=>[(95-r*Math.cos(ang)).toFixed(1),(95-r*Math.sin(ang)).toFixed(1)],[x1,y1]=tk(70),[x2,y2]=tk(90);
@@ -118,11 +133,11 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
   $('[data-bi-b1]').innerHTML=`<div class="bi-ch"><div><h2 id="bi-t1">Hoje na agenda</h2><p>${SEM_LONGO[hj.getDay()]}, ${dd(hj)} · situação das ${N(total)} aulas marcadas, às ${esc(hora())}</p></div>${tabBtn('bi-tb1')}</div>
   <div class="bi-dia"><div>
    <div class="bi-dia-tot"><b>${N(total)}</b> aulas · ${esc(pl(h.realizadas,'realizada','realizadas'))} até agora · ${N(h.confirmadas+h.aguardando)} ainda por fazer</div>
-   <div class="bi-segbar" role="group" aria-label="Situação das aulas de hoje">${partes.length?partes.map(x=>`<button type="button" class="bi-sg${x.hatch?' bi-hatch':''}" style="flex:${x.v} 1 0;background:${x.cor};color:${x.ink||'var(--bi-text)'}" data-tip="${tip(pl(x.v,'aula','aulas')+' · '+pc(x.v)+'%',x.nome,x.det,'abre a consulta de agendas')}" data-bi-go="agenda-global" aria-label="${esc(x.nome+': '+pl(x.v,'aula','aulas')+', '+pc(x.v)+'%')}">${x.hatch?'':`<span class="bi-sg-l" aria-hidden="true">${pc(x.v)}%</span>`}</button>`).join(''):'<span class="bi-vazio-bar"></span>'}</div>
+   <div class="bi-segbar" role="group" aria-label="Situação das aulas de hoje">${partes.length?partes.map(x=>`<button type="button" class="bi-sg${x.hatch?' bi-hatch':''}" style="flex:${x.v} 1 0;background:${x.cor};color:${x.ink||'var(--bi-text)'}" data-tip="${tip(pl(x.v,'aula','aulas')+' · '+pc(x.v)+'%',x.nome,x.det,'abre a consulta de agendas')}" data-bi-go="agenda-global"${vai(ir('abrirAgendas',{status:x.st,inicio:hj0,fim:hj0,categoria:cat(),...(x.ate?{horaFim:hora()}:{})}))} aria-label="${esc(x.nome+': '+pl(x.v,'aula','aulas')+', '+pc(x.v)+'%')}">${x.hatch?'':`<span class="bi-sg-l" aria-hidden="true">${pc(x.v)}%</span>`}</button>`).join(''):'<span class="bi-vazio-bar"></span>'}</div>
    <ul class="bi-legenda">${(partes.length?partes:p).map(x=>`<li><span class="bi-sw${x.hatch?' bi-hatch':''}" style="${x.hatch?'':'background:'+x.cor}"></span>${esc(x.nome)}</li>`).join('')}</ul>
    ${tabWrap('bi-tb1',`<table class="bi-tbl"><thead><tr><th>Situação</th><th>Aulas</th><th>%</th></tr></thead><tbody>${p.map(x=>`<tr><td>${esc(x.nome)}</td><td>${N(x.v)}</td><td>${pc(x.v)}%</td></tr>`).join('')}<tr><td><b>Total</b></td><td><b>${N(total)}</b></td><td>${total?'100%':'—'}</td></tr></tbody></table>`)}
   </div>
-  <div class="bi-ocup" tabindex="0" data-tip="${tip(ocup==null?'Sem horários na grade hoje':ocup+'% da grade ocupada',N(total-h.canceladas)+' aulas ativas ÷ '+N(h.grade)+' horários da grade','meta: 80%',ant==null?'':vsSem+': '+ant+'%')}" aria-label="${esc('Ocupação hoje: '+(ocup==null?'sem horários':ocup+'%')+', meta 80%')}">
+  <div class="bi-ocup" tabindex="0"${idas.abrirOcupacaoPorHora?` role="link" data-bi-go="relatorios"${vai(ir('abrirOcupacaoPorHora',{inicio:hj0,fim:hj0,categoria:CAT[memoria.categoria]}))}`:''} data-tip="${tip(ocup==null?'Sem horários na grade hoje':ocup+'% da grade ocupada',N(total-h.canceladas)+' aulas ativas ÷ '+N(h.grade)+' horários da grade','meta: 80%',ant==null?'':vsSem+': '+ant+'%')}" aria-label="${esc('Ocupação hoje: '+(ocup==null?'sem horários':ocup+'%')+', meta 80%')}">
    <div class="bi-gauge" aria-hidden="true"><svg viewBox="0 0 190 104"><path d="M15 95 A80 80 0 0 1 175 95" fill="none" stroke="var(--bi-track)" stroke-width="8" stroke-linecap="round" pathLength="100"/>${ocup?`<path d="M15 95 A80 80 0 0 1 175 95" fill="none" stroke="var(--bi-accent)" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.min(100,ocup)} 100"/>`:''}<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--bi-text)" stroke-width="2" stroke-linecap="round"/></svg><div class="bi-v">${ocup==null?'—':ocup+'%'}</div></div>
    <div class="bi-lbl">Ocupação hoje · meta 80%</div><div class="bi-def">aulas ativas ÷ horários da grade</div>
    ${delta(ocup!=null&&ant!=null?ocup-ant:null,' p.p.',true,'vs '+vsSem)}
@@ -144,17 +159,17 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
   const k=kpis(D.atual),p=kpis(D.anterior),vs=vsTxt(),W=D.semanas.map(s=>({...s,...kpis(s.kpis)})),sp=key=>W.map(x=>x[key]);
   const faixa=key=>{const v=sp(key).filter(x=>x!=null);return v.length?'últimas 12 semanas: '+N(Math.min(...v))+' a '+N(Math.max(...v)):'';};
   const pz=k.canc-k.fora;
-  const kpi=o=>`<div class="bi-kpi" role="link" tabindex="0" data-bi-go="relatorios" aria-label="${esc(o.aria)}" data-tip="${tip(...o.tip)}"><div class="bi-k-rot">${esc(o.rot)}</div><div class="bi-k-v">${o.v}</div>${o.d}${o.nt||''}${o.sp}</div>`;
+  const kpi=o=>`<div class="bi-kpi" role="link" tabindex="0" data-bi-go="${o.go||'relatorios'}"${vai(o.ida)} aria-label="${esc(o.aria)}" data-tip="${tip(...o.tip)}"><div class="bi-k-rot">${esc(o.rot)}</div><div class="bi-k-v">${o.v}</div>${o.d}${o.nt||''}${o.sp}</div>`;
   const c1=[
-   {rot:'Aulas realizadas',v:N(k.real),d:delta(pct(k.real,p.real),'%',true,vs,true),sp:spark(sp('real')),aria:'Aulas realizadas: '+N(k.real),tip:[N(k.real)+' aulas realizadas',rotPer(),faixa('real')]},
-   {rot:'Taxa de faltas',v:P1(k.tx)+'<small>%</small>',d:delta(k.tx-p.tx,' p.p.',false,vs,true),sp:spark(sp('tx')),aria:'Taxa de faltas: '+P1(k.tx)+'%',tip:[P1(k.tx)+'% de faltas','faltas ÷ (realizadas + faltas)',rotPer()]},
-   {rot:'Cancelamentos',v:N(k.canc),d:delta(pct(k.canc,p.canc),'%',false,vs,true),nt:`<div class="bi-k-nt">${N(pz)} no prazo · <b>${N(k.fora)} fora do prazo</b></div>`,sp:spark(sp('canc')),aria:'Cancelamentos: '+N(k.canc)+', '+N(k.fora)+' fora do prazo',tip:[pl(k.canc,'cancelamento','cancelamentos'),N(pz)+' dentro do prazo',N(k.fora)+' fora do prazo (48 h úteis)']},
-   {rot:'Ocupação da grade',v:k.ocup==null?'—':Math.round(k.ocup)+'<small>%</small>',d:delta(k.ocup!=null&&p.ocup!=null?k.ocup-p.ocup:null,' p.p.',true,vs,true),nt:'<div class="bi-k-nt">meta 80% · aulas ativas ÷ horários</div>',sp:spark(sp('ocup'),80),aria:'Ocupação da grade: '+(k.ocup==null?'sem horários':Math.round(k.ocup)+'%')+', meta 80%',tip:[k.ocup==null?'Sem horários na grade':Math.round(k.ocup)+'% da grade ocupada','aulas ativas ÷ horários da grade','meta: 80% · linha tracejada']}];
+   {rot:'Aulas realizadas',ida:ir('abrirRelatorio',periodo({tipo:'aulas',status:'5'})),v:N(k.real),d:delta(pct(k.real,p.real),'%',true,vs,true),sp:spark(sp('real')),aria:'Aulas realizadas: '+N(k.real),tip:[N(k.real)+' aulas realizadas',rotPer(),faixa('real')]},
+   {rot:'Taxa de faltas',ida:ir('abrirRelatorio',periodo({tipo:'frequencia'})),v:P1(k.tx)+'<small>%</small>',d:delta(k.tx-p.tx,' p.p.',false,vs,true),sp:spark(sp('tx')),aria:'Taxa de faltas: '+P1(k.tx)+'%',tip:[P1(k.tx)+'% de faltas','faltas ÷ (realizadas + faltas)',rotPer()]},
+   {rot:'Cancelamentos',ida:ir('abrirRelatorio',periodo({tipo:'cancelamentos'})),v:N(k.canc),d:delta(pct(k.canc,p.canc),'%',false,vs,true),nt:`<div class="bi-k-nt">${N(pz)} no prazo · <b>${N(k.fora)} fora do prazo</b></div>`,sp:spark(sp('canc')),aria:'Cancelamentos: '+N(k.canc)+', '+N(k.fora)+' fora do prazo',tip:[pl(k.canc,'cancelamento','cancelamentos'),N(pz)+' dentro do prazo',N(k.fora)+' fora do prazo (48 h úteis)']},
+   {rot:'Ocupação da grade',ida:ir('abrirOcupacaoPorHora',{inicio:de(),fim:ate(),categoria:CAT[memoria.categoria]}),v:k.ocup==null?'—':Math.round(k.ocup)+'<small>%</small>',d:delta(k.ocup!=null&&p.ocup!=null?k.ocup-p.ocup:null,' p.p.',true,vs,true),nt:'<div class="bi-k-nt">meta 80% · aulas ativas ÷ horários</div>',sp:spark(sp('ocup'),80),aria:'Ocupação da grade: '+(k.ocup==null?'sem horários':Math.round(k.ocup)+'%')+', meta 80%',tip:[k.ocup==null?'Sem horários na grade':Math.round(k.ocup)+'% da grade ocupada','aulas ativas ÷ horários da grade','meta: 80% · linha tracejada']}];
   const c2=[
-   {rot:'Novos alunos',v:N(k.novos),d:delta(pct(k.novos,p.novos),'%',true,vs,true),sp:spark(sp('novos')),aria:'Novos alunos: '+N(k.novos),tip:[pl(k.novos,'novo aluno','novos alunos'),'matrículas na unidade',faixa('novos')]},
-   {rot:'Habilitados',v:N(k.hab),d:delta(k.hab-p.hab,'',true,vs),sp:spark(sp('hab')),aria:'Habilitados: '+N(k.hab),tip:[pl(k.hab,'aluno habilitado','alunos habilitados'),'aprovados na prova prática',faixa('hab')]},
-   {rot:'Aprovação na prova prática',v:k.aprov==null?'—':P1(k.aprov)+'<small>%</small>',d:delta(k.aprov!=null&&p.aprov!=null?k.aprov-p.aprov:null,' p.p.',true,vs,true),nt:'<div class="bi-k-nt">na 1ª tentativa</div>',sp:spark(sp('aprov')),aria:'Aprovação na prova prática, 1ª tentativa: '+(k.aprov==null?'sem provas':P1(k.aprov)+'%'),tip:[k.aprov==null?'Sem provas no período':P1(k.aprov)+'% aprovados','aprovados na 1ª tentativa ÷ alunos que fizeram a 1ª prova']},
-   {rot:'Tempo até habilitar',v:k.tmed==null?'—':N(k.tmed)+'<small> dias</small>',d:delta(k.tmed!=null&&p.tmed!=null?k.tmed-p.tmed:null,' dias',false,vs),nt:'<div class="bi-k-nt">média, do contrato à aprovação</div>',sp:spark(sp('tmed')),aria:'Tempo médio até habilitar: '+(k.tmed==null?'sem habilitados':N(k.tmed)+' dias'),tip:[k.tmed==null?'Sem habilitados no período':N(k.tmed)+' dias em média','do contrato até a aprovação na prova prática']}];
+   {rot:'Novos alunos',go:'alunos',ida:ir('abrirAlunos',{cadastradoDe:de(),cadastradoAte:ate(),categoria:CAT[memoria.categoria],rotulo:'Novos alunos'}),v:N(k.novos),d:delta(pct(k.novos,p.novos),'%',true,vs,true),sp:spark(sp('novos')),aria:'Novos alunos: '+N(k.novos),tip:[pl(k.novos,'novo aluno','novos alunos'),'matrículas na unidade',faixa('novos')]},
+   {rot:'Habilitados',go:'alunos',ida:ir('abrirAlunos',{etapa:'Habilitado',categoria:CAT[memoria.categoria],rotulo:'Habilitados'}),v:N(k.hab),d:delta(k.hab-p.hab,'',true,vs),sp:spark(sp('hab')),aria:'Habilitados: '+N(k.hab),tip:[pl(k.hab,'aluno habilitado','alunos habilitados'),'aprovados na prova prática',faixa('hab')]},
+   {rot:'Aprovação na prova prática',go:'provas',ida:ir('abrirProvas',{visao:'historico',periodo:String([30,90,180,365].find(x=>x>=Math.max(1,D.dias))||365)}),v:k.aprov==null?'—':P1(k.aprov)+'<small>%</small>',d:delta(k.aprov!=null&&p.aprov!=null?k.aprov-p.aprov:null,' p.p.',true,vs,true),nt:'<div class="bi-k-nt">na 1ª tentativa</div>',sp:spark(sp('aprov')),aria:'Aprovação na prova prática, 1ª tentativa: '+(k.aprov==null?'sem provas':P1(k.aprov)+'%'),tip:[k.aprov==null?'Sem provas no período':P1(k.aprov)+'% aprovados','aprovados na 1ª tentativa ÷ alunos que fizeram a 1ª prova']},
+   {rot:'Tempo até habilitar',go:'alunos',ida:ir('abrirAlunos',{etapa:'Habilitado',categoria:CAT[memoria.categoria],rotulo:'Habilitados'}),v:k.tmed==null?'—':N(k.tmed)+'<small> dias</small>',d:delta(k.tmed!=null&&p.tmed!=null?k.tmed-p.tmed:null,' dias',false,vs),nt:'<div class="bi-k-nt">média, do contrato à aprovação</div>',sp:spark(sp('tmed')),aria:'Tempo médio até habilitar: '+(k.tmed==null?'sem habilitados':N(k.tmed)+' dias'),tip:[k.tmed==null?'Sem habilitados no período':N(k.tmed)+' dias em média','do contrato até a aprovação na prova prática']}];
   const nd=(v,f)=>v==null?'—':f(v);
   $('[data-bi-b2]').innerHTML=`<div class="bi-ch"><div><h2 id="bi-t2">Indicadores do período</h2><p>${esc(rotPer())} ${esc(vs)}. Minigráficos: últimas 12 semanas completas.</p></div>${tabBtn('bi-tb2')}</div>
   <div class="bi-kgrp">Aulas</div><div class="bi-kpis">${c1.map(kpi).join('')}</div>
@@ -166,13 +181,13 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
  const SER=[{k:'faltas',nome:'Falta',cor:'var(--bi-falta)'},{k:'canceladasForaPrazo',nome:'Cancelada fora do prazo',cor:'var(--bi-danger)'},{k:'canceladasNoPrazo',nome:'Cancelada no prazo',cor:'var(--bi-neutral)'}];
  function colunas(largura){
   const somar=(l,extra)=>({...extra,marcadas:0,realizadas:0,faltas:0,canceladasForaPrazo:0,canceladasNoPrazo:0,...l.reduce((a,x)=>{for(const c of ['marcadas','realizadas','faltas','canceladasForaPrazo','canceladasNoPrazo'])a[c]=(a[c]||0)+x[c];return a;},{})});
-  if(D.dias===0){const agora=Number(hora().slice(0,2));return {un:'por horário',cab:'Horário',cols:D.perdas.map(x=>somar([x],{rot:hh(x.hora),lab:'hoje '+hh(x.hora),parc:x.hora>=agora}))};}
-  if(D.dias===7)return {un:'por dia',cab:'Dia',cols:D.perdas.filter(x=>data(x.data).getDay()!==0).map(x=>{const d=data(x.data);return somar([x],{rot:SEM[d.getDay()]+' '+String(d.getDate()).padStart(2,'0'),lab:SEM[d.getDay()]+' '+dd(d),parc:false});})};
+  if(D.dias===0){const agora=Number(hora().slice(0,2));return {un:'por horário',cab:'Horário',cols:D.perdas.map(x=>somar([x],{rot:hh(x.hora),lab:'hoje '+hh(x.hora),parc:x.hora>=agora,de:hojeIso(),ate:hojeIso(),hora:x.hora}))};}
+  if(D.dias===7)return {un:'por dia',cab:'Dia',cols:D.perdas.filter(x=>data(x.data).getDay()!==0).map(x=>{const d=data(x.data);return somar([x],{rot:SEM[d.getDay()]+' '+String(d.getDate()).padStart(2,'0'),lab:SEM[d.getDay()]+' '+dd(d),parc:false,de:dia(x.data),ate:dia(x.data)});})};
   const porMes=D.dias===90&&largura<480,grupos=[];
   for(const x of D.perdas){const d=data(x.data),chave=porMes?d.getFullYear()*12+d.getMonth():Math.floor(Math.round((d-new Date(2020,0,6))/864e5)/7);let g=grupos[grupos.length-1];if(!g||g.chave!==chave){g={chave,itens:[]};grupos.push(g);}g.itens.push(x);}
   return {un:porMes?'por mês':'por semana',cab:porMes?'Mês':'Semana',cols:grupos.map(g=>{const i=data(g.itens[0].data),f=data(g.itens[g.itens.length-1].data);
    const parc=porMes?(i.getDate()!==1||f.getDate()!==new Date(f.getFullYear(),f.getMonth()+1,0).getDate()):g.itens.length<7;
-   return somar(g.itens,{rot:porMes?MES[i.getMonth()]:dd(i),lab:dd(i)+'–'+dd(f),parc});})};
+   return somar(g.itens,{rot:porMes?MES[i.getMonth()]:dd(i),lab:dd(i)+'–'+dd(f),parc,de:dia(g.itens[0].data),ate:dia(g.itens[g.itens.length-1].data)});})};
  }
  function rPerdas(){
   $('[data-bi-b3]').innerHTML=`<div class="bi-ch"><div><h2 id="bi-t3">Aulas perdidas <span data-bi-t3u></span></h2><p>Faltas e cancelamentos, por tipo. Percentual = perdidas ÷ aulas marcadas.</p></div>${tabBtn('bi-tb3')}</div>
@@ -201,7 +216,7 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
    if(i%passo===0)s+=`<text class="bi-ax" x="${cx}" y="${H-pb+16}" text-anchor="middle">${esc(w.rot)}</text>`;
    if(w.parc&&D.dias!==0&&i%passo===0)s+=`<text class="bi-ax" x="${cx}" y="${H-pb+29}" text-anchor="middle">parcial</text>`;
    if(i===ia){const ax=Math.max(pl_+50,Math.min(cx,W-pr-50));s+=`<text class="bi-ann" x="${ax}" y="${y(per(w))-8}" text-anchor="middle">${P1(taxa(w))}% das marcadas</text>`;}
-   s+=`<rect class="bi-hit" role="link" x="${pl_+band*i}" y="${pt}" width="${band}" height="${ph}" tabindex="0" data-bi-go="agenda-global" data-tip="${tip(pl(per(w),'aula perdida','aulas perdidas')+' · '+P1(taxa(w))+'%',labP,'de '+pl(w.marcadas,'aula marcada','aulas marcadas'),pl(w.faltas,'falta','faltas'),N(w.canceladasForaPrazo)+' canceladas fora do prazo',N(w.canceladasNoPrazo)+' canceladas no prazo')}" aria-label="${esc(labP+': '+pl(per(w),'aula perdida','aulas perdidas')+' de '+N(w.marcadas))}"/>`;
+   s+=`<rect class="bi-hit" role="link" x="${pl_+band*i}" y="${pt}" width="${band}" height="${ph}" tabindex="0" data-bi-go="agenda-global"${vai(ir('abrirRelatorio',{tipo:'cancelamentos',inicio:w.de,fim:w.ate,categoria:cat(),...(w.hora!=null?{horaInicio:String(w.hora).padStart(2,'0')+':00',horaFim:String(w.hora).padStart(2,'0')+':59'}:{})}))} data-tip="${tip(pl(per(w),'aula perdida','aulas perdidas')+' · '+P1(taxa(w))+'%',labP,'de '+pl(w.marcadas,'aula marcada','aulas marcadas'),pl(w.faltas,'falta','faltas'),N(w.canceladasForaPrazo)+' canceladas fora do prazo',N(w.canceladasNoPrazo)+' canceladas no prazo')}" aria-label="${esc(labP+': '+pl(per(w),'aula perdida','aulas perdidas')+' de '+N(w.marcadas))}"/>`;
   });
   el.innerHTML=s+'</svg>';
   $('[data-bi-tb3h]').innerHTML=tabWrap('bi-tb3',`<table class="bi-tbl"><thead><tr><th>${cab}</th><th>Marcadas</th><th>Realizadas</th><th>Faltas</th><th>Fora do prazo</th><th>No prazo</th><th>Perdidas (%)</th></tr></thead><tbody>${cols.map(w=>`<tr><td>${esc(w.lab)}${w.parc?' (parcial)':''}</td><td>${N(w.marcadas)}</td><td>${N(w.realizadas)}</td><td>${N(w.faltas)}</td><td>${N(w.canceladasForaPrazo)}</td><td>${N(w.canceladasNoPrazo)}</td><td>${P1(taxa(w))}</td></tr>`).join('')}</tbody></table>`);
@@ -214,7 +229,7 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
   const filaCel=r=>`<span class="${r.fila>21?'bi-fila-alta':''}">${esc(filaTxt(r))}</span>`;
   const meter=r=>`<div class="bi-meter"><div class="bi-trk"><div class="bi-fil${gg(r)?' bi-gg':''}" style="width:${Math.min(100,r.ocup)}%"></div><i class="bi-mt" style="left:80%"></i></div><span class="bi-pc">${r.ocup}%</span></div>`;
   const tipR=r=>tip(r.ocup+'% ocupado nos próx. 14 dias',r.nome+' · '+pl(r.veiculos,'veículo ativo','veículos ativos'),N(r.agendadas)+' de '+N(r.horarios)+' horários agendados',pl(r.naoAgendadas,'aula comprada e não agendada','aulas compradas e não agendadas'),'fila: '+filaTxt(r)+' ('+P1(Math.max(0,r.livre))+' horários livres por dia)');
-  const par=(r,t)=>`<button type="button" class="bi-lnk" data-bi-go="alunos">${esc(t)}</button>`;
+  const par=(r,t)=>`<button type="button" class="bi-lnk" data-bi-go="alunos"${vai(ir('abrirAlunos',{agendamento:'Parado',aulas:'Com saldo para agendar',categoria:CAT[r.categoria],rotulo:'Parados'}))}>${esc(t)}</button>`;
   $('[data-bi-b4]').innerHTML=`<div class="bi-ch"><div><h2 id="bi-t4">Capacidade × demanda</h2><p>Próximos 14 dias, por categoria. Fila = aulas compradas não agendadas ÷ horários livres por dia.</p></div></div>
   ${l.length?`<div class="bi-so-largo"><table class="bi-cap-t"><thead><tr><th>Categoria</th><th class="bi-n">Veículos</th><th>Ocupação</th><th class="bi-n">Não agendadas</th><th class="bi-n">Fila</th><th class="bi-n">Parados</th></tr></thead><tbody>
   ${l.map(r=>`<tr tabindex="0" data-tip="${tipR(r)}"><td><b>${esc(r.nome)}</b>${gg(r)?' '+selo('warn','gargalo',ICO.alerta):''}</td><td class="bi-n">${N(r.veiculos)}</td><td style="min-width:120px">${meter(r)}</td><td class="bi-n">${N(r.naoAgendadas)}</td><td class="bi-n">${filaCel(r)}</td><td class="bi-n">${par(r,N(r.parados))}</td></tr>`).join('')}</tbody></table></div>
@@ -224,17 +239,17 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
 
  // ---------------------------------------------------------------- 5: jornada
  function rJornada(){
-  const j=D.jornada,et=[{nome:'Cadastro',v:j.cadastro,det:'cadastro a validar ou matrícula pendente'},{nome:'Exames',v:j.exames,det:'médico e psicológico'},{nome:'Teórica',v:j.teorica,det:'prova teórica'},{nome:'Aulas práticas',v:j.praticas,par:Math.min(j.parados,j.praticas)},{nome:'Prova prática',v:j.provaPratica,det:'solicitada ou agendada'}];
+  const j=D.jornada,et=[{nome:'Cadastro',filtro:{status:'Incompleto'},v:j.cadastro,det:'cadastro a validar ou matrícula pendente'},{nome:'Exames',filtro:{etapa:'Exames médicos'},v:j.exames,det:'médico e psicológico'},{nome:'Teórica',filtro:{etapa:'Prova teórica'},v:j.teorica,det:'prova teórica'},{nome:'Aulas práticas',filtro:{etapa:'Aulas práticas'},v:j.praticas,par:Math.min(j.parados,j.praticas)},{nome:'Prova prática',filtro:{etapa:'Prova prática'},v:j.provaPratica,det:'solicitada ou agendada'}];
   const total=et.reduce((a,b)=>a+b.v,0),mx=Math.max(1,...et.map(e=>e.v)),pc=v=>total?Math.round(v/total*100):0;
   $('[data-bi-b5]').innerHTML=`<div class="bi-ch"><div><h2 id="bi-t5">Jornada dos alunos</h2><p>${esc(pl(total,'aluno em formação','alunos em formação'))}, por etapa atual. Habilitados saem da jornada e contam nos indicadores.</p></div>${tabBtn('bi-tb5')}</div>
   <ul class="bi-legenda"><li><span class="bi-sw" style="background:var(--bi-accent)"></span>Na etapa</li><li><span class="bi-sw" style="background:var(--bi-falta)"></span>Parados: aulas disponíveis e nenhuma agendada</li></ul>
   <div class="bi-hb">${et.map(e=>{const w=e.v/mx*100,inner=e.par!==undefined&&e.v?`<i style="width:${(e.v-e.par)/e.v*w}%;background:var(--bi-accent)"></i><i style="width:${e.par/e.v*w}%;background:var(--bi-falta)"></i>`:`<i style="width:${w}%;background:var(--bi-accent)"></i>`;
    const t=e.par!==undefined?tip(pl(e.v,'aluno','alunos')+' · '+pc(e.v)+'%',e.nome,pl(e.par,'parado','parados')):tip(pl(e.v,'aluno','alunos')+' · '+pc(e.v)+'%',e.nome,e.det);
-   return `<span class="bi-nm">${esc(e.nome)}${e.par!==undefined?`<small>${esc(pl(e.par,'parado','parados'))}</small>`:''}</span><button type="button" class="bi-trkb" data-bi-go="alunos" data-tip="${t}" aria-label="${esc(e.nome+': '+pl(e.v,'aluno','alunos')+', '+pc(e.v)+'%')}"><span class="bi-bar">${inner}</span></button><span class="bi-vl"><b>${N(e.v)}</b> · ${pc(e.v)}%</span>`;}).join('')}</div>
+   return `<span class="bi-nm">${esc(e.nome)}${e.par!==undefined?`<small>${esc(pl(e.par,'parado','parados'))}</small>`:''}</span><button type="button" class="bi-trkb" data-bi-go="alunos"${vai(ir('abrirAlunos',{...e.filtro,categoria:CAT[memoria.categoria],rotulo:e.nome}))} data-tip="${t}" aria-label="${esc(e.nome+': '+pl(e.v,'aluno','alunos')+', '+pc(e.v)+'%')}"><span class="bi-bar">${inner}</span></button><span class="bi-vl"><b>${N(e.v)}</b> · ${pc(e.v)}%</span>`;}).join('')}</div>
   ${tabWrap('bi-tb5',`<table class="bi-tbl"><thead><tr><th>Etapa</th><th>Alunos</th><th>%</th></tr></thead><tbody>${et.map(e=>`<tr><td>${esc(e.nome)}</td><td>${N(e.v)}</td><td>${pc(e.v)}%</td></tr>`).join('')}</tbody></table>`)}
   <div class="bi-sep"></div>
   <div class="bi-sub-t">Parados com mais aulas disponíveis <span>${esc(pl(j.parados,'parado','parados'))} no total</span></div>
-  ${j.maisParados.length?`<table class="bi-par-l"><thead><tr><th>Aluno</th><th>Cat.</th><th class="bi-n">Disponíveis</th><th class="bi-n">Sem aula há</th></tr></thead><tbody>${j.maisParados.map((p,i)=>`<tr class="${i>2?'bi-mob-off':''}"><td><button type="button" class="bi-cel" data-bi-go="alunos">${esc(p.nome)}</button></td><td>${esc(CAT[p.categoria]||'')}</td><td class="bi-n">${N(p.disponiveis)}</td><td class="bi-n">${p.diasSemAula==null?'sem aula':esc(pl(p.diasSemAula,'dia','dias'))}</td></tr>`).join('')}</tbody></table>`:'<p class="bi-nota">Nenhum aluno parado nesta seleção.</p>'}`;
+  ${j.maisParados.length?`<table class="bi-par-l"><thead><tr><th>Aluno</th><th>Cat.</th><th class="bi-n">Disponíveis</th><th class="bi-n">Sem aula há</th></tr></thead><tbody>${j.maisParados.map((p,i)=>`<tr class="${i>2?'bi-mob-off':''}"><td><button type="button" class="bi-cel" data-bi-go="alunos"${vai(p.alunoId!=null?ir('abrirFicha',p.alunoId,'creditos'):ir('abrirAlunos',{busca:p.nome,rotulo:p.nome}))}>${esc(p.nome)}</button></td><td>${esc(CAT[p.categoria]||'')}</td><td class="bi-n">${N(p.disponiveis)}</td><td class="bi-n">${p.diasSemAula==null?'sem aula':esc(pl(p.diasSemAula,'dia','dias'))}</td></tr>`).join('')}</tbody></table>`:'<p class="bi-nota">Nenhum aluno parado nesta seleção.</p>'}`;
  }
 
  // ---------------------------------------------------------------- 6: motivos
@@ -245,9 +260,9 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
   const cor=m=>m.autoescola?'var(--bi-accent)':outros.includes(m)?'var(--bi-neutral-2)':'var(--bi-neutral)';
   const quem=m=>m.autoescola?'motivo da autoescola':m.motivo===13?'antecipação pedida pelo aluno':outros.includes(m)?'outros motivos':'motivo do aluno';
   $('[data-bi-b6]').innerHTML=`<div class="bi-ch"><div><h2 id="bi-t6">Motivos de cancelamento</h2><p>${esc(pl(total,'cancelamento','cancelamentos'))} ${D.dias===0?'de aulas de hoje':'no período'}, por motivo informado.</p></div>${tabBtn('bi-tb6')}</div>
-  ${total?`<div class="bi-dest" tabindex="0" data-tip="${tip(pEsc+'% dependem da autoescola',N(nEsc)+' de '+pl(total,'cancelamento','cancelamentos'),da.map(x=>x.descricao+': '+N(x.total)).join(' · '),N(foEsc)+' deles fora do prazo')}"><span class="bi-dr">Depende da autoescola</span><span class="bi-dv">${pEsc}%</span><span class="bi-dd">${N(nEsc)} de ${N(total)} · ausência do instrutor, manutenção do veículo e agendamento de prova</span></div>
+  ${total?`<div class="bi-dest" tabindex="0"${idas.abrirRelatorio?` role="link" data-bi-go="relatorios"${vai(ir('abrirRelatorio',periodo({tipo:'motivos'})))}`:''} data-tip="${tip(pEsc+'% dependem da autoescola',N(nEsc)+' de '+pl(total,'cancelamento','cancelamentos'),da.map(x=>x.descricao+': '+N(x.total)).join(' · '),N(foEsc)+' deles fora do prazo')}"><span class="bi-dr">Depende da autoescola</span><span class="bi-dv">${pEsc}%</span><span class="bi-dd">${N(nEsc)} de ${N(total)} · ausência do instrutor, manutenção do veículo e agendamento de prova</span></div>
   <ul class="bi-legenda"><li><span class="bi-sw" style="background:var(--bi-accent)"></span>Motivo da autoescola</li><li><span class="bi-sw" style="background:var(--bi-neutral)"></span>Motivo do aluno ou antecipação</li><li><span class="bi-sw" style="background:var(--bi-neutral-2)"></span>Outros</li></ul>
-  <div class="bi-hb">${l.map(x=>`<span class="bi-nm">${esc(x.descricao)}</span><button type="button" class="bi-trkb" data-bi-go="relatorios" data-tip="${tip(N(x.total)+' · '+pc(x.total)+'%',x.descricao,quem(x),N(x.foraPrazo)+' fora do prazo')}" aria-label="${esc(x.descricao+': '+N(x.total)+', '+pc(x.total)+'%')}"><span class="bi-bar"><i style="width:${x.total/mx*100}%;background:${cor(x)}"></i></span></button><span class="bi-vl"><b>${N(x.total)}</b> · ${pc(x.total)}%</span>`).join('')}</div>
+  <div class="bi-hb">${l.map(x=>`<span class="bi-nm">${esc(x.descricao)}</span><button type="button" class="bi-trkb" data-bi-go="relatorios"${vai(ir('abrirRelatorio',periodo({tipo:'motivos'})))} data-tip="${tip(N(x.total)+' · '+pc(x.total)+'%',x.descricao,quem(x),N(x.foraPrazo)+' fora do prazo')}" aria-label="${esc(x.descricao+': '+N(x.total)+', '+pc(x.total)+'%')}"><span class="bi-bar"><i style="width:${x.total/mx*100}%;background:${cor(x)}"></i></span></button><span class="bi-vl"><b>${N(x.total)}</b> · ${pc(x.total)}%</span>`).join('')}</div>
   <div class="bi-sep"></div><div class="bi-sub-t">Quem registrou o cancelamento</div>
   <ul class="bi-quem">${D.origens.map(o=>`<li>${esc(o.descricao)} <b>${N(o.total)}</b></li>`).join('')}</ul>`:'<p class="bi-vazio">Nenhum cancelamento nesta seleção.</p>'}
   ${tabWrap('bi-tb6',`<table class="bi-tbl"><thead><tr><th>Motivo</th><th>Origem</th><th>Qtd.</th><th>%</th><th>Fora do prazo</th></tr></thead><tbody>${l.map(x=>`<tr><td>${esc(x.descricao)}</td><td>${esc(quem(x))}</td><td>${N(x.total)}</td><td>${pc(x.total)}%</td><td>${N(x.foraPrazo)}</td></tr>`).join('')}</tbody></table>`)}`;
@@ -271,7 +286,7 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
   if(!g.horas.length){el.innerHTML='<p class="bi-vazio">Sem aulas no período.</p>';return;}
   const all=g.rows.flatMap(r=>r.cells.map(x=>({...x,w:r.w}))),vs=all.map(x=>x.v),mn=Math.min(...vs),mx=Math.max(...vs),ord=[...all].sort((a,b)=>b.v-a.v);
   const top=new Set(ord.slice(0,3).filter(x=>x.v>0).map(x=>x.w+'-'+x.h)),bin=v=>mx===mn?3:Math.min(6,Math.floor((v-mn)/(mx-mn)*6)+1);
-  const cel=(x,w)=>{const b=bin(x.v),k=w+'-'+x.h;return `<div class="bi-c" role="link" style="background:var(--bi-h${b});color:var(--bi-hi${b})" tabindex="0" data-bi-go="agenda-global" data-tip="${tip(SEM[w]+' '+hh(x.h)+' · '+pl(x.v,'aula','aulas'),top.has(k)?'entre os 3 mais cheios':'')}" aria-label="${esc(SEM[w]+' '+hh(x.h)+': '+pl(x.v,'aula','aulas'))}">${top.has(k)?N(x.v):''}</div>`;};
+  const cel=(x,w)=>{const b=bin(x.v),k=w+'-'+x.h;return `<div class="bi-c" role="link" style="background:var(--bi-h${b});color:var(--bi-hi${b})" tabindex="0" data-bi-go="agenda-global"${vai(ir('abrirAgendas',periodo({horaInicio:String(x.h).padStart(2,'0')+':00',horaFim:String(x.h).padStart(2,'0')+':59'})))} data-tip="${tip(SEM[w]+' '+hh(x.h)+' · '+pl(x.v,'aula','aulas'),top.has(k)?'entre os 3 mais cheios':'')}" aria-label="${esc(SEM[w]+' '+hh(x.h)+': '+pl(x.v,'aula','aulas'))}">${top.has(k)?N(x.v):''}</div>`;};
   let h='';
   if(el.clientWidth>=40+g.horas.length*34){h=`<div class="bi-hm" style="grid-template-columns:34px repeat(${g.horas.length},minmax(0,1fr))"><div></div>${g.horas.map(x=>`<div class="bi-hd">${hh(x)}</div>`).join('')}`;g.rows.forEach(r=>{h+=`<div class="bi-dl">${SEM[r.w]}</div>`+r.cells.map(x=>cel(x,r.w)).join('');});}
   else{h=`<div class="bi-hm" style="grid-template-columns:36px repeat(${g.dias.length},minmax(0,1fr))"><div></div>${g.dias.map(w=>`<div class="bi-hd">${SEM[w]}</div>`).join('')}`;g.horas.forEach((x,i)=>{h+=`<div class="bi-dl">${hh(x)}</div>`+g.rows.map(r=>cel(r.cells[i],r.w)).join('');});}
@@ -289,7 +304,8 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
   const sit=r=>r.situacao?selo(r.situacaoCritica?'danger':'warn',r.situacao,/^Bloq|^Desat/.test(r.situacao)?ICO.bloq:null):'<span aria-label="sem pendência" style="color:var(--bi-muted)">—</span>';
   const th=(key,t,cls)=>{const a=k===key;return `<th class="${cls||''}"${a?` aria-sort="${d<0?'descending':'ascending'}"`:''}><button type="button" data-bi-ord="${key}">${t}${a?(d<0?' ↓':' ↑'):''}</button></th>`;};
   const rb=r=>`<div class="bi-rb"><i style="width:${r.realizadas/mx*70}%"></i><span>${N(r.realizadas)}</span></div>`;
-  const nome=r=>`<button type="button" class="bi-cel" data-bi-go="instrutores">${esc(r.nome)}</button>`;
+  const ficha=r=>r.id!=null?ir('abrirFichaInstrutor',r.id,{bloco:'desempenho',inicio:de(),fim:ate()}):null;
+  const nome=r=>`<button type="button" class="bi-cel" data-bi-go="instrutores"${vai(ficha(r))}>${esc(r.nome)}</button>`;
   const fx=D.dias===0?'Faltas de alunos hoje (%)':'Faltas de alunos (%)',f=D.frota;
   const frota=`Frota${memoria.categoria?' '+CAT[memoria.categoria]:''}: <b>${esc(pl(f.total,'veículo','veículos'))}</b> · ${esc(pl(f.disponiveis,'disponível hoje','disponíveis hoje'))}`+(f.fora.length?' · '+esc(f.fora.length>3?pl(f.fora.length,'fora de operação','fora de operação'):f.fora.map(v=>v.placa+' ('+v.situacao.toLowerCase()+')').join(', ')):'');
   $('[data-bi-b8]').innerHTML=`<div class="bi-ch"><div><h2 id="bi-t8">Instrutores e frota</h2><p>Aulas realizadas ${D.dias===0?'hoje até '+esc(hora()):'no período'}, faltas dos alunos e recusas de aula · ${all.length>10?'10 de '+N(all.length):esc(pl(all.length,'instrutor','instrutores'))}</p></div></div>
@@ -297,8 +313,8 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
   ${lista.map(r=>`<tr><td>${nome(r)}</td><td style="min-width:110px">${rb(r)}</td><td class="bi-n">${P1(r.tx)}</td><td class="bi-n">${N(r.recusas)}</td><td>${sit(r)}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="bi-v-mid"><div class="bi-tbl-wrap"><table class="bi-ins-t"><thead><tr>${th('nome','Instrutor')}${th('realizadas','Realizadas')}${th('tx',fx,'bi-n')}${th('recusas','Recusas','bi-n')}</tr></thead><tbody>
   ${lista.map(r=>`<tr><td class="bi-nm-i">${nome(r)}${r.situacao?'<br>'+sit(r):''}</td><td style="min-width:80px">${rb(r)}</td><td class="bi-n">${P1(r.tx)}</td><td class="bi-n">${N(r.recusas)}</td></tr>`).join('')}</tbody></table></div></div>
-  <ul class="bi-ins-c bi-v-narrow">${lista.map(r=>`<li><details><summary><span><b>${esc(r.nome)}</b>${r.situacao?'<br>'+sit(r):''}</span><span class="bi-rv">${N(r.realizadas)}<small>realizadas</small></span></summary><div class="bi-det"><span>Faltas de alunos <b>${P1(r.tx)}%</b></span><span>Recusas <b>${N(r.recusas)}</b></span><button type="button" class="bi-lnk" data-bi-go="instrutores">abrir instrutores</button></div></details></li>`).join('')}</ul>`:'<p class="bi-vazio">Nenhum instrutor nesta seleção.</p>'}
-  <div class="bi-rodape"><button type="button" class="bi-frota" data-bi-go="recursos">${frota}</button><button type="button" class="bi-lnk" data-bi-go="relatorios" style="margin-top:12px">Relatórios</button></div>`;
+  <ul class="bi-ins-c bi-v-narrow">${lista.map(r=>`<li><details><summary><span><b>${esc(r.nome)}</b>${r.situacao?'<br>'+sit(r):''}</span><span class="bi-rv">${N(r.realizadas)}<small>realizadas</small></span></summary><div class="bi-det"><span>Faltas de alunos <b>${P1(r.tx)}%</b></span><span>Recusas <b>${N(r.recusas)}</b></span><button type="button" class="bi-lnk" data-bi-go="instrutores"${vai(ficha(r))}>${ficha(r)?'abrir ficha':'abrir instrutores'}</button></div></details></li>`).join('')}</ul>`:'<p class="bi-vazio">Nenhum instrutor nesta seleção.</p>'}
+  <div class="bi-rodape"><button type="button" class="bi-frota" data-bi-go="recursos"${vai(f.fora.length===1&&f.fora[0].id!=null?ir('abrirVeiculo',f.fora[0].id,{bloco:'frota',placa:f.fora[0].placa}):ir('abrirVeiculos',{categoria:CAT[memoria.categoria]}))}>${frota}</button><button type="button" class="bi-lnk" data-bi-go="relatorios"${vai(ir('abrirRelatorio',periodo({tipo:'instrutores'})))} style="margin-top:12px">Relatórios</button></div>`;
  }
 
  // ---------------------------------------------------------------- interação
@@ -329,10 +345,10 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},e
   if(e.target.closest('summary'))return;
   const t=e.target.closest('[data-tip]');
   if(ultimo==='touch'&&t&&armado!==t&&t.closest('[data-bi-go]')){const r=t.getBoundingClientRect();armado=t;mostrar(t,r.left+r.width/2,r.top,true);e.preventDefault();return;}
-  const g=e.target.closest('[data-bi-go]');if(g){e.preventDefault();esconder();abrir(g.dataset.biGo);}
+  const g=e.target.closest('[data-bi-go]');if(g){e.preventDefault();esconder();irPara(g);}
  });
  raiz.addEventListener('keydown',e=>{
-  if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-bi-go][tabindex]')&&!e.target.matches('button,a')){e.preventDefault();abrir(e.target.dataset.biGo);}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-bi-go][tabindex]')&&!e.target.matches('button,a')){e.preventDefault();irPara(e.target);}
   if(e.key==='Escape')esconder();
  });
  sel.addEventListener('change',()=>{memoria.categoria=sel.value;carregar();});

@@ -10,6 +10,14 @@ import {FAIXAS_OCUPACAO,NOMES_CATEGORIA,MENSAGENS_VAZIAS,faixaOcupacao,taxaTexto
 const CSS=new URL('../css/ocupacao-hora.css',import.meta.url).href;
 // Os filtros da última consulta (a seção se redesenha ao voltar para ela).
 const memoria={filtros:null};
+// 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): quem abre a tela já filtrada (o cartão
+// Ocupação, o "Ver relatório" e o medidor do Início) grava aqui o período, a categoria e a unidade antes de abrir; a tela
+// é remontada ao abrir a seção e lê a memória. Sem a categoria (o painel em "Todas"), fica a B, como o padrão.
+export function definirFiltrosOcupacao({inicio,fim,categoria,unidade}={}){
+ const padrao={...periodoPadrao(hojeBrasil()),categoria:'B',unidade:''},valido=v=>typeof v==='string'&&v!=='';
+ memoria.filtros={inicio:valido(inicio)?inicio:padrao.inicio,fim:valido(fim)?fim:padrao.fim,categoria:NOMES_CATEGORIA[categoria]?categoria:padrao.categoria,unidade:valido(unidade)?unidade:''};
+ return {...memoria.filtros};
+}
 function carregarCss(){if(!document.querySelector('link[data-ocupacao-hora]')){const l=document.createElement('link');l.rel='stylesheet';l.href=CSS;l.dataset.ocupacaoHora='';document.head.append(l);}}
 
 function indicador(rotulo,valor){const a=el('article',undefined,'adm-stat'),v=el('strong',valor);if(!/^[\d.,%\s]+$/.test(valor))v.classList.add('adm-stat-texto');a.append(el('span',rotulo),v);return a;}

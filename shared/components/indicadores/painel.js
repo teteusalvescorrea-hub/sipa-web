@@ -4,6 +4,7 @@
 // página está aberta (voltar ao item do menu mantém o período escolhido).
 import {PERIODO_PADRAO} from './formato.js';
 import {el,carregarCssIndicadores,raizIndicadores,seletorPeriodo,seletorUnidade,seletorCategoria,preencherCabecalho,estadoCarregando,estadoErro,estadoVazio} from './componentes.js';
+import {baixarIndicador} from './exportar.js';
 
 const MEMORIA=new Map();
 // Sem as chaves vazias (a categoria "todas" sai do pedido).
@@ -60,4 +61,20 @@ export async function montarPainelIndicadores(host,{chave,rotulo,titulo,filtros:
  host.indicadores=api;
  await recarregar();
  return api;
+}
+
+// 15/12/2026 (pedido do João: "um botão de baixar em cada indicador com os dados usados"): o baixador das telas da
+// Gerência e do Master. baixadorDoPainel(ctx, grupo, filtro, meta) → (chave, extra) => aoBaixar, ou undefined sem
+// ctx.servico.exportarIndicador (sem botão). filtro, extra e meta: objeto ou função, lidos no clique (o filtro do painel
+// naquele momento; extra troca chaves do filtro, ex.: a unidade escolhida no bloco do ranking ou dos carros).
+// O erro vai para ctx.notificar quando existe (senão, o aviso do próprio botão). Opcionais: ctx.aposBaixar(r, {grupo,
+// chave, filtro}) (laboratório) e ctx.salvarExportacao(relatorio, meta) (testes: troca o download).
+const valorDe=v=>typeof v==='function'?v():v;
+export function baixadorDoPainel(ctx,grupo,filtro,meta){
+ if(typeof ctx?.servico?.exportarIndicador!=='function')return ()=>undefined;
+ return (chave,extra)=>async()=>{
+  const f=limpo({...valorDe(filtro),...valorDe(extra)}),m={...valorDe(meta),...(typeof ctx.salvarExportacao==='function'?{salvar:ctx.salvarExportacao}:{})};
+  try{const r=await baixarIndicador(ctx.servico,grupo,chave,f,m);try{ctx.aposBaixar?.(r,{grupo,chave,filtro:f});}catch{}return r;}
+  catch(e){if(typeof ctx.notificar!=='function')throw e;ctx.notificar(e?.message||'Não foi possível baixar os dados.');}
+ };
 }

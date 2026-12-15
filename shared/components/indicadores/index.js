@@ -4,3 +4,5 @@
 export * from './formato.js';
 export * from './componentes.js';
 export * from './painel.js';
+// 15/12/2026 (exportar os dados dos indicadores): exportar.js: o botão de baixar e o download em .xlsx.
+export * from './exportar.js';

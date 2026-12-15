@@ -10,6 +10,7 @@
 import {el,tabela,legendaDestaque,estadoVazio} from './componentes.js';
 import {textoNumero,variacao,textoPosicao,compararOrdem,direcaoPadrao,plural} from './formato.js';
 import {menuAcoes} from '../menuAcoes.js';
+import {botaoBaixar} from './exportar.js';
 
 export const textoValor=(v,formato='numero')=>v==null?'—':textoNumero(v,formato);
 const normal=t=>String(t??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLocaleLowerCase('pt-BR');
@@ -73,9 +74,10 @@ function seletorOrdem(defs,ordem,aoEscolher){
 //  posicaoPadrao (a coluna da posição quando a ordem é por texto) · rodape (linhas fixas no pé, ex.: a Rede: {chave,
 //  celulas}) · buscar(item)=>texto (com ele, a busca) · rotuloBusca · extras (nós antes da busca, ex.: unidade) ·
 //  contagem(mostrados, itens)=>texto · vazio · semResultado · legenda (true: "Melhor/Pior que a rede" quando há destaque) ·
-//  textoMelhor e textoPior (o texto do leitor de tela da célula com destaque).
+//  textoMelhor e textoPior (o texto do leitor de tela da célula com destaque) · aoBaixar() e rotuloBaixar (15/12/2026: o
+//  botão de baixar no fim da barra de filtros; padrão do rótulo: rotulo).
 export function blocoOrdenavel({rotulo,chave,defs,itens=[],padrao=0,posicaoPadrao=padrao,rodape=[],buscar,rotuloBusca='Buscar',extras=[],contagem,
- vazio='Nada no período.',semResultado='Nada com estes filtros.',legenda=false,textoMelhor='melhor que a rede',textoPior='pior que a rede'}={}){
+ vazio='Nada no período.',semResultado='Nada com estes filtros.',legenda=false,textoMelhor='melhor que a rede',textoPior='pior que a rede',aoBaixar,rotuloBaixar}={}){
  const caixa=el('div',undefined,'ind-cartao ind-bloco');if(chave)caixa.dataset.indBloco=chave;
  let ordem=criarOrdem(defs,padrao),termo='';
  const barra=el('div',undefined,'ind-filtros ind-bloco-filtros');barra.setAttribute('role','search');barra.setAttribute('aria-label','Filtros: '+rotulo);
@@ -89,6 +91,7 @@ export function blocoOrdenavel({rotulo,chave,defs,itens=[],padrao=0,posicaoPadra
  const sel=seletorOrdem(defs,ordem,i=>{ordem=criarOrdem(defs,i);desenhar();});barra.append(sel.campo);
  if(busca){limpar=el('button','Limpar filtros','ind-link ind-sem-seta ind-bloco-limpar');limpar.type='button';limpar.dataset.indLimpar='';
   limpar.onclick=e=>{e?.preventDefault?.();termo='';busca.value='';ordem=criarOrdem(defs,padrao);desenhar();};barra.append(limpar);}
+ const baixar=botaoBaixar({rotulo:rotuloBaixar||rotulo,aoBaixar});if(baixar)barra.append(baixar);
  const cont=el('p',undefined,'ind-bloco-contagem');cont.dataset.indContagem='';cont.setAttribute('aria-live','polite');
  const corpo=el('div',undefined,'ind-bloco-corpo');
  caixa.append(barra,cont,corpo);
@@ -123,22 +126,28 @@ export function colunaAcoes(nome,acoes){
 // placar: o PlacarReadDto da API ({colunas, linhas, rede}). opções: chave, rotulo, aoAbrirUnidade(unidadeId) (o nome da
 // unidade e o ⋯ "Abrir a unidade"), posicao (true: a coluna Pos.), bruta (as colunas em que a linha curta mostra a bruta),
 // padrao (a chave da coluna da ordem inicial; sem ela, a ordem da API).
-export function placarOrdenado(placar,{chave,rotulo,aoAbrirUnidade,posicao=false,brutas=[],padrao,textoUnidades=['unidade','unidades']}={}){
+// 15/12/2026 (pedido do João: o clique leva direto ao lugar): aoAbrirCelula(unidadeId, chaveColuna, linha) faz cada
+// célula de número da unidade abrir o bloco daquele número; aoAbrirRede(chaveColuna) faz o mesmo na linha da Rede.
+// 15/12/2026: acoes(linha) → [[texto, ação]] a mais no ⋯ da unidade (ex.: "Ver instrutores da unidade").
+// 15/12/2026 (exportar): aoBaixar() e rotuloBaixar = o botão de baixar do placar (um só, na barra de filtros).
+export function placarOrdenado(placar,{chave,rotulo,aoAbrirUnidade,aoAbrirCelula,aoAbrirRede,acoes,posicao=false,brutas=[],padrao,textoUnidades=['unidade','unidades'],aoBaixar,rotuloBaixar}={}){
  const colunas=placar?.colunas||[],linhas=placar?.linhas||[];
  const dicaColuna=c=>[c.dica,c.amostraMinima?'Amostra mínima: '+c.amostraMinima+'.':''].filter(Boolean).join(' ');
  const abrir=typeof aoAbrirUnidade==='function';
  const nome={rotulo:'Unidade',esquerda:true,classe:'ind-nome',ordem:{valor:l=>l.unidade,sentido:'texto',rotulo:'Unidade (A–Z)'},
   celula:l=>abrir&&l.unidadeId?{no:botaoUnidade(l,aoAbrirUnidade)}:l.unidade};
+ const destinoCelula=(l,c)=>l===placar?.rede?typeof aoAbrirRede==='function'&&{aoClicar:()=>aoAbrirRede(c.chave),rotulo:'Abrir '+c.rotulo+' da rede'}
+  :typeof aoAbrirCelula==='function'&&l.unidadeId&&{aoClicar:()=>aoAbrirCelula(l.unidadeId,c.chave,l),rotulo:'Abrir '+c.rotulo+' de '+l.unidade};
  const defs=[...(posicao?[colunaPosicao()]:[]),nome,
   ...colunas.map(c=>({chaveColuna:c.chave,rotulo:c.rotulo,dica:dicaColuna(c),ordem:{valor:l=>l.celulas?.[c.chave]?.valor??null,sentido:c.sentido,rotulo:c.rotulo},
-   celula:l=>celulaDoPlacar(l.celulas?.[c.chave],c,{bruta:brutas.includes(c.chave)})})),
-  ...(abrir?[colunaAcoes(l=>l.unidade,l=>[['Abrir a unidade',l.unidadeId&&(()=>aoAbrirUnidade(l.unidadeId))]])]:[])];
+   celula:l=>({...celulaDoPlacar(l.celulas?.[c.chave],c,{bruta:brutas.includes(c.chave)}),...(destinoCelula(l,c)||{})})})),
+  ...(abrir?[colunaAcoes(l=>l.unidade,l=>[['Abrir a unidade',l.unidadeId&&(()=>aoAbrirUnidade(l.unidadeId))],...(l.unidadeId&&typeof acoes==='function'?acoes(l)||[]:[])])]:[])];
  const iPadrao=padrao?defs.findIndex(d=>d.chaveColuna===padrao):-1;
  const iNome=defs.indexOf(nome);
  const rede=placar?.rede?[{chave:'rede',celulas:defs.map(d=>d===nome?(placar.rede.unidade||'Rede'):d.classe==='ind-pos'||d.classe==='ind-acoes'?{texto:' '}:d.celula(placar.rede,{posicao:null}))}]:[];
  // A linha da Rede: sem destaque (ela é a referência).
  for(const r of rede)r.celulas=r.celulas.map(c=>c&&typeof c==='object'&&!('nodeType' in c)&&!('tagName' in c)?{...c,destaque:null}:c);
- return blocoOrdenavel({rotulo,chave,defs,itens:linhas,padrao:iPadrao>=0?iPadrao:iNome,posicaoPadrao:iPadrao>=0?iPadrao:iNome,rodape:rede,legenda:true,
+ return blocoOrdenavel({rotulo,chave,defs,itens:linhas,padrao:iPadrao>=0?iPadrao:iNome,posicaoPadrao:iPadrao>=0?iPadrao:iNome,rodape:rede,legenda:true,aoBaixar,rotuloBaixar,
   contagem:(m,t)=>m.length===t.length?plural(t.length,...textoUnidades):m.length+' de '+plural(t.length,...textoUnidades),vazio:'Nenhuma unidade ativa.'});
 }
 function botaoUnidade(l,aoAbrir){

@@ -29,9 +29,12 @@ export function agruparSitPorAluno(itens=[]){
   })}));
 }
 
-export function cartaoSit(servico,{aoMudar}={}){
+// 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): dia ('AAAA-MM-DD', até hoje) e filtro
+// ('todas' | 'pendentes' | 'lancadas') de abertura; sem eles, ontem e Todas, como antes.
+export function cartaoSit(servico,{aoMudar,dia:diaInicial,filtro:filtroInicial}={}){
  const card=el('section',undefined,'op-card op-sit');card.dataset.opRelatorioSit='';
- const dia=entrada('date',somarDias(hojeBrasil(),-1));dia.max=hojeBrasil();dia.name='data';
+ const diaAbertura=/^\d{4}-\d{2}-\d{2}$/.test(String(diaInicial||''))&&diaInicial<=hojeBrasil()?diaInicial:somarDias(hojeBrasil(),-1);
+ const dia=entrada('date',diaAbertura);dia.max=hojeBrasil();dia.name='data';
  const campoDia=campo('Agendadas em',dia);campoDia.classList.add('op-sit-dia');
  const resumo=el('div',undefined,'op-sit-resumo'),filtros=el('div',undefined,'op-sit-filtros'),corpo=el('div');
  resumo.setAttribute('role','status');filtros.setAttribute('role','group');filtros.setAttribute('aria-label','Mostrar');
@@ -43,7 +46,7 @@ export function cartaoSit(servico,{aoMudar}={}){
  const barraDia=el('div',undefined,'op-sit-barra-dia');barraDia.append(campoDia,buscar,abrirCal);
  const calendario=el('div',undefined,'op-sit-cal');calendario.hidden=true;calendario.dataset.opSitCal='';
  card.append(el('h2','Lançamento no SIT'),el('p','Alunos que agendaram aulas no dia escolhido (padrão: ontem). Mínimo no SIT: 2 aulas na categoria A e 2 na B; no ônibus (D), 10. Abra o aluno para marcar cada aula lançada.','op-help'),barraDia,calendario,resumo,filtros,corpo);
- let itens=[],filtro='todas';
+ let itens=[],filtro=FILTROS.some(([id])=>id===filtroInicial)?filtroInicial:'todas';
 
  // O calendário: um mês por vez, com os dias do mês consultados na API (cache por mês; limpo ao lançar ou desfazer).
  const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];

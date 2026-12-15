@@ -1,3 +1,6 @@
+// 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): as idas já filtradas (contrato no topo de
+// idasUnidade.js). No topo e fora do bloco de imports de propósito: a feature/agia mexe no fim dele.
+import {criarIdas} from './idasUnidade.js';
 import {guardarUnidadeEscolhida} from '../../../shared/js/permissoesAdministrativas.js';
 import {MARCA} from '../../../shared/js/marca.js';
 import {confirmarExclusao} from '../../../shared/components/excluirCadastro.js';
@@ -100,10 +103,19 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     let pendentesSit=null;
     async function contarSit(){if(!comSit)return;try{const r=await servico.relatorioSit(somarDias(hojeBrasil(),-1));pendentesSit=(r?.itens||[]).filter(i=>!i.lancado).length;}catch{pendentesSit=null;}
         navegacao.marcarContador?.('sit',pendentesSit||0,'aulas para lançar no SIT');const n=raiz.querySelector('[data-op-metrica=sit] strong');if(n)n.textContent=pendentesSit==null?'—':String(pendentesSit);}
+    // 15/12/2026 (pedido do João: "quando você apertar tem que ir direto pro lugar que tem as informações"): as idas dos
+    // indicadores (contrato no topo de idasUnidade.js), no ctx do Para resolver (Recepção) e em ui.idas (Gerência e Master,
+    // pelo painelAdministrativo.js). As seções que montam no clique (SIT, Provas, Antecipação, Mensagens) leem o destino
+    // pendente; as já montadas (Verificações, Liberações) recebem o destino logo depois do clique.
+    const idas=criarIdas({raiz,navegar:id=>navegacao.navegar(id),painel,ficha:()=>ficha,abrirFicha:(id,aba,o)=>abrirFicha(id,aba,o),aulas:()=>dados.aulas,
+        abrirDetalhes:a=>detalhes.abrir(a),recursos:()=>dados.recursos,realocar:servico.realocar?origem=>realocar(origem):undefined,agenda:()=>agenda});
+    idas.aoAbrirSecao('verificacoes',({aba,solicitacaoId})=>{if(aba)medicas?.mostrarAba(aba);if(solicitacaoId)medicas?.abrir(solicitacaoId);});
+    idas.aoAbrirSecao('liberacoes',({visao,busca,periodo})=>{if(visao)estadoLib.visao=visao;if(busca!=null)estadoLib.busca=String(busca);if(periodo!=null)estadoLib.periodo=String(periodo);liberacoes();});
+    navegacao.idas=idas; // vai no ui devolvido (o return espalha a navegacao) sem mexer na linha do return
     // 13/11/2026: a seção "Provas" (dias de prova) também na Recepção, logo depois de "Agendas"; recarrega ao abrir.
     if(servico.diasProva&&(servico.identidade?.nivel||1)===1&&identidade.permissoes.includes('registrar-frequencia')){const hostProvas=navegacao.registrarSecao('provas','Provas','Os dias de prova prática: quantos alunos vão, com qual instrutor e com qual veículo.');
         const linkProvas=raiz.querySelector('[data-op-nav=provas]'),linkAgenda=raiz.querySelector('[data-op-nav=agenda]');if(linkProvas&&linkAgenda)linkAgenda.after(linkProvas);
-        const montarProvas=()=>hostProvas.replaceChildren(cartaoDiasProva(servico,{veiculos:(dados.recursos||[]).filter(r=>r.tipo==='Veículos'&&r.ativo!==false),instrutores:(dados.recursos||[]).filter(r=>r.tipo==='Instrutores'&&r.ativo!==false),alunos:dados.alunos||[]}));linkProvas?.addEventListener('click',montarProvas);}
+        const montarProvas=()=>hostProvas.replaceChildren(cartaoDiasProva(servico,{...idas.pegarDestino('provas'),veiculos:(dados.recursos||[]).filter(r=>r.tipo==='Veículos'&&r.ativo!==false),instrutores:(dados.recursos||[]).filter(r=>r.tipo==='Instrutores'&&r.ativo!==false),alunos:dados.alunos||[]}));linkProvas?.addEventListener('click',montarProvas);}
     // 25/11/2026 (pedido do usuário): "Liberações" no menu, logo depois de "Alunos", com o número de pedidos pendentes.
     const comLiberacoes=!!servico.liberarAgendamentoDoAluno&&identidade.perfil!=='frota';
     if(comLiberacoes){navegacao.registrarSecao('liberacoes','Liberações para agendar','Alunos que pediram para agendar as próprias aulas práticas. Confira a ficha e habilite o agendamento.');
@@ -113,9 +125,8 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     // paraResolver.js, baixada no 1º clique; ao voltar ao item, só relê). Só a Recepção (a Gerência e o Master têm os
     // Indicadores). ctx: as idas para as telas que já existem ("Ver todos" e o clique em cada item).
     if(servico.indicadoresRecepcao&&(identidade.nivel||1)===1&&identidade.perfil!=='frota'){const hostResolver=navegacao.registrarSecao('para-resolver','Para resolver','');
-        const abrirSecao=id=>{const link=raiz.querySelector(`[data-op-nav="${id}"]`);if(link)link.click();else navegacao.navegar(id);};
-        const ctxResolver={servico,raiz,identidade,abrir:abrirSecao,abrirFicha:(id,aba)=>abrirFicha(id,aba),abrirAula:id=>{const a=dados.aulas.find(a=>a.id===id);if(a)detalhes.abrir(a);return !!a;},
-            iniciarConversa:(alunoId,nome)=>raiz.dispatchEvent(new CustomEvent('sipa-mensagem-iniciar',{detail:{alunoId,nome}}))};
+        // 15/12/2026: as idas de idasUnidade.js (abrir com destino, abrirAlunos, abrirFicha com bloco, realocar, agenda...).
+        const ctxResolver={servico,raiz,identidade,...idas};
         const montarResolver=async()=>{try{if(hostResolver.indicadores?.recarregar&&hostResolver.firstElementChild){await hostResolver.indicadores.recarregar();return;}
             await (await import('./paraResolver.js')).montarParaResolver(hostResolver,ctxResolver);}catch(e){hostResolver.textContent=e.message;}};
         raiz.querySelector('[data-op-nav=para-resolver]')?.addEventListener('click',montarResolver);}
@@ -123,7 +134,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         const linkSit=raiz.querySelector('[data-op-nav=sit]');if(linkSit)linkSit.dataset.opUltimo='1';
         // 19/11/2026 (tarefa 18): o cartão monta no clique (antes já na entrada, com a seção fechada); o número do menu sai
         // do contarSit, que divide o pedido do dia com o cartão (cache curto do serviço).
-        const montarSit=()=>hostSit.replaceChildren(cartaoSit(servico,{aoMudar:contarSit}));
+        const montarSit=()=>hostSit.replaceChildren(cartaoSit(servico,{...idas.pegarDestino('sit'),aoMudar:contarSit}));
         raiz.querySelector('[data-op-nav=sit]')?.addEventListener('click',montarSit);contarSit();}
     raiz.addEventListener('close',e=>{if(e.target.matches('dialog'))e.target.querySelector(':scope>.op-modal-feedback')?.remove();},true);
     raiz.hidden=false;raiz.classList.add('op-mode-demo','op-unidade');

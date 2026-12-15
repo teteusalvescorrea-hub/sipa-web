@@ -15,3 +15,18 @@
 @container ind (min-width:641px){
   .ind .in-ind-acoes .in-button{flex:0 0 auto}
 }
+
+/* 15/12/2026 (pedido do João: "quando você apertar tem que ir direto pro lugar que tem as informações"): os números do
+   Início fora do bloco (cartões do dia, "Próxima aula", "Meu desempenho" e as barras do "Aulas por semana") abrem a tela
+   da informação (indicadoresInstrutor.js, ligar*). Mesmo visual de antes: só o cursor, a borda no hover e o foco visível
+   mostram que abrem; a explicação fica no title e no aria-label. */
+.in-shell .in-card.in-abre{cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}
+.in-shell .in-card.in-abre:hover{border-color:var(--in-blue)}
+.in-shell .in-card.in-abre:focus-visible{outline:3px solid var(--in-blue);outline-offset:2px}
+.in-shell .in-semana-abrir{cursor:pointer;outline:none}
+.in-shell .in-semana-alvo{fill:transparent;stroke:none}
+.in-shell .in-semana-abrir:hover .in-semana-alvo{fill:var(--in-blue);fill-opacity:.08}
+.in-shell .in-semana-abrir:focus-visible .in-semana-alvo{stroke:var(--in-blue);stroke-width:2}
+/* O bloco de destino rolado até o topo não fica embaixo da barra fixa do celular e do tablet. */
+.in-shell :is(#in-agenda-proxima,.in-agenda,.in-history-card){scroll-margin-top:16px}
+@media(max-width:1024px){.in-shell :is(#in-agenda-proxima,.in-agenda,.in-history-card){scroll-margin-top:76px}}

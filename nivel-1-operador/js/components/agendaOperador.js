@@ -264,6 +264,19 @@ function instrutoresAutorizados(){return obterEstado().recursos.filter(i=>i.tipo
     renderizar(); return {
         atualizar: renderizar,
         abrirDia(d, hora) { data = d; modo = "dia"; renderizar(); if (hora) aoAgendar?.(d, hora); },
+        // 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): a agenda do instrutor (a do veículo
+        // pedido, se ele tiver mais de uma), no dia (visão Dia) e na situação (1 a 6) pedidos. false: sem agenda aqui.
+        abrirInstrutor(instrutorId, { data: dia, status, veiculoId } = {}) { return abrirAgendaDoInstrutor(instrutorId, { dia, status, veiculoId }); },
         confirmar(texto) { feedback.textContent = texto; feedback.hidden = false; }
     };
+    function abrirAgendaDoInstrutor(instrutorId, { dia, status, veiculoId }) {
+        const mesmo = (x, y) => x != null && y != null && String(x).toLowerCase() === String(y).toLowerCase();
+        const dele = agendasAutorizadas().filter(a => mesmo(a.instrutor.id, instrutorId)), escolhida = dele.find(a => mesmo(a.veiculo?.id, veiculoId)) || dele[0];
+        if (dia && dataValida(dia)) { data = dia; modo = "dia"; }
+        if (!escolhida) { renderizar(); return false; }
+        selecionar(escolhida);
+        const situacao = controles.querySelector("[data-agenda-filtro=status]");
+        if (status != null && status !== "" && situacao) { situacao.value = String(status); if (situacao.value === String(status)) { filtros.status = String(status); painelFiltros.open = true; renderizar(); } }
+        return true;
+    }
 }

@@ -89,7 +89,8 @@ test('Gerência: o ⋯ de cada carro só com as ações que têm destino',async(
  assert.equal(buscar(hb20,'[data-ind-carro-acoes]').getAttribute('aria-label'),'Ações de ABC1D23');
  todos(hb20,'.op-menu-acoes-item')[1].click();todos(moto,'.op-menu-acoes-item')[1].click();
  buscar(bloco(host),'.ind-link').click();
- assert.deepEqual(ctx.idas,[['abrir','recursos','[data-op-alertas-checklist]'],['abrirAgendas',{inicio:'2026-10-19',fim:'2026-10-25'}],['abrir','recursos']]);
+ // 15/12/2026: a agenda da semana já no carro (com a placa) e na unidade dele (sem abrirVeiculo no ctx, as idas antigas da frota).
+ assert.deepEqual(ctx.idas,[['abrir','recursos','[data-op-alertas-checklist]'],['abrirAgendas',{inicio:'2026-10-19',fim:'2026-10-25',veiculoId:'v3',placa:'MOT0A12',unidade:'Centro'}],['abrir','recursos']]);
 });
 
 test('Gerência: sem a rota não há bloco; o erro fica só no bloco, com "Tentar novamente"',async()=>{

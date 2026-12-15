@@ -11,7 +11,7 @@ instalarDom();
 const {montarIndicadoresGerencia}=await import('../nivel-2-gerencia/js/indicadoresGerencia.js');
 const {montarIndicadoresMaster}=await import('../nivel-3-master/js/indicadoresMaster.js');
 const {montarParaResolver}=await import('../nivel-1-operador/js/components/paraResolver.js');
-const {negocioDaUnidade}=await import('../shared/components/indicadores/negocio.js');
+const {negocioDaUnidade,FILTRO_CONTRATOS}=await import('../shared/components/indicadores/negocio.js');
 const L=await import('../dev/indicadoresLocal.js');
 const AGORA='2026-12-14T12:00:00';
 
@@ -62,7 +62,7 @@ test('Gerência: conversão por atendente (sem posição) e aula sem receita por
  const lista=buscar(host,'[data-ind-lista="contratosVencendo"]');
  assert.equal(buscar(lista,'.ind-lista-qtd').textContent,'4');assert.match(buscar(lista,'.ind-lista-sub').textContent,/^o 1º vence /);
  assert.ok(todos(lista,'.ind-item').length<=3);
- buscar(lista,'.ind-item-abrir').click();assert.deepEqual(ctx.idas.at(-1),['abrirFicha','a-bruno','creditos']);
+ buscar(lista,'.ind-item-abrir').click();assert.deepEqual(ctx.idas.at(-1),['abrirFicha','a-bruno','cadastro',{bloco:'contrato'}]);
  buscar(lista,'.ind-lista-ver').click();assert.deepEqual(ctx.idas.at(-1),['abrir','alunos']);
 });
 
@@ -111,6 +111,16 @@ test('Recepção: "Minha conversão" (só a dela), contratos vencendo na lista e
  const contratos=buscar(host,'[data-ind-lista="contratosVencendo"]');
  assert.equal(buscar(contratos,'.ind-lista-titulo').textContent,'Contratos vencendo com saldo');assert.ok(todos(contratos,'.ind-item').length<=3);
  buscar(contratos,'.ind-item-abrir').click();assert.deepEqual(idas.at(-1).slice(0,2),['ficha','a-bruno']);
+ // 15/12/2026 (pedido do João: o clique leva direto ao lugar): os 4 cartões abrem os pedidos de aulas em Mensagens (a
+ // lista dos pedidos atendidos pela pessoa não existe) e o "Ver todos" dos contratos, Alunos (sem abrirAlunos no ctx).
+ for(const c of todos(host,'.ind-num')){assert.equal(c.getAttribute('role'),'button');c.click();assert.deepEqual(idas.at(-1),['abrir','mensagens',{filtro:'Pedidos de aulas'}]);}
+ buscar(contratos,'.ind-lista-ver').click();assert.deepEqual(idas.at(-1),['abrir','alunos']);
+ // 15/12/2026 (revisão): com abrirAlunos, o "Ver todos", o título e o número dos contratos abrem Alunos com o mesmo
+ // filtro da Gerência (FILTRO_CONTRATOS: "Vencendo em 60 dias", a opção que a busca da agia aceita).
+ const h2=new No('section');await montarParaResolver(h2,{...ctx,abrirAlunos:f=>idas.push(['alunos',f])});
+ const c2=buscar(h2,'[data-ind-lista="contratosVencendo"]');
+ for(const sel of ['.ind-lista-ver','[data-ind-abrir-lista="titulo"]','[data-ind-abrir-lista="numero"]']){buscar(c2,sel).click();assert.deepEqual(idas.at(-1),['alunos',{...FILTRO_CONTRATOS}],sel);}
+ assert.equal(FILTRO_CONTRATOS.contrato,'Vencendo em 60 dias');
  const dec=buscar(host,'[data-ind-lista="aguardandoDecisao"]'),maria=todos(dec,'.ind-item')[0];
  assert.match(maria.textContent,/Maria da Silva/);const tag=buscar(maria,'.ind-tag');assert.equal(tag.textContent,'Atrasado');assert.ok(tag.classList.contains('ind-crit'));
 });

@@ -71,7 +71,9 @@ function listaDeAulas(aulas){
 }
 function avisoDoDia(dia){const d=dataDe(dia).getDay();return d===0?'É domingo: confira se a data está certa.':d===6?'É sábado: confira se o Detran tem prova nesse dia.':faltam(dia)<=2?'Atenção: a prova é '+quando(dia)+'.':'';}
 
-export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],executar}={}){
+// 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): visao 'historico' abre já no Histórico de
+// provas, no periodo ('30' | '90' | '180' | '365') pedido; sem ela, as provas marcadas, como antes.
+export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],executar,visao,periodo:periodoInicial}={}){
  const gerencia=['gerencia','master'].includes(servico.identidade?.perfil);
  const raiz=el('section',undefined,'op-provas op-provas-bloco op-provas-pagina');raiz.dataset.opDiasProva='';raiz.dataset.opProvasGerencia=gerencia?'sim':'nao';
 
@@ -430,5 +432,8 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
   pintar();
  }
  carregar();
+ // 15/12/2026: depois do microtask que põe o histórico na tela (o queueMicrotask lá de cima).
+ if(['30','90','180','365'].includes(String(periodoInicial??'')))periodo.value=String(periodoInicial);
+ if(visao==='historico')queueMicrotask(()=>mostrarHistorico(true));
  return raiz;
 }
