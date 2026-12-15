@@ -175,14 +175,18 @@ export function unidadesDoAlunoNaApi(aluno,aulas=[],mensagens=[]){
   .map(u=>typeof u==='string'?{nome:u}:u).filter(u=>String(u?.nome||'').trim());
 }
 
-// Até 92 dias por consulta (DA17): uma janela para trás e outra para frente.
-function janelas(hoje=hojeBrasil()){
- const status=[1,2,3,4,5,6,7];
- return [{de:somarDias(hoje,-91),ate:somarDias(hoje,1),status},{de:somarDias(hoje,1),ate:somarDias(hoje,93),status}];
+// Até 92 dias por consulta (DA17): uma janela para trás e outra para frente. 14/12/2026 (rodada da agIA, seção 8): o
+// "Ver aulas anteriores" de Minhas aulas soma mais uma janela de 92 dias para trás por clique (anteriores).
+export function janelas(hoje=hojeBrasil(),anteriores=0){
+ const status=[1,2,3,4,5,6,7],lista=[{de:somarDias(hoje,-91),ate:somarDias(hoje,1),status},{de:somarDias(hoje,1),ate:somarDias(hoje,93),status}];
+ for(let i=1;i<=anteriores;i++)lista.push({de:somarDias(hoje,-91-92*i),ate:somarDias(hoje,-91-92*(i-1)),status});
+ return lista;
 }
+// O primeiro dia do histórico lido (para o "Mostrando desde").
+export const inicioDoHistorico=(hoje=hojeBrasil(),anteriores=0)=>somarDias(hoje,-91-92*anteriores);
 
 export function criarServicoAluno(){
- let dados=null,carregando=null;
+ let dados=null,carregando=null,anteriores=0;
  const dias=new Map(),recursosVistos=new Map();
  const capacidades=Object.freeze({cancelamento:true,reservas:true,senha:true,interesse:true,conversa:true,automatico:true,configuracaoRecursos:false});
  // Categorias em que cada instrutor e veículo já apareceu para o aluno (aulas, consultas e propostas).
@@ -196,7 +200,7 @@ export function criarServicoAluno(){
   const [aluno,contratacoes,listas,mensagens,acompanhamento]=await Promise.all([
    api.Get('alunos/me'),
    api.Get('contratacoes'),
-   Promise.all(janelas().map(j=>api.Get(api.ComParams('agendamentos',j)))),
+   Promise.all(janelas(hojeBrasil(),anteriores).map(j=>api.Get(api.ComParams('agendamentos',j)))),
    opcional(api.Get(api.ComParams('alunos/me/mensagens',{pagina:1,tamanho:100}))),
    opcional(api.Get('alunos/me/acompanhamento'))]);
   const porId=new Map();for(const a of listas.flat())porId.set(a.id,a);
@@ -208,6 +212,7 @@ export function criarServicoAluno(){
   registrarUnidadesDaApi(unidadesDoAlunoNaApi(aluno,aulas,mensagens||[]));
   const novo=adaptarDadosAluno(aluno,contratacoes||[],aulas,{mensagens:mensagens||[],acompanhamento,solicitacoes});
   for(const r of recursosVistos.values())if(!novo.registros.some(x=>x.id===r.id))novo.registros.push(r);
+  novo.historicoDesde=inicioDoHistorico(hojeBrasil(),anteriores);novo.historicoEstendido=anteriores>0;
   dados=novo;return dados;
  }
  const dadosAlunoLocal=async()=>dados||(carregando??=carregar().finally(()=>{carregando=null;}));
@@ -327,6 +332,10 @@ export function criarServicoAluno(){
  const solicitarLiberacao=async()=>{try{await api.Post('alunos/me/liberacao-agendamento',{});invalidar();}catch(e){throw comoErro(e);}};
  return {capacidades,atendimento,pedirMaisAulas,avaliacoesPendentes,avaliarAula,solicitarLiberacao,carregar:()=>{invalidar();return dadosAlunoLocal();},dadosAlunoLocal,
   registros:async()=>(await dadosAlunoLocal()).registros,sair,
+  // 14/12/2026 (rodada da agIA, seção 8): Minhas aulas. "Ver aulas anteriores" (mais 92 dias de histórico, que ficam
+  // nas próximas leituras) e a busca da antecipação para a faixa da agIA no cartão da próxima aula (GET alunos/me/antecipacao).
+  carregarAulasAnteriores:async()=>{anteriores++;invalidar();try{return await dadosAlunoLocal();}catch(e){anteriores--;throw comoErro(e);}},
+  consultarAntecipacao:async()=>{try{return await api.Get('alunos/me/antecipacao');}catch(e){throw comoErro(e);}},
   consultarHistorico:async id=>(await api.Get('agendamentos/'+id)).historico||[],
   disponibilidadeLocal,motivoFechamentoDoDia,consultarRecursosLocal,reservarAulasLocais,cancelarReservaLocal,solicitarCancelamentoMedico,
   consultarPoliticaCancelamento:id=>api.Get('agendamentos/'+id+'/politica-cancelamento'),

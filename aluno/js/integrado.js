@@ -7,8 +7,12 @@ import {apresentarDashboard} from './dashboard.js';
 import {apresentarProgresso,apresentarPerfil,apresentarAulas,apresentarAgendamento,montarAlteracaoSenha} from './components/painelAluno.js';
 import {marcarIndicadorMensagens,atualizarIndicadorNovidades} from './components/mensagensAluno.js';
 import {MARCA} from '../../shared/js/marca.js';
+import {mostrarCarregandoProximaAula} from './components/proximaAula.js';
 const pagina=location.pathname.split('/').pop();
 function aviso(texto){let n=document.getElementById('student-service-status');if(!n){n=document.createElement('p');n.id='student-service-status';n.className='dashboard-notice';n.setAttribute('role','status');document.querySelector('main').prepend(n);}n.textContent=texto;n.hidden=!texto;}
+// 14/12/2026 (rodada da agIA, seção 8): em Minhas aulas, o erro do carregamento vem com "Tentar novamente" e o cartão da
+// próxima aula some (no carregamento, ele mostra o esqueleto).
+function erroComNovaTentativa(texto){aviso(texto);const n=document.getElementById('student-service-status');if(!n)return;n.classList.add('aulas-aviso');n.dataset.tom='erro';n.setAttribute('role','alert');const b=document.createElement('button');b.type='button';b.dataset.tentarDeNovo='';b.textContent='Tentar novamente';b.onclick=()=>location.reload();n.append(' ',b);const destaque=document.getElementById('proxima-aula');if(destaque)destaque.hidden=true;}
 function preparar(){
  document.querySelectorAll('main [id]').forEach(n=>{if(['SPAN','STRONG','SMALL','TIME','H2'].includes(n.tagName)&&!n.children.length&&!n.closest('button'))n.textContent='—';});
  for(const id of ['lessons-list','past-lessons-list','calendar-days','time-slots','progress-packages']){const n=document.getElementById(id);if(n)n.replaceChildren();}
@@ -22,7 +26,7 @@ function preparar(){
 async function iniciar(){
  if(!exigirLogin(['Aluno']))return;
  preparar();if(pagina==='pacotes.html')return;
- aviso('Carregando seus dados…');const servico=criarServicoAluno();
+ aviso('Carregando seus dados…');if(pagina==='minhas-aulas.html')mostrarCarregandoProximaAula();const servico=criarServicoAluno();
  try{
  const dados=await servico.carregar();aviso('');
  if(pagina==='dashboard.html'){apresentarDashboard(dados);/* 17/11/2026: a avaliação da aula não abre mais sozinha; fica no cartão da aula em Minhas aulas. */}
@@ -38,7 +42,7 @@ async function iniciar(){
   document.addEventListener('sipa-pedir-liberacao',async e=>{try{await servico.solicitarLiberacao();apresentarProgresso(await servico.carregar());aviso('Pedido enviado. A '+MARCA+' avisa você quando o agendamento for liberado.');}catch(x){if(e.detail?.botao)e.detail.botao.disabled=false;aviso(x.message||'Não foi possível enviar o pedido.');}});}
  else if(pagina==='meu-perfil.html'){apresentarPerfil(dados);montarAlteracaoSenha(servico);}
  if(['dashboard.html','meu-progresso.html'].includes(pagina))aviso(Object.values(dados.resumo.categorias).some(c=>c.total===null)?'O saldo conjunto está disponível. A separação por categoria ainda não foi informada pelo serviço.':'');
- }catch(e){aviso(e.status===0?'Não foi possível falar com o servidor. Tente novamente em instantes ou fale com a equipe da autoescola.':e.message||'Não foi possível carregar seus dados. Tente novamente.');}
+ }catch(e){(pagina==='minhas-aulas.html'?erroComNovaTentativa:aviso)(e.status===0?'Não foi possível falar com o servidor. Tente novamente em instantes ou fale com a equipe da autoescola.':e.message||'Não foi possível carregar seus dados. Tente novamente.');}
  // Depois de desenhar: junto com a leitura da página, as 3 consultas do contador disputavam as conexões com ela.
  acompanharNaoLidas(servico);
 }
