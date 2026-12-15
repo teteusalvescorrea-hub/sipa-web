@@ -289,7 +289,7 @@ function adaptarProvas(itens,a){
  }
  return {...a,tentativasProvas:tentativas};
 }
-const adaptarHistoricoAluno=itens=>lista(itens).map(h=>({id:h.id,tipo:h.grupo,titulo:h.titulo,em:h.em,responsavel:h.responsavel?.nome??h.responsavel,depois:h.descricao||'',dados:h.dados||[],referencia:h.referencia}));
+const adaptarHistoricoAluno=itens=>lista(itens).map(h=>({id:h.id,tipo:h.grupo,titulo:h.titulo,em:h.em,responsavel:h.responsavel?.nome??h.responsavel,depois:h.descricao||'',dados:h.dados||[],referencia:h.referencia,justificativa:h.justificativa||''}));
 function adaptarAuditoria(itens){
  return lista(itens).map(x=>({id:x.id,em:comFusoBrasil(x.quando??x.em),usuario:x.usuario?.id??x.usuario,responsavel:x.usuario?.id,responsavelNome:x.usuario?.nome,...(x.usuario?.id&&x.usuario.id===x.registroId?{contaNome:x.usuario.nome}:{}),tipo:[descricao(x.acao),x.tabela].filter(Boolean).join(' · ').toLowerCase()||'registro',unidade:x.unidade||'',responsavelPerfil:x.perfil||'',responsavelUnidade:x.unidade||'',referencia:x.registroId,justificativa:x.justificativa||''}));
 }

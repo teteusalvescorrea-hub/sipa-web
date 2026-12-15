@@ -13,7 +13,7 @@ import {obterUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js'
 import {formatarCpf,formatarTelefone} from '../../../shared/js/formatacao.js';
 import {formatarData,dataBrasilia,horaBrasilia,dataHoraBrasilia,hojeBrasil,agoraBrasil} from '../../../shared/js/calendario.js';
 import {situacaoExame,resumoExames,etapasHabilitacao,dataDoAgendamentoDaProva,agendamentosDeProvaFuturos,fasesDoAluno,proximoPassoDaJornada,avisoDeLiberacao,jornadaDispensada} from '../domain/habilitacaoAluno.js';
-import {contagemDaJornada,diaDoInstante} from '../../../shared/js/jornada.js';
+import {contagemDaJornada,diaDoInstante,jornadaDaMatricula} from '../../../shared/js/jornada.js';
 import {MOTIVOS_CANCELAMENTO_LOCAL,unidadesLocais,normalizarUnidadeLocal,nomeUnidadeLocal} from '../domain/dominioAluno.js';
 import {MENSAGEM_PRIMEIRA_AULA_24H,antesDas24Horas} from '../domain/primeiraAula.js';
 import {partesDoSaldo,EXPLICACAO_USADAS} from '../domain/saldoAluno.js';
@@ -546,7 +546,7 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
     // Fase 1: o aluno vê o que falta para agendar (validação da recepção, exames, teórica e LADV).
     // 14/12/2026 (rodada da agIA, jornada): com a jornada da API (a da autoescola da matrícula), o que falta vem da etapa da
     // liberação, na voz da agIA (sem o nome de setor das pendências antigas).
-    const jornadaDoBloqueio=(j=>j?.find(x=>x.autoescolaId&&x.autoescolaId===dados.aluno?.autoescolaId)||j?.[0]||null)(dados.acompanhamento?.jornadas);
+    const jornadaDoBloqueio=jornadaDaMatricula(dados.acompanhamento?.jornadas,dados.aluno?.autoescolaId);
     const etapaLiberacao=jornadaDoBloqueio?.etapas?.find(e=>e.chave==='liberacao');
     if(dados.aluno?.pendenciasAgendamento?.length){mensagem('Agendamento bloqueado. '+(/^Falta/.test(etapaLiberacao?.detalhe||'')?etapaLiberacao.detalhe:'Falta: '+dados.aluno.pendenciasAgendamento.join(', ')+'.'));feedback.setAttribute('role','alert');feedback.dataset.bookingPendencias='';
         // 24/11/2026: falta a liberação: o pedido sai daqui também (ou o aviso de que já foi pedido).
@@ -557,7 +557,7 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
             b.onclick=async()=>{for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.disabled=true;try{await servico.solicitarLiberacao();for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.replaceWith('Pedido enviado. A '+MARCA+' avisa você quando o agendamento for liberado.');}catch(e){for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.disabled=false;mensagem(e.message||'Não foi possível enviar o pedido.');}};return b;};
         // 25/11/2026 (pedido do usuário): no lugar da faixa do topo, a tela fica esfumaçada e o aviso aparece no meio, com a
         // linha do tempo das etapas (feito, onde o aluno está e o que falta) e o pedido de liberação quando já der.
-        mostrarBloqueioAgendamento({pendencias:dados.aluno.pendenciasAgendamento,liberacao:lib,pedirLiberacao:lib?.podeSolicitar&&servico.solicitarLiberacao?botaoPedir:null,jornada:jornadaDoBloqueio});
+        mostrarBloqueioAgendamento({pendencias:dados.aluno.pendenciasAgendamento,liberacao:lib,pedirLiberacao:lib?.podeSolicitar&&servico.solicitarLiberacao?botaoPedir:null,jornada:jornadaDoBloqueio,exames:dados.acompanhamento?.exames||null,hoje:hojeBrasil()});
         if(pedido)feedback.append(document.createElement('br'),pedido);
         else if(lib?.podeSolicitar&&servico.solicitarLiberacao)feedback.append(document.createElement('br'),botaoPedir());}
     else if(dados.aluno?.validadeContrato)feedback.title='Contrato válido até '+formatarData(dados.aluno.validadeContrato)+'.';

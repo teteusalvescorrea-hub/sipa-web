@@ -52,8 +52,8 @@ const J=await import('../shared/js/jornada.js');
 const {fasesDoAluno,proximoPassoDaJornada,avisoDeLiberacao}=await import('../aluno/js/domain/habilitacaoAluno.js');
 const {adaptarAcompanhamento}=await import('../aluno/js/services/alunoIntegrado.js');
 const {apresentarProgresso}=await import('../aluno/js/components/painelAluno.js');
-const {etapasDoBloqueioDaJornada}=await import('../aluno/js/components/bloqueioAgendamento.js');
-const {montarAbaJornada}=await import('../nivel-1-operador/js/components/jornadaFicha.js');
+const {etapasDoBloqueioDaJornada,mostrarBloqueioAgendamento}=await import('../aluno/js/components/bloqueioAgendamento.js');
+const {montarAbaJornada,eventosDaLiberacao,faixaDaLiberacao,abaDaFicha}=await import('../nivel-1-operador/js/components/jornadaFicha.js');
 const ler=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
 // Uma etapa como a API manda (EtapaDaJornadaReadDto).
@@ -125,8 +125,15 @@ test('aluno: o próximo passo na voz da agIA (prova teórica, pedir, pedido e li
  assert.equal(proximoPassoDaJornada({...base,liberacao:{solicitadaEm:'2026-12-10T13:00:00Z'}}).titulo,'Seu pedido de liberação está com a '+MARCA+'.');
  const liberada={...base,etapas:base.etapas.map(e=>e.chave==='liberacao'?{...e,estado:'concluida',situacao:'Liberado'}:e),liberacao:{liberadoEm:'2026-12-12T12:00:00Z'}};
  assert.deepEqual(proximoPassoDaJornada(liberada,{agendadas:2}),{tom:'ok',titulo:'Suas aulas práticas estão liberadas.',texto:'Você tem 2 aulas agendadas. Acompanhe em Minhas aulas.'});
- assert.equal(avisoDeLiberacao([liberada],{agendadas:0,realizadas:0}).liberadoEm,'2026-12-12T12:00:00Z');
- assert.equal(avisoDeLiberacao([liberada],{agendadas:1}),null,'o aviso some com a primeira aula');
+ const pelaEquipe={...liberada,liberacao:{...liberada.liberacao,liberadoNaMigracao:false}};
+ assert.equal(avisoDeLiberacao([pelaEquipe],{agendadas:0,realizadas:0}).liberadoEm,'2026-12-12T12:00:00Z');
+ assert.equal(avisoDeLiberacao([pelaEquipe],{agendadas:1}),null,'o aviso some com a primeira aula');
+ // Migração (nenhuma mensagem enviada) ou origem não informada pela API (D-13): sem aviso.
+ assert.equal(avisoDeLiberacao([{...liberada,liberacao:{...liberada.liberacao,liberadoNaMigracao:true}}]),null);
+ assert.equal(avisoDeLiberacao([liberada]),null);
+ // Liberado, mas com o contrato vencido (trava o agendamento): o próximo passo é o alerta, não 'Agendar aula'.
+ const travado={...liberada,etapas:liberada.etapas.map(e=>e.chave==='contrato'?{...e,estado:'alerta',situacao:'Vencido',detalhe:'Venceu em 01/12/2026'}:e)};
+ assert.deepEqual(proximoPassoDaJornada(travado),{tom:'alerta',titulo:'Contrato: vencido.',texto:'Venceu em 01/12/2026. Fale com a sua unidade pelo chat.'});
  // Alerta fora da prova: o texto da API e o chat com a unidade (sem nome de setor).
  const vencido={...base,etapas:base.etapas.map(e=>e.chave==='exames'?{...e,estado:'alerta',situacao:'Vencido',detalhe:'Vencido em 01/12/2026'}:e)};
  assert.deepEqual(proximoPassoDaJornada(vencido),{tom:'alerta',titulo:'Exames médicos: vencido.',texto:'Vencido em 01/12/2026. Fale com a sua unidade pelo chat.'});
@@ -165,7 +172,7 @@ test('Meu progresso: "Sua jornada" com as fases da API, "Você está aqui" e o p
 test('Meu progresso: liberado sem aula, o aviso da agIA no topo; várias matrículas, uma jornada por autoescola',()=>{
  telaDoProgresso();
  const lib=jornadaApi();lib.etapas=lib.etapas.map(e=>e.chave==='liberacao'?{...e,estado:{valor:1},situacao:'Liberado',data:'2026-12-12',detalhe:null}:e);
- apresentarProgresso(dados(adaptarAcompanhamento({jornadas:[lib]},['B'],[{autoescolaId:'ae1',liberacao:{liberadoEm:'2026-12-12T12:00:00Z'}}])));
+ apresentarProgresso(dados(adaptarAcompanhamento({jornadas:[lib]},['B'],[{autoescolaId:'ae1',liberacao:{liberadoEm:'2026-12-12T12:00:00Z',liberadoNaMigracao:false}}])));
  const aviso=document.querySelector('[data-aviso-liberacao]');assert.ok(aviso);
  assert.ok(aviso.textContent.includes('A '+MARCA+' liberou o agendamento das suas aulas práticas.'));
  assert.equal(aviso.querySelector('a').href,'agendamento.html');
@@ -199,10 +206,6 @@ test('bloqueio do agendamento pela jornada: estados da API, "Você está aqui" e
  // Sem etapa atual, o primeiro alerta é o "Você está aqui".
  const alerta={...j,etapas:j.etapas.map(e=>e.chave==='prova_teorica'?{...e,estado:'concluida'}:e.chave==='exames'?{...e,estado:'alerta',situacao:'Vencido'}:e)};
  assert.equal(etapasDoBloqueioDaJornada(alerta).find(e=>e.aqui)?.chave,'exames');
- // A comparação de texto das pendências só fica para a API sem as Jornadas.
- const fonte=ler('aluno/js/components/bloqueioAgendamento.js');
- assert.match(fonte,/daJornada\?\{etapas:etapasDoBloqueioDaJornada\(jornada,liberacao\),outras:\[\]\}:etapasDoBloqueio\(pendencias,liberacao\)/);
- assert.match(ler('aluno/js/components/painelAluno.js'),/mostrarBloqueioAgendamento\(\{[^}]*jornada:jornadaDoBloqueio\}\)/);
 });
 
 test('ficha da equipe: aba Jornada com stepper por fase, bloco da liberação e etapas com o selo da API',()=>{
@@ -225,7 +228,80 @@ test('ficha da equipe: aba Jornada com stepper por fase, bloco da liberação e 
  assert.equal(destino.querySelector('[data-op-etapa=prova_teorica]').querySelector('.op-badge').textContent,'Agendado');
  // A aba só aparece com a jornada da API; sem ela, o stepper de antes no Cadastro.
  const tela=ler('nivel-1-operador/js/components/unidadeOperador.js');
- assert.match(tela,/\.\.\.\(temJornada\?\[\['jornada','Jornada'\]\]:\[\]\),\['cadastro','Cadastro'\]/);
- assert.match(tela,/if\(!temJornada&&!cadastroArea\.querySelector\('\[data-op-editar-cadastro\]'\)\)montarJornada\(cadastroArea,a\);/);
  assert.doesNotMatch(tela,/validação da recepção/);
+ assert.doesNotMatch(tela,/balcão continua/);
+});
+
+// 14/12/2026 (revisão adversarial): os achados confirmados, por comportamento.
+test('estados na tela: a prova teórica fica "Pendente" com o aluno nos exames; a LADV só "Aguardando" antes da teórica',()=>{
+ const nosExames=adaptarAcompanhamento({jornadas:[jornadaApi()]},['B'],[]).jornadas[0].etapas.map(e=>e.chave==='exames'?{...e,estado:'atual'}:e.chave==='prova_teorica'?{...e,estado:'pendente'}:e);
+ const tela=Object.fromEntries(J.etapasNaTela(nosExames).map(e=>[e.chave,e.tela]));
+ assert.deepEqual([tela.prova_teorica,tela.psicologica,tela.curso_teorico],['pendente','concluida','pendente']);
+ assert.deepEqual([tela.ladv,tela.liberacao,tela.aulas,tela.prova_pratica_b,tela.conclusao],['aguardando','aguardando','aguardando','aguardando','aguardando']);
+ const aprovado=nosExames.map(e=>e.chave==='prova_teorica'?{...e,estado:'concluida'}:e);
+ assert.equal(J.etapasNaTela(aprovado).find(e=>e.chave==='ladv').tela,'pendente','depois da teórica, a LADV não espera mais nada');
+});
+
+test('bloqueio: a jornada da matrícula do agendamento e, na tela, os chips dos exames e a nota do toxicológico',()=>{
+ const js=[{autoescolaId:'ae1',etapas:[]},{autoescolaId:'ae2',etapas:[]}];
+ assert.equal(J.jornadaDaMatricula(js,'ae2'),js[1]);
+ assert.equal(J.jornadaDaMatricula(js,'outra'),js[0]);assert.equal(J.jornadaDaMatricula(js,null),js[0]);
+ assert.equal(J.jornadaDaMatricula(null,'ae1'),null);
+ corpo.replaceChildren();const main=new No('main');main.getBoundingClientRect=()=>({left:0});corpo.append(main);
+ globalThis.addEventListener??=()=>{};
+ const j=adaptarAcompanhamento({jornadas:[jornadaApi()]},['B'],[]).jornadas[0];
+ const pendente={...j,etapas:j.etapas.map(e=>e.chave==='exames'?{...e,estado:'atual',situacao:'1 de 2 em dia'}:e)};
+ const exames=[{tipo:'oftalmologico',situacao:'Aprovado',validade:'2027-06-01'},{tipo:'medico',situacao:'Pendente'},{tipo:'toxicologico',situacao:'Pendente'}];
+ const camada=mostrarBloqueioAgendamento({pendencias:['Exame médico'],liberacao:{podeSolicitar:false},jornada:pendente,exames,hoje:'2026-12-14'});
+ const etapa=camada.querySelector('[data-etapa=exames]');
+ assert.deepEqual(etapa.querySelectorAll('.booking-exames')[0].children.map(c=>[c.textContent,c.className]),[['✓ Oftalmológico','ok'],['Médico','']]);
+ assert.equal(etapa.querySelector('.booking-exames-nota').textContent,'O toxicológico pode ser feito depois, não trava o agendamento.');
+ assert.ok(etapa.textContent.includes('Você está aqui'));
+ // Sem a lista dos exames, sem chips, mas a nota continua.
+ const sem=mostrarBloqueioAgendamento({pendencias:['Exame médico'],jornada:pendente}).querySelector('[data-etapa=exames]');
+ assert.equal(sem.querySelector('.booking-exames'),null);assert.ok(sem.querySelector('.booking-exames-nota'));
+});
+
+const liberadoNaFicha=(contrato,{historico=[],detalhe='Por Ana em 12/12/2026'}={})=>{
+ const etapas=adaptarAcompanhamento({jornadas:[jornadaApi()]},['B'],[]).jornadas[0].etapas.map(e=>e.chave==='liberacao'?{...e,estado:'concluida',situacao:'Liberado',data:'2026-12-12',detalhe}:e);
+ return {id:'a1',nome:'Maria',contrato,pendencias:[],situacaoLiberacao:4,jornada:etapas,historico};
+};
+test('ficha: liberação pela equipe com situação anterior, origem e histórico; na migração, o texto da prévia',()=>{
+ const historico=[
+  {em:'2026-12-12T15:00:00Z',responsavel:'Ana',dados:[{campo:'AGENDAMENTO_LIBERADO_EM',antes:null,depois:'2026-12-12T15:00:00Z'}],justificativa:'Situação anterior: Pedido, pedido em 10/12 10:00.'},
+  {em:'2026-12-10T13:00:00Z',responsavel:'Maria',dados:[{campo:'LIBERACAO_SOLICITADA_EM',antes:null,depois:'2026-12-10T13:00:00Z'}],justificativa:''},
+  {em:'2026-12-09T13:00:00Z',responsavel:'Ana',dados:[{campo:'OBSERVACOES',antes:null,depois:'x'}]}];
+ assert.deepEqual(eventosDaLiberacao(historico).map(e=>[e.tipo,e.titulo]),[['pedido','Liberação solicitada'],['liberado','Agendamento liberado']]);
+ let destino=new No('div');
+ montarAbaJornada(destino,liberadoNaFicha({agendamentoLiberadoEm:'2026-12-12T15:00:00Z',agendamentoLiberadoPor:'Ana'},{historico}),{podeRevogar:false});
+ let lib=destino.querySelector('[data-op-jornada-liberacao]');
+ assert.equal(lib.querySelector('[data-op-liberacao-texto]').textContent,'A '+MARCA+' liberou o agendamento e avisou o aluno.');
+ const campos=Object.fromEntries(lib.querySelectorAll('dt').map(dt=>[dt.textContent,dt.parentNode.querySelector('dd').textContent]));
+ assert.deepEqual([campos['Liberado por'],campos['Situação anterior'],campos['Origem']],['Ana','Pedido, pedido em 10/12 10:00','Equipe']);
+ assert.equal(lib.querySelector('[data-op-nota-revogacao]').textContent,'Revogação: só Gerência e Master, com justificativa.');
+ const hist=lib.querySelector('[data-op-historico-liberacao]');assert.equal(hist.querySelector('summary').textContent,'Histórico da liberação');
+ assert.deepEqual(hist.querySelectorAll('li').map(li=>li.dataset.opEventoLiberacao),['pedido','liberado']);
+ // Quem pode revogar não vê a nota (vê o botão).
+ destino=new No('div');montarAbaJornada(destino,liberadoNaFicha({agendamentoLiberadoEm:'2026-12-12T15:00:00Z',agendamentoLiberadoPor:'Ana'}),{podeRevogar:true});
+ assert.equal(destino.querySelector('[data-op-nota-revogacao]'),null);assert.equal(destino.querySelector('[data-op-historico-liberacao]'),null);
+ // Migração: sem quem liberou e com o detalhe da API. Nenhum aviso foi enviado.
+ destino=new No('div');montarAbaJornada(destino,liberadoNaFicha({agendamentoLiberadoEm:'2026-10-18T12:00:00Z',agendamentoLiberadoPor:''},{detalhe:'Na migração em 18/10/2026'}));
+ lib=destino.querySelector('[data-op-jornada-liberacao]');
+ assert.equal(lib.querySelector('[data-op-liberacao-texto]').textContent,'Liberado na migração em 12/12/2026. O aluno já tinha aula agendada.');
+ assert.ok(!lib.textContent.includes('avisou o aluno'));
+ assert.deepEqual(lib.querySelectorAll('dd').map(d=>d.textContent).filter(t=>t==='Migração').length,2,'Liberado por e Origem');
+});
+
+test('ficha: aba Aulas na voz da agIA (sem o balcão) e a aba padrão Jornada, com volta para Cadastro sem jornada',()=>{
+ const etapas=adaptarAcompanhamento({jornadas:[jornadaApi()]},['B'],[]).jornadas[0].etapas;
+ const naoElegivel={contrato:{agendamentoLiberadoEm:null},pendencias:['LADV'],situacaoLiberacao:1,jornada:etapas};
+ assert.deepEqual(faixaDaLiberacao(naoElegivel),{tipo:'bloqueada',titulo:'Agendamento bloqueado',habilitar:true,texto:'Falta: Prova teórica aprovada, LADV.'});
+ const pendente=faixaDaLiberacao({contrato:{agendamentoLiberadoEm:null},pendencias:[],situacaoLiberacao:2,jornada:etapas});
+ assert.deepEqual([pendente.tipo,pendente.titulo,pendente.texto],['aguardando','Aguardando liberação para agendar','A '+MARCA+' está aguardando a liberação para o aluno agendar as próprias aulas.']);
+ assert.ok(faixaDaLiberacao({contrato:{agendamentoLiberadoEm:null,liberacaoSolicitadaEm:'2026-12-10T13:00:00Z'},pendencias:[],situacaoLiberacao:3}).texto.startsWith('O aluno pediu a liberação em 10/12/2026'));
+ assert.equal(faixaDaLiberacao({contrato:{agendamentoLiberadoEm:'2026-12-12T12:00:00Z'},situacaoLiberacao:4}),null);
+ assert.deepEqual(faixaDaLiberacao(naoElegivel,{motivoBloqueio:'Contrato vencido.'}),{tipo:'bloqueada',titulo:'Agendamento bloqueado',texto:'Contrato vencido.'});
+ assert.equal(abaDaFicha(undefined,{jornada:etapas}),'jornada');
+ assert.equal(abaDaFicha('jornada',{jornada:[]}),'cadastro');assert.equal(abaDaFicha(undefined,{}),'cadastro');
+ assert.equal(abaDaFicha('creditos',{}),'creditos');
 });

@@ -97,11 +97,17 @@ export function fasesDoAluno(jornada){
   return {chave:e.chave,titulo:e.titulo,informativa:e.informativa,estado:ESTADO_DO_ALUNO[e.tela]||'pendente',selo:seloDoAluno(e),detalhe:e.tela==='dispensada'?'':e.detalhe};
  })}));
 }
+const TRAVAS_DEPOIS_DA_LIBERACAO=Object.freeze(['cadastro','contrato','exames','psicologica','ladv']);
+const alertaDaEtapa=e=>({tom:'alerta',titulo:e.titulo+': '+String(e.situacao||'atenção').toLocaleLowerCase('pt-BR')+'.',texto:[frase(e.detalhe),'Fale com a sua unidade pelo chat.'].filter(Boolean).join(' ')});
 // O quadro "Próximo passo". tom: ok (verde), espera (laranja), alerta (vermelho) ou vazio (azul). pedir = mostra o botão.
 export function proximoPassoDaJornada(jornada,{agendadas=0}={}){
  const etapas=jornada?.etapas||[],l=jornada?.liberacao,lib=etapaDaJornada(etapas,'liberacao'),fim=etapaDaJornada(etapas,'conclusao');
  const teorica=etapaDaJornada(etapas,'prova_teorica'),teoricaFeita=!teorica||['concluida','nao-se-aplica'].includes(teorica.estado);
  if(fim?.estado==='concluida')return {tom:'ok',titulo:'Sua jornada está concluída.',texto:''};
+ // 14/12/2026 (revisão): liberado, mas com uma trava em alerta no caminho (contrato, exames, avaliação psicológica ou LADV
+ // vencidos): o agendamento fica bloqueado, então o próximo passo é o alerta, não "Agendar aula".
+ const trava=lib?.estado==='concluida'&&etapas.find(e=>e.estado==='alerta'&&TRAVAS_DEPOIS_DA_LIBERACAO.includes(e.chave));
+ if(trava)return alertaDaEtapa(trava);
  if(lib?.estado==='concluida')return {tom:'ok',titulo:'Suas aulas práticas estão liberadas.',texto:agendadas?'Você tem '+agendadas+(agendadas===1?' aula agendada':' aulas agendadas')+'. Acompanhe em Minhas aulas.':'Escolha o dia e o horário em Agendar aula.'};
  if(l?.solicitadaEm)return {tom:'espera',titulo:'Seu pedido de liberação está com a '+MARCA+'.',texto:[frase(lib?.detalhe),'A '+MARCA+' avisa quando o agendamento for liberado.'].filter(Boolean).join(' ')};
  if(l?.podeSolicitar)return {tom:'',titulo:'Você já pode pedir a liberação das aulas práticas.',texto:lib?.detalhe?frase(lib.detalhe)+' A '+MARCA+' libera depois disso.':'',pedir:true};
@@ -111,11 +117,13 @@ export function proximoPassoDaJornada(jornada,{agendadas=0}={}){
  if(prox.chave==='prova_teorica')return prox.estado==='alerta'
   ?{tom:'espera',titulo:'Próximo passo: nova prova teórica.',texto:'A '+MARCA+' avisa quando a nova prova for agendada. '+depois}
   :{tom:'espera',titulo:'Próximo passo: prova teórica.',texto:[frase(prox.detalhe),depois].filter(Boolean).join(' ')};
- if(prox.estado==='alerta')return {tom:'alerta',titulo:prox.titulo+': '+String(prox.situacao||'atenção').toLocaleLowerCase('pt-BR')+'.',texto:[frase(prox.detalhe),'Fale com a sua unidade pelo chat.'].filter(Boolean).join(' ')};
+ if(prox.estado==='alerta')return alertaDaEtapa(prox);
  return {tom:'espera',titulo:'Próximo passo: '+prox.titulo.toLocaleLowerCase('pt-BR')+'.',texto:teoricaFeita?frase(prox.detalhe):'Depois da aprovação na prova teórica, você pode pedir a liberação das aulas práticas.'};
 }
 // O aviso da agIA no topo do Meu progresso: liberado e ainda sem aula agendada ou feita (some com a primeira aula).
-export const avisoDeLiberacao=(jornadas,{agendadas=0,realizadas=0}={})=>agendadas||realizadas?null:(jornadas||[]).map(j=>j.liberacao).find(l=>l?.liberadoEm)||null;
+// 14/12/2026 (revisão): na liberação da migração nenhuma mensagem foi enviada, e a prévia não mostra o aviso. Só aparece
+// quando a API diz que a liberação não foi da migração (liberadoNaMigracao === false, D-13); sem o campo, não aparece.
+export const avisoDeLiberacao=(jornadas,{agendadas=0,realizadas=0}={})=>agendadas||realizadas?null:(jornadas||[]).map(j=>j.liberacao).find(l=>l?.liberadoEm&&l.liberadoNaMigracao===false)||null;
 export const jornadaDispensada=j=>['exames','psicologica'].every(c=>etapaDaJornada(j?.etapas,c)?.estado==='nao-se-aplica');
 
 // 04/12/2026 (tarefa 13): no Meu progresso, o "Agendamento da prova" mostra só as provas de hoje em diante (hoje =

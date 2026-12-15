@@ -23,7 +23,7 @@ import {botaoCadastroRecurso,abrirFormularioInstrutor,abrirFormularioVeiculo} fr
 import {AVISO_ONIBUS,NOMES_CATEGORIA,LOCAIS_ONIBUS,rotuloCategoria,OPCOES_MATRICULA,textoDaPista} from '../../../shared/js/categorias.js';
 import {marcarErrosDoServidor} from '../../../shared/js/errosDeCampo.js';
 import {montarEdicaoCadastro,montarJornada,etapaAtual,montarExamesProvas,montarProvas,montarHistoricoProvas,montarLinhaTempo} from './fichaEvolucao.js';
-import {montarAbaJornada} from './jornadaFicha.js';
+import {montarAbaJornada,faixaDaLiberacao,abaDaFicha,temJornadaNaFicha} from './jornadaFicha.js';
 import {el,botao,campo,select,entrada,modal,card,iconeSvg,mostrarToast,campoArquivo,mostrarAviso} from './uiOperador.js';
 import {montarEstruturaOperador} from './painelOperador.js';
 import {menuAcoes} from '../../../shared/components/menuAcoes.js';
@@ -392,7 +392,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         const {aluno:a,resumoAulas,resumoLiberacao,aulas,linhaTempo}=resposta;
         // 14/12/2026 (rodada da agIA, jornada): a aba Jornada (a primeira) só com a jornada da API; no modo local, o stepper
         // de antes continua no Cadastro.
-        const temJornada=Array.isArray(a.jornada)&&a.jornada.length>0;if(abaFicha==='jornada'&&!temJornada)abaFicha='cadastro';
+        const temJornada=temJornadaNaFicha(a);abaFicha=abaDaFicha(abaFicha,a);
         ficha.dataset.opAba=abaFicha;ficha.querySelector('.op-dialog-heading h2').textContent=a.nome;
         const subtitulo=el('p',undefined,'op-ficha-subtitulo');subtitulo.append(`${formatarCpf(a.cpf)} · Categoria ${textoCategorias(a)||'não informada'} · `,badge(situacaoCadastro(a)));fichaConteudo.replaceChildren(subtitulo);
         const abas=el('div',undefined,'op-local-tabs');abas.setAttribute('aria-label','Seções da ficha');
@@ -404,7 +404,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
             const podeAlterar=permissoes.includes('anotar'),acoes=[];
             if(podeAlterar&&podeHabilitarAgendamento(a))acoes.push(botaoHabilitarAgendamento(a,renderizarFicha));
             if(permissoes.includes('corrigir-registro')&&a.contrato?.agendamentoLiberadoEm&&servico.revogarLiberacaoDoAluno){const b=botao('Revogar liberação',()=>corrigirLiberacao(a,false));b.dataset.opRevogarLiberacao='';acoes.push(b);}
-            const area=el('section');area.dataset.opFichaJornada='';fichaConteudo.append(area);montarAbaJornada(area,a,{acoes});
+            const area=el('section');area.dataset.opFichaJornada='';fichaConteudo.append(area);montarAbaJornada(area,a,{acoes,podeRevogar:permissoes.includes('corrigir-registro')});
         }
         if(abaFicha==='cadastro'){
             const cadastroArea=el('section');fichaConteudo.append(cadastroArea);
@@ -430,11 +430,12 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         if(abaFicha==='creditos'){
             // Aba Aulas enxuta: uma faixa com a liberação (bloqueio em destaque) e, por categoria, o progresso das aulas
             // realizadas sobre as adquiridas e os números que importam para agendar.
-            const semLiberacao=!!(a.contrato&&!a.contrato.agendamentoLiberadoEm);
-            const bloqueio=resumoLiberacao.motivoBloqueio||(semLiberacao?(pedidoDeLiberacao(a)?'O aluno pediu a liberação para agendar em '+dataHoraCurta(a.contrato.liberacaoSolicitadaEm)+'. Enquanto não for habilitado, ele não agenda sozinho (o balcão continua marcando).':'O aluno ainda não foi habilitado para agendar sozinho. O balcão continua marcando as aulas.'):''),semSaldo=!bloqueio&&Object.values(resumoLiberacao.categorias||{}).every(s=>!(s?.disponiveis>0));
-            const faixa=el('div',undefined,'op-aulas-liberacao'+(resumoLiberacao.motivoBloqueio?' op-aulas-bloqueada':semLiberacao?' op-aulas-aguardando':semSaldo?' op-aulas-sem-saldo':''));faixa.setAttribute('role',resumoLiberacao.motivoBloqueio?'alert':'status');
-            faixa.append(el('strong',resumoLiberacao.motivoBloqueio?'Agendamento bloqueado':semLiberacao?'Aguardando liberação para agendar':semSaldo?'Sem aulas disponíveis':'Liberado para agendar'),el('span',bloqueio?bloqueio:semSaldo?'Todas as aulas já estão reservadas ou realizadas. Contrate um pacote ou adicione aulas avulsas abaixo.':'Há aulas disponíveis para agendar.'));
-            if(!resumoLiberacao.motivoBloqueio&&semLiberacao&&podeHabilitarAgendamento(a))faixa.append(botaoHabilitarAgendamento(a,renderizarFicha));fichaConteudo.append(faixa);
+            // 14/12/2026 (revisão, prévia "Jornada do aluno"): a faixa da liberação na voz da agIA (faixaDaLiberacao); o
+            // balcão também exige a liberação (chave TodosOsCaminhos), então a frase antiga sobre o balcão saiu.
+            const lib=faixaDaLiberacao(a,{motivoBloqueio:resumoLiberacao.motivoBloqueio}),semSaldo=!lib&&Object.values(resumoLiberacao.categorias||{}).every(s=>!(s?.disponiveis>0));
+            const faixa=el('div',undefined,'op-aulas-liberacao'+(lib?' op-aulas-'+lib.tipo:semSaldo?' op-aulas-sem-saldo':''));faixa.setAttribute('role',lib?.tipo==='bloqueada'?'alert':'status');faixa.dataset.opFaixaLiberacao=lib?.tipo||'liberado';
+            faixa.append(el('strong',lib?lib.titulo:semSaldo?'Sem aulas disponíveis':'Liberado para agendar'),el('span',lib?lib.texto:semSaldo?'Todas as aulas já estão reservadas ou realizadas. Contrate um pacote ou adicione aulas avulsas abaixo.':'Há aulas disponíveis para agendar.'));
+            if(lib?.habilitar&&podeHabilitarAgendamento(a))faixa.append(botaoHabilitarAgendamento(a,renderizarFicha));fichaConteudo.append(faixa);
             const grade=el('div',undefined,'op-resumo-aulas'),numero=(chave,v)=>{const n=el('strong',v===null||v===undefined?'—':String(v));n.dataset.opTotal=chave;return n;};
             for(const [c,resumo] of Object.entries(resumoAulas)){
                 const saldos=resumoLiberacao.categorias[c],item=el('section',undefined,'op-resumo-aulas-card');item.dataset.opResumoCategoria=c;
@@ -600,7 +601,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         const ha=d=>{const n=Math.round((new Date(hojeBrasil()+'T12:00:00')-new Date(diaBr(d)+'T12:00:00'))/864e5);return n<=0?'Hoje':n===1?'Ontem':'Há '+n+' dias';};
         const pessoa=a=>{const c=el('div',undefined,'op-lib-aluno');c.append(el('strong',a.nome),el('span',a.cpf?'CPF '+formatarCpf(a.cpf):'CPF não informado'));return c;};
         const quando=(d,extra)=>{const c=el('div',undefined,'op-lib-quando');c.append(el('span',dataHoraCurta(d)),el('small',extra));return c;};
-        const linhas=pedidos.map(a=>{const acoes=el('div',undefined,'op-linha-acoes op-lib-acoes');acoes.append(botao('Abrir ficha',()=>abrirFicha(a.id,'cadastro')));if(podeHabilitarAgendamento(a))acoes.append(botaoHabilitarAgendamento(a,dadosAtualizados));
+        const linhas=pedidos.map(a=>{const acoes=el('div',undefined,'op-linha-acoes op-lib-acoes');acoes.append(botao('Abrir ficha',()=>abrirFicha(a.id)));if(podeHabilitarAgendamento(a))acoes.append(botaoHabilitarAgendamento(a,dadosAtualizados));
             return [pessoa(a),textoCategorias(a)||'—',quando(a.contrato.liberacaoSolicitadaEm,ha(a.contrato.liberacaoSolicitadaEm)),acoes];});
         const vazio=el('div',undefined,'op-dias-prova-vazio');vazio.append(el('strong','Nenhum pedido pendente'),el('span','Quando um aluno aprovado na teórica pedir para agendar, ele aparece aqui.'));
         const cartao=card('Pedidos para agendar',el('p','Alunos aprovados na teórica que pediram para agendar as próprias aulas práticas. Confira a ficha e habilite o agendamento; a '+MARCA+' avisa o aluno na hora.','op-help'),pedidos.length?tabela(['Aluno','Categoria','Pedido em',''],linhas):vazio);

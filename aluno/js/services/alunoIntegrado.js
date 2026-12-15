@@ -14,7 +14,7 @@ import {registrarUnidadesDaApi,completarUnidadeNovaComLocal} from '../../../shar
 import {MARCA} from '../../../shared/js/marca.js';
 import {adaptarJornadas} from '../../../shared/js/jornada.js';
 // 24/11/2026 (pedido do usuário): a liberação para agendar da matrícula (pedido do aluno e liberação da Recepção).
-function liberacaoDe(m){const l=m?.liberacao;if(!l)return null;return {solicitadaEm:l.solicitadaEm||null,liberadoEm:l.liberadoEm||null,podeSolicitar:l.podeSolicitar===true,pendencias:l.pendencias||[]};}
+function liberacaoDe(m){const l=m?.liberacao;if(!l)return null;return {solicitadaEm:l.solicitadaEm||null,liberadoEm:l.liberadoEm||null,podeSolicitar:l.podeSolicitar===true,pendencias:l.pendencias||[],liberadoNaMigracao:typeof l.liberadoNaMigracao==='boolean'?l.liberadoNaMigracao:null};}
 const comLiberacao=(acompanhamento,liberacao)=>acompanhamento&&liberacao?{...acompanhamento,liberacao}:acompanhamento;
 
 const numero=v=>v?.valor??v;

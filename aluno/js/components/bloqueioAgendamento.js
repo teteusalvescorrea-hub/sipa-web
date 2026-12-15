@@ -7,8 +7,11 @@
 // 14/12/2026 (rodada da agIA, jornada): com a jornada da API (acompanhamento.jornadas), a linha do tempo sai das etapas
 // dela (estado, situação e detalhe prontos), sem comparar o texto das pendências. A lista por nome (etapasDoBloqueio)
 // fica só para a API sem as Jornadas.
+// 14/12/2026 (revisão): com a jornada, a etapa dos exames médicos continua com os chips de cada exame (do acompanhamento,
+// GET alunos/me/acompanhamento) e a nota do toxicológico.
 import {MARCA} from '../../../shared/js/marca.js';
 import {etapasNaTela,diaDoInstante,ETAPAS_INFORMATIVAS} from '../../../shared/js/jornada.js';
+import {situacaoExame} from '../domain/habilitacaoAluno.js';
 const EXAMES=[['Exame oftalmológico','Oftalmológico'],['Exame médico','Médico']],PSICOLOGICA='Avaliação psicológica';
 const VALIDACAO=['Validação do cadastro','Validação do cadastro pela recepção'],TEORICA='Prova teórica aprovada',LADV='LADV',LIBERACAO='Liberação para agendamento';
 const CONHECIDAS=new Set([...VALIDACAO,PSICOLOGICA,TEORICA,LADV,LIBERACAO,'Exame toxicológico',...EXAMES.map(([n])=>n)]);
@@ -92,26 +95,34 @@ export function etapasDoBloqueio(pendencias=[],liberacao=null){
 // As etapas da jornada até a liberação (sem o curso, que é informativo) e, no fim, o agendamento das aulas. A etapa atual
 // é a da API (ou o primeiro alerta); "dispensada" é o "Não se aplica" do já habilitado.
 const ESTADO_NO_BLOQUEIO=Object.freeze({concluida:'feito',atual:'atual',pendente:'pendente',aguardando:'pendente',alerta:'falhou',dispensada:'dispensada'});
-export function etapasDoBloqueioDaJornada(jornada,liberacao=null){
+// Os chips dos exames médicos (oftalmológico e médico) pela situação de cada um no acompanhamento. Sem a lista, sem chips.
+const EXAMES_DO_BLOQUEIO=[['oftalmologico','Oftalmológico'],['medico','Médico']];
+export function chipsDosExames(exames,hoje){
+ if(!Array.isArray(exames)||!exames.length)return null;
+ return EXAMES_DO_BLOQUEIO.map(([tipo,nome])=>{const x=exames.find(e=>e?.tipo===tipo);return {nome,ok:!!x&&situacaoExame(x,hoje).emDia};});
+}
+export function etapasDoBloqueioDaJornada(jornada,liberacao=null,{exames=null,hoje=''}={}){
  const todas=etapasNaTela(jornada?.etapas),fim=todas.findIndex(e=>e.chave==='liberacao');
  const etapas=(fim>=0?todas.slice(0,fim+1):todas).filter(e=>!ETAPAS_INFORMATIVAS.includes(e.chave)).map(e=>{
   const estado=ESTADO_NO_BLOQUEIO[e.tela]||'pendente',feito=estado==='feito'||estado==='dispensada';
   let texto=feito?e.situacao||e.detalhe:e.detalhe||e.situacao;
   if(e.chave==='liberacao'&&!feito)texto=liberacao?.solicitadaEm?'Pedido enviado'+(diaDoInstante(liberacao.solicitadaEm)?' em '+diaDoInstante(liberacao.solicitadaEm):'')+'. A '+MARCA+' avisa quando liberar.'
    :liberacao?.podeSolicitar?'Você já pode pedir a liberação':e.detalhe||'Depois das etapas acima, a '+MARCA+' libera o agendamento';
-  return {chave:e.chave,titulo:e.titulo,estado,feito,texto:texto||''};
+  const etapa={chave:e.chave,titulo:e.titulo,estado,feito,texto:texto||''};
+  if(e.chave==='exames'&&estado!=='dispensada'){etapa.notaToxicologico=true;const chips=chipsDosExames(exames,hoje);if(chips)etapa.exames=chips;}
+  return etapa;
  });
  if(!etapas.some(e=>e.estado==='atual')){const alerta=etapas.find(e=>e.estado==='falhou');if(alerta)alerta.aqui=true;}
  etapas.push({chave:'aulas',titulo:'Agendar as aulas práticas',estado:'pendente',feito:false,texto:'Liberado assim que as etapas acima forem concluídas'});
  return etapas;
 }
 
-export function mostrarBloqueioAgendamento({pendencias=[],liberacao=null,pedirLiberacao=null,jornada=null}={}){
+export function mostrarBloqueioAgendamento({pendencias=[],liberacao=null,pedirLiberacao=null,jornada=null,exames=null,hoje=''}={}){
  const principal=document.querySelector('main.booking-main')||document.querySelector('main');if(!principal)return null;
  garantirEstilo();
  principal.querySelector(':scope>.booking-bloqueio-camada')?.remove();
  const daJornada=Array.isArray(jornada?.etapas)&&jornada.etapas.length;
- const {etapas,outras}=daJornada?{etapas:etapasDoBloqueioDaJornada(jornada,liberacao),outras:[]}:etapasDoBloqueio(pendencias,liberacao);
+ const {etapas,outras}=daJornada?{etapas:etapasDoBloqueioDaJornada(jornada,liberacao,{exames,hoje}),outras:[]}:etapasDoBloqueio(pendencias,liberacao);
  const camada=el('div',undefined,'booking-bloqueio-camada');camada.dataset.bookingBloqueio='';
  const cartao=el('section',undefined,'booking-bloqueio-cartao');cartao.setAttribute('role','alertdialog');cartao.setAttribute('aria-modal','false');cartao.setAttribute('aria-labelledby','booking-bloqueio-titulo');
  const titulo=el('h2','Seu agendamento ainda está bloqueado');titulo.id='booking-bloqueio-titulo';
@@ -124,7 +135,8 @@ export function mostrarBloqueioAgendamento({pendencias=[],liberacao=null,pedirLi
   const texto=el('div',undefined,'booking-etapa-texto'),nome=el('strong',e.titulo);
   if(e.estado==='atual'||e.aqui)nome.append(el('span','Você está aqui','booking-aqui'));
   texto.append(nome,el('span',daJornada?e.texto:e.feito?e.feitoTexto:e.faltaTexto));
-  if(e.exames){const lista=el('div',undefined,'booking-exames');for(const x of e.exames)lista.append(el('span',(x.ok?'✓ ':'')+x.nome,x.ok?'ok':''));texto.append(lista,el('small','O toxicológico pode ser feito depois, não trava o agendamento.','booking-exames-nota'));}
+  if(e.exames){const lista=el('div',undefined,'booking-exames');for(const x of e.exames)lista.append(el('span',(x.ok?'✓ ':'')+x.nome,x.ok?'ok':''));texto.append(lista);}
+  if(e.exames||e.notaToxicologico)texto.append(el('small','O toxicológico pode ser feito depois, não trava o agendamento.','booking-exames-nota'));
   if(e.chave==='liberacao'&&!e.feito&&liberacao?.podeSolicitar&&!liberacao?.solicitadaEm&&pedirLiberacao){const caixa=el('div',undefined,'booking-bloqueio-pedido');caixa.append(pedirLiberacao());texto.append(caixa);}
   li.setAttribute('aria-label',e.titulo+': '+(e.estado==='feito'?'concluído':e.estado==='dispensada'?'dispensada':e.estado==='atual'||e.aqui?'etapa atual':e.estado==='falhou'?'atenção':'a fazer'));
   li.append(marca,texto);linha.append(li);

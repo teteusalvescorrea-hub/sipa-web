@@ -545,6 +545,10 @@ html[data-theme=dark] .op-unidade .op-pendencias-erro{color:#ffb4b7}
 .op-jornada-req[data-ok=sim]{background:#e6f1ed;border-color:#bfd7cd;color:#326750}
 .op-jornada-req[data-ok=nao]{background:#f8f0e1;border-color:#e6d9ba;color:#806028}
 .op-jornada-req[data-ok=dispensado]{border-style:dashed;color:var(--op-muted)}
+.op-jornada-lib-hist{margin-top:12px;font-size:13px}
+.op-jornada-lib-hist summary{cursor:pointer;font-weight:600;color:var(--progress-blue,#1769aa)}
+.op-jornada-lib-hist ol{display:grid;gap:8px;margin:8px 0 0;padding-left:18px}
+.op-jornada-lib-hist small{display:block;color:var(--op-muted);overflow-wrap:anywhere}
 .op-jornada-grade{columns:3 250px;column-gap:14px;margin-top:14px}
 .op-jornada-fase{break-inside:avoid;margin:0 0 14px;padding:12px;border:1px solid var(--op-line);border-radius:10px}
 .op-jornada-fase-topo{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px}

@@ -29,15 +29,19 @@ export const ETAPAS_INFORMATIVAS=Object.freeze(['curso_teorico']);
 // As que não levam a jornada adiante (a API nunca as marca como Atual).
 const FORA_DO_CAMINHO=['cadastro','documentacao','contrato','curso_teorico','conclusao'];
 
-// O estado na tela: os 5 da API mais 'aguardando' (D-7: a etapa pendente depois da etapa atual, que ainda será liberada)
-// e 'dispensada' (o "Não se aplica" da API, com a situação dela: Dispensados, Dispensada ou Não se aplica). A avaliação
-// psicológica corre junto com os exames médicos e o curso é informativo: os dois nunca ficam "Aguardando".
-const SEM_ESPERA=['psicologica',...ETAPAS_INFORMATIVAS];
+// O estado na tela: os 5 da API mais 'aguardando' e 'dispensada' (o "Não se aplica" da API, com a situação dela:
+// Dispensados, Dispensada ou Não se aplica). A API ainda não manda o "Aguardando" (D-7, api_pendente). Até ela mandar, só
+// as etapas que a prévia mostra como "Aguardando" (as que dependem de uma anterior: LADV antes da aprovação na teórica,
+// liberação, aulas, provas práticas e conclusão) ficam assim, quando pendentes depois da etapa atual. Prova teórica,
+// avaliação psicológica e curso ficam "Pendente", como na prévia.
+const ESPERA=c=>['ladv','liberacao','aulas','conclusao'].includes(c)||/^prova_pratica_/.test(c);
 export function etapasNaTela(etapas){
  const lista=Array.isArray(etapas)?etapas:[];
  let marco=lista.findIndex(e=>e.estado==='atual');
  if(marco<0)marco=lista.findIndex(e=>e.estado==='alerta'&&!FORA_DO_CAMINHO.includes(e.chave));
- return lista.map((e,i)=>({...e,tela:e.estado==='nao-se-aplica'?'dispensada':e.estado==='pendente'&&marco>=0&&i>marco&&!SEM_ESPERA.includes(e.chave)?'aguardando':e.estado,
+ const teoricaFeita=['concluida','nao-se-aplica'].includes(lista.find(e=>e.chave==='prova_teorica')?.estado);
+ const aguarda=(e,i)=>e.estado==='pendente'&&marco>=0&&i>marco&&ESPERA(e.chave)&&!(e.chave==='ladv'&&teoricaFeita);
+ return lista.map((e,i)=>({...e,tela:e.estado==='nao-se-aplica'?'dispensada':aguarda(e,i)?'aguardando':e.estado,
   informativa:ETAPAS_INFORMATIVAS.includes(e.chave)}));
 }
 
@@ -62,6 +66,8 @@ export function situacaoDaFase(f){
  return conta.some(e=>e.estado==='atual')?'atual':'pendente';
 }
 
+// A jornada da matrícula do agendamento (a da mesma autoescola); sem ela, a primeira.
+export const jornadaDaMatricula=(jornadas,autoescolaId)=>Array.isArray(jornadas)?jornadas.find(j=>autoescolaId&&j?.autoescolaId===autoescolaId)||jornadas[0]||null:null;
 export const etapaDaJornada=(etapas,chave)=>(Array.isArray(etapas)?etapas:[]).find(e=>e.chave===chave)||null;
 export const dataDaEtapa=d=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))?String(d).split('-').reverse().join('/'):'';
 // Um instante da API (pedido ou liberação) no dia de Brasília; a data pura (DateOnly) fica como está.
