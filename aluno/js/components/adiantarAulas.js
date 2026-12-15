@@ -12,6 +12,7 @@ const quando=iso=>{const s=String(iso||'');return s?s.slice(8,10)+'/'+s.slice(5,
 const ICONE_OK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const ROTULO='Quero adiantar minhas aulas',ROTULO_ENVIADO='Pedido de antecipação enviado';
 const USA_DISPONIBILIDADE='A '+MARCA+' utiliza sua disponibilidade para identificar oportunidades de antecipar suas aulas.';
+export const ROTA_ANTECIPACAO='antecipacao.html';
 const JA_ENVIADO=pedidoEm=>({titulo:'Seu pedido já está com a '+MARCA,texto:'Você pediu para adiantar suas aulas em '+quando(pedidoEm)+'. '+USA_DISPONIBILIDADE});
 
 // O botão no estado "enviado" (verde, com o visto) ou de volta ao normal.
@@ -37,6 +38,8 @@ function confirmacao(origem,{titulo,texto,erro=false,alterar=null}){
  const fechar=el('button','Fechar','lesson-hire-fechar');fechar.type='button';fechar.onclick=()=>d.close();
  const rodape=el('footer');
  if(alterar){const b=el('button','Alterar dias e horários','lesson-hire-fechar lesson-adiantar-alterar');b.type='button';b.onclick=()=>{d.onclose=null;d.close();d.remove();alterar();};rodape.append(b);}
+ // 14/12/2026 (rodada da agIA, seção 7): com o pedido enviado, o caminho para as oportunidades que a agIA achou.
+ if(!erro){const ver=el('a','Ver oportunidades','lesson-hire-fechar lesson-adiantar-ver');ver.href=ROTA_ANTECIPACAO;rodape.append(ver);}
  rodape.append(fechar);
  d.append(cabecalho,corpo,rodape);
  d.onclose=()=>{d.remove();origem?.focus();};
@@ -51,14 +54,23 @@ export const PERIODOS_ADIANTAR=[['Manhã',['07:00','08:00','09:00','10:00','11:0
 const escolhaAtual=botao=>{try{return JSON.parse(botao.dataset.disponibilidade||'{}');}catch{return {};}};
 
 function escolherDisponibilidade(botao,{alterar=false}={}){
+ const atual=escolhaAtual(botao);
+ abrirDisponibilidade({dias:atual.dias,horarios:atual.horarios,titulo:alterar?'Alterar dias e horários':'Quando você pode fazer aula?',
+  intro:'Marque os dias e os horários em que você tem disponibilidade. '+USA_DISPONIBILIDADE,rotuloEnviar:alterar?'Salvar alteração':'Enviar pedido',
+  aoEnviar:disponibilidade=>enviarPedido(botao,disponibilidade,alterar)});
+}
+
+// 14/12/2026 (rodada da agIA, seção 7): o mesmo diálogo dos dias e horários, aberto também pela página Antecipar aulas.
+// aoEnviar recebe {diasDaSemana, horarios}; sem enviar, o foco volta à origem.
+export function abrirDisponibilidade({dias:diasIniciais=[],horarios:horasIniciais=[],titulo,intro,rotuloEnviar,aoEnviar,origem=null}){
  document.querySelector('.lesson-adiantar-dialog')?.remove();
- const atual=escolhaAtual(botao),dias=new Set(atual.dias||[]),horas=new Set(atual.horarios||[]);
+ const dias=new Set(diasIniciais||[]),horas=new Set(horasIniciais||[]);let enviado=false;
  const d=el('dialog',undefined,'lesson-cancel-dialog lesson-hire-dialog lesson-adiantar-dialog lesson-adiantar-escolha');
  d.setAttribute('aria-labelledby','lesson-adiantar-title');
  const cabecalho=el('header');cabecalho.innerHTML=ICONE;
- const h=el('h2',alterar?'Alterar dias e horários':'Quando você pode fazer aula?');h.id='lesson-adiantar-title';h.tabIndex=-1;cabecalho.append(h);
+ const h=el('h2',titulo);h.id='lesson-adiantar-title';h.tabIndex=-1;cabecalho.append(h);
  const corpo=el('div',undefined,'lesson-adiantar-form');
- corpo.append(el('p','Marque os dias e os horários em que você tem disponibilidade. '+USA_DISPONIBILIDADE,'lesson-adiantar-intro'));
+ corpo.append(el('p',intro,'lesson-adiantar-intro'));
  const chip=(texto,ativo,aoMudar,titulo)=>{const b=el('button',texto,'lesson-adiantar-chip');b.type='button';b.setAttribute('aria-pressed',String(ativo));if(titulo)b.setAttribute('aria-label',titulo);
   b.onclick=()=>{const v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(v));aoMudar(v);validar();};return b;};
  const grupo=(titulo,...filhos)=>{const s=el('fieldset',undefined,'lesson-adiantar-grupo');s.append(el('legend',titulo),...filhos);return s;};
@@ -76,11 +88,11 @@ function escolherDisponibilidade(botao,{alterar=false}={}){
  corpo.append(el('p','No sábado, as aulas vão até as 11:00.','lesson-adiantar-dica'));
  const aviso=el('p','','lesson-adiantar-aviso');aviso.setAttribute('role','status');corpo.append(aviso);
  const cancelar=el('button','Cancelar','lesson-hire-fechar');cancelar.type='button';cancelar.onclick=()=>d.close();
- const enviar=el('button',alterar?'Salvar alteração':'Enviar pedido','lesson-adiantar-enviar');enviar.type='button';
+ const enviar=el('button',rotuloEnviar,'lesson-adiantar-enviar');enviar.type='button';
  function validar(){const ok=dias.size>0&&horas.size>0;enviar.disabled=!ok;aviso.textContent=ok?dias.size+(dias.size===1?' dia':' dias')+' e '+horas.size+(horas.size===1?' horário':' horários')+' escolhidos.':'Escolha pelo menos um dia e um horário.';}
- enviar.onclick=()=>{d.close();enviarPedido(botao,{diasDaSemana:[...dias].sort((a,b)=>a-b),horarios:[...horas].sort()},alterar);};
+ enviar.onclick=()=>{enviado=true;d.close();aoEnviar({diasDaSemana:[...dias].sort((a,b)=>a-b),horarios:[...horas].sort()});};
  const rodape=el('footer');rodape.append(cancelar,enviar);
- d.append(cabecalho,corpo,rodape);d.onclose=()=>{d.remove();};
+ d.append(cabecalho,corpo,rodape);d.onclose=()=>{d.remove();if(!enviado&&origem?.isConnected!==false)origem?.focus?.();};
  document.body.append(d);d.showModal();h.focus({preventScroll:true});validar();
 }
 
@@ -97,7 +109,7 @@ async function enviarPedido(botao,disponibilidade,alterar){
   guardarDisponibilidade(botao,r);mostrarEstado(botao,r?.pedidoEm||new Date().toISOString());
   const resumo=resumoDisponibilidade(r?.diasDaSemana||disponibilidade.diasDaSemana,r?.horarios||disponibilidade.horarios);
   confirmacao(botao,{titulo:alterar?'Dias e horários atualizados':'Pedido enviado à '+MARCA,texto:(alterar?'A '+MARCA+' já considera os novos dias e horários':'A '+MARCA+' recebeu seu pedido para adiantar as aulas')+(resumo?'. Você pode: '+resumo+'.':'.')});
- }catch(e){if(!alterar)mostrarEstado(botao,null);else mostrarEstado(botao,botao.dataset.pedidoEm);confirmacao(botao,{titulo:'Não foi possível enviar',texto:e?.message||'Tente de novo em instantes ou fale com a equipe em Mensagens.',erro:true});}
+ }catch(e){if(!alterar)mostrarEstado(botao,null);else mostrarEstado(botao,botao.dataset.pedidoEm);confirmacao(botao,{titulo:'Não foi possível enviar',texto:e?.message||'Tente de novo em instantes ou fale com a sua unidade pelo chat.',erro:true});}
  finally{delete botao.dataset.enviando;botao.removeAttribute('aria-busy');}
 }
 function guardarDisponibilidade(botao,r){if(r)botao.dataset.disponibilidade=JSON.stringify({dias:r.diasDaSemana||[],horarios:r.horarios||[]});}

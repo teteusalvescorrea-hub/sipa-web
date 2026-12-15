@@ -38,6 +38,23 @@ export function adaptarInteresse(i){
   situacao:SITUACAO_INTERESSE[s]??i?.situacao?.descricao??(typeof s==='string'?s:'Aguardando'),aberto:![3,4].includes(s),marcadoEm:i?.marcadoEm??i?.criadoEm??null};
 }
 
+// 14/12/2026 (rodada da agIA, seção 7): a página Antecipar aulas (AntecipacaoDoAlunoDtos.cs, GET alunos/me/antecipacao).
+// Datas em Brasília sem fuso ("2026-12-15T07:00"); o inicioApi volta igual no aceite e na recusa. Bloqueio = o motivo que
+// o aceite daria (com ele, nenhuma oportunidade). Antecipadas: De = o horário anterior (null se a API não leu).
+const minuto=v=>v?String(v).slice(0,16):null;
+export function adaptarAntecipacao(r){
+ const d=r?.disponibilidade,ac=r?.acompanhar;
+ return {disponibilidade:{dias:(d?.dias||[]).map(Number),horarios:(d?.horarios||[]).map(h=>String(h).slice(0,5)),desde:minuto(d?.desde),ativa:d?.ativa===true},
+  bloqueio:String(r?.bloqueio||'').trim()||null,
+  oportunidades:(r?.oportunidades||[]).map(o=>({categoria:categoria(o.categoria),inicio:minuto(o.inicio),inicioApi:o.inicio,fim:minuto(o.fim),unidadeId:o.unidadeId||null,unidade:o.unidade||'',
+   instrutorId:o.motoristaId,instrutor:o.instrutor||'Instrutor',veiculoId:o.veiculoId,veiculo:o.veiculo||'Veículo',aulaSugeridaId:o.aulaSugeridaId,
+   aulas:(o.aulas||[]).map(a=>({id:a.id,inicio:minuto(a.dataHoraInicio)})),exigeAceite:o.exigeAceiteDoInstrutor===true})),
+  acompanhar:{naFila:Number(ac?.naFila)||0,ofertasAbertas:Number(ac?.ofertasAbertas)||0,
+   antecipadas:(ac?.antecipadas||[]).map(a=>({agendamentoId:a.agendamentoId,de:minuto(a.de),para:minuto(a.para),em:minuto(a.em)}))}};
+}
+// O horário e a categoria da oportunidade, como a API leu (aceite e recusa).
+export const corpoOportunidade=o=>({inicio:o?.inicioApi??o?.inicio,categoria:NUMERO[o?.categoria]??null});
+
 // Agendamento automático (F13Dtos.cs). Ida: categoria 1/2/3 e só ids da API (as unidades da tela são nomes do
 // catálogo; vazias = a unidade da categoria). Volta: a proposta no formato de gerarPropostaAutomatica (sem reserva).
 const GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -367,6 +384,13 @@ export function criarServicoAluno(){
   // Sino e item Mensagens: somente os avisos ainda não lidos.
   // 09/11/2026: a página Mensagens é só o chat; o número do menu soma as não lidas da Recepção e da Gerência.
   totalNaoLidas:async()=>{const [recepcao,diretas]=await Promise.all([opcional(api.Get('alunos/me/conversas/nao-lidas')),opcional(api.Get('alunos/me/chat/resumo'))]);return (Number(recepcao?.total??recepcao)||0)+(Number(diretas?.naoLidas)||0);},
+  // 14/12/2026 (rodada da agIA, seção 7): a página Antecipar aulas. O aceite move a mesma aula (aulaId: a escolhida; sem
+  // ela, a sugerida) e devolve {agendamentoId, dataHoraInicio, aguardandoAceite}; a recusa guarda o horário (204). Os dias
+  // e horários são os do "Quero adiantar minhas aulas" (o mesmo pedido).
+  consultarAntecipacao:async()=>{try{return adaptarAntecipacao(await api.Get('alunos/me/antecipacao'));}catch(e){throw comoErro(e);}},
+  aceitarAntecipacao:async(o,aulaId,chave)=>{try{return await api.Post('alunos/me/antecipacao/aceite',{...corpoOportunidade(o),motoristaId:o.instrutorId,veiculoId:o.veiculoId,unidadeId:o.unidadeId||null,aulaId:aulaId||null},{cabecalhos:{'Idempotency-Key':chave||chaveOperacao()}});}catch(e){throw comoErro(e);}finally{invalidar();}},
+  recusarAntecipacao:async o=>{try{await api.Post('alunos/me/antecipacao/recusa',corpoOportunidade(o));}catch(e){throw comoErro(e);}},
+  salvarDisponibilidade:async({diasDaSemana,horarios})=>{try{return await api.Post('alunos/me/pedido-adiantamento',{diasDaSemana,horarios});}catch(e){throw comoErro(e);}},
   // Agendamento automático: F13 (D19).
   buscarAgendamentoAutomatico,salvarPreferenciasAutomaticas,recursosAutomaticos};
 }
