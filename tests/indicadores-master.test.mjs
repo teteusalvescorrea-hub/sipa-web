@@ -60,8 +60,9 @@ test('Master: só os 4 números da rede, com seta, status e meta; a explicação
 
 test('Master: placar com as colunas escolhidas, uma linha por unidade e a Rede no pé; destaque com ícone só fora da rede',async()=>{
  const {host}=await montar(resposta());
- const placar=buscar(host,'[data-ind-secao="placar"]');assert.equal(buscar(placar,'.ind-secao-titulo').textContent,'Por unidade');
- assert.deepEqual(textos(placar,'th'),['Unidade','Realizadas','Ocupação','Capacidade 14 dias','Frota disponível','Aprovação 1ª','Tempo até habilitar','Novos alunos','Preventiva em dia']);
+ const placar=buscar(host,'[data-ind-secao="placar"]');assert.equal(buscar(placar,'.ind-secao-titulo').textContent,'Operação por unidade');
+ assert.deepEqual(textos(placar,'th'),['Unidade','Realizadas','Ocupação','Capacidade 14 dias','Frota disponível','Tempo até habilitar','Novos alunos','Preventiva em dia']);
+ // 14/12/2026 (indicadores de negócio): a 'Aprovação 1ª' saiu deste placar (vai no de Aprovação por unidade, ajustada).
  // A explicação da coluna e a meta (limite na capacidade) ficam no title do cabeçalho.
  const th=todos(placar,'th');assert.equal(th[1].title,'Aulas dadas ÷ aulas marcadas no período. Meta 90%.');assert.equal(th[3].title,'Horários dos próximos 14 dias já vendidos. Limite 85%.');assert.equal(th[4].title,'Horários da grade com o veículo pronto.');
  const linhas=todos(placar,'tr').slice(1);
@@ -70,11 +71,11 @@ test('Master: placar com as colunas escolhidas, uma linha por unidade e a Rede n
  assert.equal(centro[0].textContent,'Centro');assert.ok(centro[0].classList.contains('ind-esq'));
  assert.ok(centro[1].classList.contains('ind-pior'));assert.equal(centro[1].textContent,'50% (pior que a rede)');
  assert.equal(centro[1].title,'Centro · Realizadas: 50% · rede 66,7%');
- assert.deepEqual(centro.slice(2).map(td=>td.textContent),['4,1%','0%','100%','100%','2 dias','1','—']);
+ assert.deepEqual(centro.slice(2).map(td=>td.textContent),['4,1%','0%','100%','2 dias','1','—']);
  assert.ok(centro.slice(2).every(td=>!td.classList.contains('ind-pior')&&!td.classList.contains('ind-melhor')));
  const norte=todos(linhas[1],'td');assert.ok(norte[1].classList.contains('ind-melhor'));assert.equal(norte[1].textContent,'100% (melhor que a rede)');
  // Rede: valores sem destaque e sem title.
- const rede=todos(linhas[2],'td');assert.deepEqual(rede.map(td=>td.textContent),['Rede','66,7%','3,1%','0%','100%','100%','2,5 dias','2','—']);
+ const rede=todos(linhas[2],'td');assert.deepEqual(rede.map(td=>td.textContent),['Rede','66,7%','3,1%','0%','100%','2,5 dias','2','—']);
  assert.ok(rede.every(td=>!td.title&&!td.classList.contains('ind-pior')&&!td.classList.contains('ind-melhor')));
  // Legenda curta só porque há destaque.
  assert.equal(buscar(placar,'.ind-legenda').textContent,'Melhor que a redePior que a rede');
@@ -84,7 +85,7 @@ test('Master: nada além da lista do João (sem gráfico, listas, datas, código
  const {host}=await montar(resposta());
  assert.equal(todos(host,'.ind-grafico').length,0);assert.equal(todos(host,'.ind-lista').length,0);
  assert.equal(todos(host,'[data-ind-periodo]').length,1);assert.equal(todos(host,'[data-ind-unidade]').length,0);
- assert.deepEqual(textos(host,'.ind-secao-titulo'),['Rede','Por unidade']);
+ assert.deepEqual(textos(host,'.ind-secao-titulo'),['Rede','Operação por unidade']);
  const tela=host.textContent;
  // Período só no seletor: nem "12/10–18/10", nem "vs", nem a data da resposta.
  assert.doesNotMatch(tela,/\d{2}\/\d{2}|2026-10-1\d|\bvs\b/);
@@ -94,7 +95,7 @@ test('Master: nada além da lista do João (sem gráfico, listas, datas, código
  const extra=resposta({colunas:[...COLUNAS,{chave:'custoPorAula',rotulo:'Custo por aula',formato:'numero',sentido:'menor',meta:null,dica:''},{chave:'evasao',rotulo:'Evasão',formato:'percentual',sentido:'menor',meta:null,dica:'Alunos que desistiram.'}]});
  const outro=(await montar(extra)).host;
  const cab=textos(outro,'th');assert.ok(!cab.includes('Custo por aula'));
- assert.deepEqual(cab.slice(6,9),['Tempo até habilitar','Evasão','Novos alunos']);
+ assert.deepEqual(cab.slice(5,8),['Tempo até habilitar','Evasão','Novos alunos']);
  assert.ok(COLUNAS_PLACAR.includes('evasao'));
 });
 
@@ -106,7 +107,7 @@ test('Master: período 7/30/90 relê a rota; sem unidade ativa, o aviso curto; r
  const volta=await montar(resposta());assert.deepEqual(volta.pedidos,[{dias:90}]);
  buscar(volta.host,'[data-ind-periodo]').escolher('30');await esperar();
  const vazio=(await montar(resposta({linhas:[]}))).host;
- assert.equal(buscar(vazio,'[data-ind-secao="placar"]').textContent,'Por unidadeNenhuma unidade ativa.');assert.equal(todos(vazio,'.ind-num').length,4);
+ assert.equal(buscar(vazio,'[data-ind-secao="placar"]').textContent,'Operação por unidadeNenhuma unidade ativa.');assert.equal(todos(vazio,'.ind-num').length,4);
  const sem=await montar(null);assert.equal(sem.api.raiz.dataset.indEstado,'indisponivel');
  const host2=document.createElement('div');
  const erro=await montarIndicadoresMaster(host2,{servico:{indicadoresRede:async()=>{throw new Error('Somente o Master vê os indicadores da rede.');}}});

@@ -4,6 +4,10 @@
 import {hojeBrasil,somarDias,agoraBrasil} from '../shared/js/calendario.js';
 import {desempenhoInstrutor} from '../shared/js/desempenhoInstrutor.js';
 import {aulasDoInstrutor,podeRegistrar,resumoInstrutor} from '../instrutor/js/dominio.js';
+// 14/12/2026 (indicadores de negócio): GET indicadores/aprovacao e indicadores/negocio (e os campos novos da Recepção e do
+// Instrutor) ficam em indicadoresNegocioLocal.js, com o mesmo escopo da API.
+import {indicadoresAprovacaoLocal,indicadoresNegocioLocal,contratosVencendoLocal,minhaConversaoLocal,aprovacaoInstrutorLocal,UNIDADES_REDE} from './indicadoresNegocioLocal.js';
+export {indicadoresAprovacaoLocal,indicadoresNegocioLocal,UNIDADES_REDE,MENSAGEM_FORA_DO_NEGOCIO} from './indicadoresNegocioLocal.js';
 
 const r1=v=>Math.round(v*10)/10;
 // Bloco NUMERO do contrato: variacao = valor − anterior; status só com meta ("atencao" até 5 pontos pior que a meta).
@@ -22,16 +26,18 @@ const dm=iso=>iso.slice(8,10)+'/'+iso.slice(5,7);
 export const UNIDADES_LOCAIS=Object.freeze([{id:'u-cobilandia',nome:'Cobilândia'},{id:'u-santa-rita',nome:'Santa Rita'}]);
 
 // GET indicadores/unidade (Gerência). Escala os números pelo período para a troca de filtro aparecer na tela.
-export function indicadoresUnidadeLocal({dias=30,categoria=null,unidadeId}={}){
- const unidade=UNIDADES_LOCAIS.find(u=>u.id===unidadeId)||UNIDADES_LOCAIS[0],ajuste=dias===7?-2:dias===90?1.5:0,ate=somarDias(hojeBrasil(),-1);
- return {unidadeId:unidade.id,unidade:unidade.nome,unidades:UNIDADES_LOCAIS.map(u=>({...u})),dias,de:somarDias(ate,-(dias-1)),ate,categoria,
+// 14/12/2026 (indicadores de negócio): unidades = as do perfil (o Master abre qualquer unidade da rede).
+export function indicadoresUnidadeLocal({dias=30,categoria=null,unidadeId}={},{unidades:opcoes=UNIDADES_LOCAIS}={}){
+ const unidade=opcoes.find(u=>u.id===unidadeId)||opcoes[0],ajuste=dias===7?-2:dias===90?1.5:0,ate=somarDias(hojeBrasil(),-1);
+ return {unidadeId:unidade.id,unidade:unidade.nome,unidades:opcoes.map(u=>({...u})),dias,de:somarDias(ate,-(dias-1)),ate,categoria,
   numeros:{
    aulasRealizadas:{...numero(r1(88+ajuste),86.5,{meta:90,dica:'3.010 de 3.420 aulas marcadas foram dadas. Meta 90%. Antes: 86,5%.'}),perdaAluno:8.9,perdaAutoescola:3.1},
    ocupacao:numero(r1(81+ajuste),79,{meta:80,dica:'Aulas em horários da grade com o veículo pronto. Meta 80%. Antes: 79%.'}),
    capacidade14Dias:{percentualVendido:84,limite:85,filaDias:9,limiteFila:21,status:'atencao',dica:'Horários dos próximos 14 dias já vendidos. Acima de 85% falta vaga.',
     categorias:[{categoria:2,percentualVendido:89,filaDias:9,status:'atencao'},{categoria:1,percentualVendido:62,filaDias:2,status:'ok'}]},
    frotaDisponivel:{disponiveis:13,total:14,dica:'13 de 14 veículos prontos para aula agora (sem os da reserva).',periodo:numero(96.4,98,{dica:'Horários da grade com o veículo pronto: 96,4%. Antes: 98%.'})},
-   aprovacaoPrimeiraPratica:numero(71,68,{dica:'Alunos aprovados na 1ª prova prática. Antes: 68%.'}),
+   // 14/12/2026 (indicadores de negócio): a mesma conta ajustada do GET aprovacao (TaxaReadDto).
+   aprovacaoPrimeiraPratica:{...numero(70.6,65.6,{dica:'17 de 24 alunos aprovados na 1ª prova prática feita (bruta 70,8%). Ajustada pela média da rede (69,7%). Antes: 65,6%.'}),bruta:70.8,n:24,amostraMinima:8,rede:null},
    satisfacao:{...numero(4.6,4.6,{formato:'nota',dica:'Nota média das aulas, de 1 a 5 (212 avaliações). Antes: 4,6.'}),notasBaixas:3.2,taxaResposta:41.5}},
   instrutores:{total:9,itens:[
    {id:'m-paulo',nome:'Paulo Henrique Souza',utilizacao:52.3,aprovacaoPrimeira:60,satisfacao:4.1,documento:'Credenciamento vencido',critico:true},
@@ -52,6 +58,35 @@ export function indicadoresUnidadeLocal({dias=30,categoria=null,unidadeId}={}){
    documentosInstrutor:lista([item('m-paulo','credenciamento','Paulo Henrique Souza','Credenciamento · cobrar renovação',dia(-6,'00:00'),{vencido:true,dica:'Venceu em '+dm(dia(-6))+'.'}),
     item('m-marcelo','cnh','Marcelo Duarte','CNH · pedir a nova',dia(12,'00:00'),{dica:'CNH vence em '+dm(dia(12))+'.'})],2)},
   ocupacaoPorHora:[36,66,87,92,90,82,60,74,86,90,88,84,77,58,43,28].map((taxa,i)=>({hora:6+i,aulas:Math.round(taxa*14/100),frota:14,capacidade:14,taxa}))};
+}
+
+// 14/12/2026 (indicadores por carro): GET indicadores/carros. unidades: as que o perfil lê (a Gerência do laboratório lê
+// as duas, como no seletor do painel); unidadeId fora delas é recusada como na API (403); sem unidadeId, todas (a visão
+// geral do Master). Os números escalam pelo período, como os do painel.
+export const MENSAGEM_CARROS_FORA='Você não tem acesso aos carros desta unidade.';
+const CARROS_LOCAIS=Object.freeze([
+ // [id, placa, modelo, categoria, unidade, situação, realizadas, antes, ocupação, antes, canceladas, faltas, dias parado, checklists, alerta aberto, alerta]
+ ['v-rqe4b21','RQE4B21','Onix',2,'u-cobilandia','manutencao',41,58,46.2,71.5,3,1,4.5,1,false,'Em manutenção'],
+ ['v-rqk7d18','RQK7D18','HB20',2,'u-cobilandia','pronto',88,84,83.1,80.4,5,2,0,2,true,'Alerta no checklist'],
+ ['v-rqf2a09','RQF2A09','Argo',2,'u-cobilandia','pronto',102,97,97.4,93.0,4,1,0,0,false,'Ocupação alta'],
+ ['v-rqa1c33','RQA1C33','Onix',2,'u-cobilandia','pronto',91,93,86.0,88.2,6,2,0,0,false,null],
+ ['v-rqb5d40','RQB5D40','Polo',2,'u-cobilandia','indisponivel',79,75,78.5,74.1,2,3,0.5,0,false,null],
+ ['v-rqm2e55','RQM2E55','CG 160',1,'u-cobilandia','pronto',64,60,72.3,70.8,1,1,0,0,false,null],
+ ['v-rqr9f12','RQR9F12','HB20',2,'u-cobilandia','reserva',0,4,null,null,0,0,0,0,false,null],
+ ['v-sra3g77','SRA3G77','Onix',2,'u-santa-rita','pronto',95,90,89.9,85.2,3,0,0,0,false,null],
+ ['v-srb8h21','SRB8H21','Argo',2,'u-santa-rita','pronto',35,52,33.0,49.5,7,4,0,1,false,'Ocupação baixa'],
+ ['v-src4j60','SRC4J60','Fazer 250',1,'u-santa-rita','pronto',58,55,69.4,66.0,2,1,0,0,false,null]]);
+export function indicadoresCarrosLocal({dias=30,categoria=null,unidadeId}={},{unidades=UNIDADES_LOCAIS}={}){
+ if(unidadeId&&!unidades.some(u=>u.id===unidadeId))throw new Error(MENSAGEM_CARROS_FORA);
+ const escala=dias/30,ate=somarDias(hojeBrasil(),-1),escopo=unidadeId?[unidadeId]:unidades.map(u=>u.id),nome=id=>[...UNIDADES_LOCAIS,...UNIDADES_REDE].find(u=>u.id===id)?.nome||'';
+ const itens=CARROS_LOCAIS.filter(c=>escopo.includes(c[4])&&(!categoria||c[3]===Number(categoria))).map(([id,placa,modelo,cat,unidade,situacao,feitas,antes,oc,ocAntes,canceladas,faltas,parado,checklists,aberto,alerta])=>{
+  const r=Math.round(feitas*escala),ra=Math.round(antes*escala);
+  return {id,placa,modelo,categoria:cat,unidadeId:unidade,unidade:nome(unidade),situacao,
+   realizadas:numero(r,ra,{formato:'numero',dica:r+(r===1?' aula dada':' aulas dadas')+' com o carro. Antes: '+ra+'.'}),
+   ocupacao:numero(oc,ocAntes,{dica:oc==null?'':'Aulas em horários com o carro pronto. Antes: '+String(ocAntes).replace('.',',')+'%.'}),
+   canceladas:Math.round(canceladas*escala),faltas:Math.round(faltas*escala),diasParado:r1(parado*escala),checklistsComProblema:checklists,alertaAberto:aberto,alerta,critico:alerta!=null};
+ }).sort((a,b)=>Number(b.critico)-Number(a.critico)||(a.ocupacao.valor??1e9)-(b.ocupacao.valor??1e9)||a.placa.localeCompare(b.placa));
+ return {unidadeId:unidadeId||null,unidades:unidades.map(u=>({...u})),dias,de:somarDias(ate,-(dias-1)),ate,categoria,total:itens.length,criticos:itens.filter(c=>c.critico).length,itens};
 }
 
 // GET indicadores/rede (Master).
@@ -83,7 +118,7 @@ export function indicadoresRedeLocal({dias=30,categoria=null}={}){
 // GET indicadores/recepcao (Recepção).
 export function indicadoresRecepcaoLocal(){
  return {aulasEmRisco:lista([item('v-rqe4b21','veiculo','RQE4B21','Em manutenção · trocar o carro',dia(0,'15:00'),{vencido:true,quantidade:5,dica:'5 aulas; a 1ª hoje às 15:00.'})],5),
-  aguardandoDecisao:lista([item('a-maria','cadastro','Maria da Silva','Cadastro · validar',dia(-1,'08:10'),{alunoId:'a-maria'}),
+  aguardandoDecisao:lista([item('a-maria','cadastro','Maria da Silva','Cadastro · validar',dia(-3,'08:10'),{vencido:true,dica:'Cadastrado em '+dm(dia(-3))+' 08:10. Sem a validação o aluno não agenda.',alunoId:'a-maria'}),
    item('p-carlos','pedidoAulas','Carlos Souza','Adiantar aulas · procurar horário',dia(-1,'10:40'),{dica:'Pedido em '+dm(dia(-1))+' 10:40.',alunoId:'a-carlos'}),
    item('i-julia','antecipacao','Júlia Ramos','Quer '+dm(dia(2))+' 09:00 · contatar',dia(0,'07:55'),{alunoId:'a-julia'})],4),
   alunosParados:{total:7,maisAntigoEm:dia(-41,'00:00'),itens:[
@@ -97,7 +132,10 @@ export function indicadoresRecepcaoLocal(){
    item('t-davi','provaSolicitada','Davi Melo','Prática B · agendar a prova',dia(-3,'16:00'),{alunoId:'a-davi'}),
    item('t-rui','provaAgendada','Rui Campos','Prática A em '+dm(dia(5)),dia(5,'08:00'),{alunoId:'a-rui'})],5),
   examesVencendo:lista([item('e-sofia','exame','Sofia Prado','Exame médico · renovar',dia(-2,'00:00'),{vencido:true,dica:'Venceu em '+dm(dia(-2))+'.',alunoId:'a-sofia'}),
-   item('e-tiago','exame','Tiago Lopes','Exame médico · renovar',dia(18,'00:00'),{dica:'Vence em '+dm(dia(18))+'.',alunoId:'a-tiago'})],2)};
+   item('e-tiago','exame','Tiago Lopes','Exame médico · renovar',dia(18,'00:00'),{dica:'Vence em '+dm(dia(18))+'.',alunoId:'a-tiago'})],2),
+  // 14/12/2026 (indicadores de negócio): os contratos vencendo das unidades dela e a própria conversão (sem colegas). O
+  // cadastro aberto há 2 dias úteis ou mais vem vencido (o selo Atrasado).
+  contratosVencendo:contratosVencendoLocal(),minhaConversao:minhaConversaoLocal()};
 }
 function agoraMenos(min){const d=new Date(Date.parse(agoraBrasil()+'Z')-min*60000);return d.toISOString().slice(0,19);}
 
@@ -107,7 +145,7 @@ export function indicadoresInstrutorLocal(){
  return {de:hoje.slice(0,8)+'01',ate:hoje,
   semPresenca:{total:2,maisAntigoEm:dia(-1,'14:00'),itens:[{agendamentoId:'g-1',aluno:'Maria da Silva',inicio:dia(-1,'14:00'),veiculo:'ABC1D23'},{agendamentoId:'g-2',aluno:'Pedro Nunes',inicio:dia(0,'08:00'),veiculo:'ABC1D23'}]},
   mes:{aulasDadas:numero(42,38,{formato:'numero',dica:'42 aulas dadas neste mês. Antes: 38.'}),
-   aprovacaoMeusAlunosPrimeira:numero(75,70,{dica:'3 de 4 alunos seus aprovados na 1ª prova prática neste mês. Antes: 70%.'}),
+   aprovacaoMeusAlunosPrimeira:aprovacaoInstrutorLocal(),
    minhaSatisfacao:numero(null,null,{formato:'nota',dica:'As notas das aulas ficam com a autoescola.'})}};
 }
 
@@ -126,16 +164,23 @@ export function indicadoresInstrutorDasAulas(estado,agora=Date.now()){
  return {de:hoje.slice(0,8)+'01',ate:hoje,
   semPresenca:{total:itens.length,maisAntigoEm:itens[0]?.inicio??null,itens:itens.slice(0,3)},
   mes:{aulasDadas:numero(dadas,antes,{formato:'numero',dica:plural(dadas)+' neste mês. Antes: '+antes+'.'}),
-   aprovacaoMeusAlunosPrimeira:numero(null,null,{dica:'Nenhum aluno seu fez a 1ª prova prática neste mês.'}),
+   aprovacaoMeusAlunosPrimeira:aprovacaoInstrutorLocal({semProvas:true}),
    minhaSatisfacao:numero(null,null,{formato:'nota',dica:'As notas das aulas ficam com a autoescola.'})}};
 }
 
 // Métodos para os serviços locais (mesmos nomes do serviço integrado), com o mesmo corte de permissão.
+// 14/12/2026 (indicadores de negócio): o Master lê as 4 unidades da rede; a Gerência, as 2 dela (outra: 403).
 export function indicadoresLocal(op){
- const nivel=op?.nivel||1,perm=op?.permissoes||[];
+ const nivel=op?.nivel||1,perm=op?.permissoes||[],unidades=nivel===3?UNIDADES_REDE:UNIDADES_LOCAIS;
+ const exigir=()=>{if(nivel<2||!perm.includes('relatorios'))throw new Error('Permissão insuficiente para esta operação.');};
+ const filtro=f=>({dias:Number(f.dias)||30,categoria:f.categoria||null,unidadeId:f.unidadeId||undefined});
  return {
-  async indicadoresUnidade(f={}){if(nivel<2||!perm.includes('relatorios'))throw new Error('Permissão insuficiente para esta operação.');return indicadoresUnidadeLocal({dias:Number(f.dias)||30,categoria:f.categoria||null,unidadeId:f.unidadeId});},
+  async indicadoresUnidade(f={}){exigir();return indicadoresUnidadeLocal({dias:Number(f.dias)||30,categoria:f.categoria||null,unidadeId:f.unidadeId},{unidades});},
+  ...(nivel>=2?{async indicadoresAprovacao(f={}){exigir();return indicadoresAprovacaoLocal(filtro(f),{nivel,unidades});},
+   async indicadoresNegocio(f={}){exigir();return indicadoresNegocioLocal(filtro(f),{nivel,unidades});}}:{}),
   ...(nivel===3?{async indicadoresRede(f={}){return indicadoresRedeLocal({dias:Number(f.dias)||30,categoria:f.categoria||null});}}:{}),
+  // 14/12/2026 (indicadores por carro): só Gerência e Master (a Recepção não tem o bloco).
+  ...(nivel>=2?{async indicadoresCarros(f={}){if(!perm.includes('relatorios'))throw new Error('Permissão insuficiente para esta operação.');return indicadoresCarrosLocal({dias:Number(f.dias)||30,categoria:f.categoria||null,unidadeId:f.unidadeId||null},{unidades});}}:{}),
   async indicadoresRecepcao(){return indicadoresRecepcaoLocal();}
  };
 }

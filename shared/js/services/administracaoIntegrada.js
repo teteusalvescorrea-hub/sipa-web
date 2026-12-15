@@ -581,6 +581,17 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   // Gerência (e Master numa unidade): f.dias (7, 30 ou 90), f.categoria (A, B, D ou 1, 2, 3; vazia = todas) e a unidade
   // (f.unidadeId = Guid da lista "unidades" da resposta; ou f.unidade = chave do catálogo; sem nenhuma, a do painel).
   async indicadoresUnidade(f={}){exigirCapacidade(op,'relatorios');return indicadores('indicadores/unidade',{...filtroIndicadores(f),unidadeId:f.unidadeId||u.guid(f.unidade||op.unidadeConsulta||op.unidade)||undefined});},
+  // 14/12/2026 (indicadores por carro): os carros das unidades que o perfil lê. f.unidadeId: a unidade (Guid da lista
+  // "unidades" da resposta); sem ela, todas as do escopo (a visão geral do Master). A API recusa unidade fora do escopo (403).
+  async indicadoresCarros(f={}){exigirCapacidade(op,'relatorios');return indicadores('indicadores/carros',{...filtroIndicadores(f),unidadeId:f.unidadeId||undefined});},
+  // 14/12/2026 (indicadores de negócio): só Gerência e Master (a API recusa os outros painéis e a unidade fora do escopo:
+  // 403). f.unidadeId: a unidade (Guid da lista "unidades" da resposta); sem ela, a Gerência recebe a 1ª dela e o Master a
+  // visão da rede (o placar por unidade). f.dias e f.categoria como nos outros indicadores.
+  // aprovacao: aprovação na 1ª prova prática e na 1ª teórica (ajustadas), custo da reprovação, satisfação líquida e o
+  // ranking dos instrutores. negocio: conversão do pedido de mais aulas, aula sem receita, contratos vencendo com saldo e
+  // alunos esperando a equipe.
+  async indicadoresAprovacao(f={}){exigirCapacidade(op,'relatorios',2);return indicadores('indicadores/aprovacao',{...filtroIndicadores(f),unidadeId:f.unidadeId||undefined});},
+  async indicadoresNegocio(f={}){exigirCapacidade(op,'relatorios',2);return indicadores('indicadores/negocio',{...filtroIndicadores(f),unidadeId:f.unidadeId||undefined});},
   // Master: a rede toda (números do topo e o placar por unidade).
   async indicadoresRede(f={}){if(!master)throw new Error('Somente o Master vê os indicadores da rede.');exigirCapacidade(op,'relatorios',3);return indicadores('indicadores/rede',filtroIndicadores(f));},
   // Recepção: as listas do dia (sem parâmetros; cada lista vem null quando falta a tela dela no papel).

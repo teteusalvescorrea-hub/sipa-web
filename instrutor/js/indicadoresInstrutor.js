@@ -73,8 +73,20 @@ function secaoMes(mes){
  if(!mes)return null;
  return C.secao('Neste mês',C.gradeNumeros([
   C.cartaoNumero(mes.aulasDadas,{rotulo:'Aulas dadas',chave:'aulasDadas'}),
-  C.cartaoNumero(mes.aprovacaoMeusAlunosPrimeira,{rotulo:'Aprovação na 1ª',chave:'aprovacaoMeusAlunosPrimeira'}),
+  aprovacao(mes.aprovacaoMeusAlunosPrimeira),
   semValor(mes.minhaSatisfacao)?null:C.cartaoNumero(mes.minhaSatisfacao,{rotulo:'Minha satisfação',chave:'minhaSatisfacao'})]),{chave:'mes'});
+}
+
+// 14/12/2026 (indicadores de negócio): a aprovação na 1ª prova prática feita dos alunos dele (AprovacaoInstrutorReadDto),
+// pela mesma conta da Gerência (peso das aulas dele, ajustada), em janela móvel de 90 dias (no mês quase nunca daria as 8
+// provas da amostra mínima). Abaixo de 8, "—" com a dica no title. Embaixo, a mediana de aulas até a prova dos alunos
+// dele e a da unidade. Só os números dele: sem ranking, sem colegas e sem nota de aula.
+function aprovacao(a){
+ if(!a)return null;
+ const dias=a.dias||90,extra=a.medianaAulas!=null
+  ?[C.negrito(C.formatarValor(a.medianaAulas,'aulas')),' ',Number(a.medianaAulas)===1?'aula':'aulas',' até a prova',...(a.medianaAulasUnidade!=null?[' · unidade ',C.negrito(C.formatarValor(a.medianaAulasUnidade,'aulas'))]:[])]
+  :null;
+ return C.cartaoNumero(a,{rotulo:'Aprovação na 1ª · '+dias+' dias',chave:'aprovacaoMeusAlunosPrimeira',extra});
 }
 
 // A linha dos botões em cada aula (instrutor/css/indicadoresInstrutor.css), carregada uma vez com a tela.

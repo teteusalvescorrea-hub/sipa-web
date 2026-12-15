@@ -43,14 +43,15 @@ test('Instrutor: só a lista e os números do mês, sem texto explicativo, perí
  // (indicadores): "Minha satisfação" sem valor (a API não manda a média) não aparece; com a média, é o 3º cartão.
  const cartoes=todos(host,'.ind-num');
  assert.deepEqual(cartoes.map(c=>c.dataset.indNumero),['aulasDadas','aprovacaoMeusAlunosPrimeira']);
- assert.deepEqual(textos(host,'.ind-num-rot'),['Aulas dadas','Aprovação na 1ª']);
- for(const r of textos(host,'.ind-num-rot')){const n=r.split(/\s+/).length;assert.ok(n>=2&&n<=4,r);}
+ // 14/12/2026 (indicadores de negócio): a aprovação é a dos últimos 90 dias (a mesma conta do ranking), com o período no rótulo.
+ assert.deepEqual(textos(host,'.ind-num-rot'),['Aulas dadas','Aprovação na 1ª · 90 dias']);
+ for(const r of textos(host,'.ind-num-rot')){const n=r.split(' · ')[0].split(/\s+/).length;assert.ok(n>=2&&n<=4,r);}
  assert.deepEqual(textos(host,'.ind-num-val'),['2','100%']);
  assert.deepEqual(cartoes.map(c=>c.title),[CONTRATO.mes.aulasDadas.dica,CONTRATO.mes.aprovacaoMeusAlunosPrimeira.dica]);
  const comNota=copia();comNota.mes.minhaSatisfacao={...comNota.mes.minhaSatisfacao,valor:4.7,anterior:4.5,variacao:0.2,dica:'Média 4,7.'};
  const nota=await montar({dados:comNota});
  assert.deepEqual(todos(nota.host,'.ind-num').map(c=>c.dataset.indNumero),['aulasDadas','aprovacaoMeusAlunosPrimeira','minhaSatisfacao']);
- assert.deepEqual(textos(nota.host,'.ind-num-rot'),['Aulas dadas','Aprovação na 1ª','Minha satisfação']);
+ assert.deepEqual(textos(nota.host,'.ind-num-rot'),['Aulas dadas','Aprovação na 1ª · 90 dias','Minha satisfação']);
  assert.deepEqual(textos(nota.host,'.ind-num-val'),['2','100%','4,7de 5']);
  // Seta e variação só onde há o mês anterior; sem meta, sem status.
  assert.deepEqual(textos(host,'.ind-delta'),['+1']);assert.ok(buscar(host,'.ind-delta').classList.contains('ind-melhor'));
@@ -144,4 +145,19 @@ test('Instrutor (laboratório): os números do bloco saem das aulas locais, sem 
  const host=document.createElement('section');
  await montarIndicadoresInstrutor(host,{agora:AGORA,estado:()=>estado,servico:{indicadores:async()=>r}});
  assert.equal(buscar(buscar(host,'[data-ind-numero="aulasDadas"]'),'.ind-num-val').textContent,'2');
+});
+
+// 14/12/2026 (indicadores de negócio): o Instrutor vê só a própria taxa (ajustada, pelo peso das aulas), com a mediana de
+// aulas até a prova ao lado da mediana da unidade; nada de posição, colegas ou rede.
+test('Instrutor: aprovação na 1ª dos últimos 90 dias com as aulas até a prova (a dele e a da unidade), sem ranking',async()=>{
+ const dados=copia();dados.mes.aprovacaoMeusAlunosPrimeira={...dados.mes.aprovacaoMeusAlunosPrimeira,valor:77.4,anterior:72.1,variacao:5.3,bruta:81.8,n:11,amostraMinima:8,rede:null,peso:9.4,medianaAulas:19,medianaAulasUnidade:21,dias:90,dica:'Alunos seus aprovados na 1ª prova prática.'};
+ const {host}=await montar({dados});
+ const c=buscar(host,'[data-ind-numero="aprovacaoMeusAlunosPrimeira"]');
+ assert.equal(buscar(c,'.ind-num-rot').textContent,'Aprovação na 1ª · 90 dias');assert.equal(buscar(c,'.ind-num-val').textContent,'77,4%');
+ assert.equal(buscar(c,'.ind-num-extra').textContent,'19 aulas até a prova · unidade 21');assert.equal(c.title,'Alunos seus aprovados na 1ª prova prática.');
+ assert.doesNotMatch(host.textContent,/1º|2º|Rede|rede|posição|ranking/i);
+ // Abaixo da amostra: "—" e a explicação no title; sem a mediana, sem a linha curta.
+ const pouco=copia();pouco.mes.aprovacaoMeusAlunosPrimeira={...pouco.mes.aprovacaoMeusAlunosPrimeira,valor:null,anterior:null,variacao:null,n:3,amostraMinima:8,medianaAulas:null,dias:90,dica:'Amostra pequena: 3 de 8 provas.'};
+ const r=await montar({dados:pouco}),c2=buscar(r.host,'[data-ind-numero="aprovacaoMeusAlunosPrimeira"]');
+ assert.equal(buscar(c2,'.ind-num-val').textContent,'—');assert.equal(c2.title,'Amostra pequena: 3 de 8 provas.');assert.equal(buscar(c2,'.ind-num-extra'),null);
 });

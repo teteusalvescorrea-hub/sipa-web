@@ -177,6 +177,33 @@ html[data-theme=dark] .ind .ind-filtros select.ind-sel.ind-sel{color:var(--ind-t
 .ind-barras-eixo{display:grid;gap:4px;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));margin-top:5px;font-size:11px;color:var(--ind-muted);text-align:center}
 .ind-barras-eixo span{min-width:0;overflow:hidden}
 
+/* ---------- carros (14/12/2026, indicadores por carro): filtros numa linha, contagem e tabela com Ações (⋯) ---------- */
+.ind-carros{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.ind-carros.ind-carros-lendo{opacity:.55}
+.ind .ind-carros-filtros{margin-left:0;align-items:center}
+.ind .ind-filtros input.ind-busca{height:36px;min-height:36px;width:200px;max-width:100%;margin:0;padding:0 12px;font:inherit;font-size:13px;
+  color:var(--ind-text);background:var(--ind-card);border:1px solid var(--ind-line);border-radius:8px;box-shadow:none}
+.ind .ind-filtros input.ind-busca:hover{border-color:var(--ind-accent)}
+.ind .ind-carros-filtros button.ind-carros-limpar{align-self:center;padding:0 4px}
+.ind-carros-contagem{font-size:12.5px;color:var(--ind-muted)}
+.ind-carros .ind-tabela-caixa{border-radius:6px}
+.ind-carro{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ind-carro strong{font-weight:650;letter-spacing:.3px}
+.ind-carro-sub{font-size:12px;color:var(--ind-muted)}
+.ind-celula-num{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:2px 8px}
+.ind-celula-num .ind-delta{font-size:11.5px}
+.ind .ind-tabela :is(th,td).ind-acoes{text-align:center;width:1%}
+/* o menu ⋯ da equipe (shared/components/menuAcoes.js), também onde o CSS do operador não entra (laboratório) */
+.ind .op-menu-acoes{position:relative;display:inline-flex}
+.ind button.op-acao-mais{min-width:32px;min-height:32px;padding:2px 6px;border:0;border-radius:6px;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.ind button.op-acao-mais:hover{background:var(--ind-hover)}
+.ind .op-menu-acoes-lista{position:absolute;z-index:25;right:0;top:calc(100% + 4px);min-width:190px;padding:6px 0;border:1px solid var(--ind-line);border-radius:10px;
+  background:var(--ind-card);box-shadow:0 8px 24px rgba(15,40,70,.18);text-align:left}
+.ind .op-menu-acoes-lista[hidden]{display:none}
+.ind button.op-menu-acoes-item{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:9px 16px;border:0;border-radius:0;background:none;box-shadow:none;
+  color:var(--ind-text);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;white-space:nowrap}
+.ind button.op-menu-acoes-item:hover,.ind button.op-menu-acoes-item:focus-visible{background:var(--ind-hover);color:var(--ind-accent-ink)}
+
 /* ---------- estados ---------- */
 .ind-estado{padding:18px 16px;font-size:13px;color:var(--ind-muted);text-align:center}
 .ind-estado.ind-cartao{background:var(--ind-card)}
@@ -214,6 +241,39 @@ html[data-theme=dark] .ind .ind-filtros select.ind-sel.ind-sel{color:var(--ind-t
   .ind-barra i::before{font-size:10px;padding:0}
   .ind-barras-eixo span:nth-child(even){visibility:hidden}
 }
+/* 14/12/2026 (indicadores por carro): a tabela com cartoes vira um cartão por linha (rótulo em cima do valor).
+   14/12/2026 (indicadores de negócio): a partir de 820 px de bloco (e não 640), para as tabelas largas (placares,
+   ranking e carros) não rolarem de lado no tablet. */
+@container ind (max-width:640px){
+  .ind .ind-carros{padding:10px}
+  .ind .ind-filtros input.ind-busca{width:100%}
+  .ind .ind-carros-filtros .ind-campo{flex:1 1 140px}
+}
+@container ind (max-width:820px){
+  .ind .ind-tabela-cartoes{overflow:visible;border:0;background:none}
+  .ind .ind-tabela-cartoes .ind-tabela,.ind .ind-tabela-cartoes tbody{display:block}
+  .ind .ind-tabela-cartoes thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .ind .ind-tabela-cartoes tr{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:12px;margin:0 0 10px;
+    background:var(--ind-card);border:1px solid var(--ind-line);border-radius:8px}
+  .ind .ind-tabela-cartoes tr:last-child{margin-bottom:0}
+  .ind .ind-tabela-cartoes .ind-tabela td{position:static;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:0;border:0;
+    text-align:left;white-space:normal;background:none}
+  .ind .ind-tabela-cartoes .ind-tabela td::before{content:attr(data-rotulo);font-size:11.5px;font-weight:600;color:var(--ind-muted)}
+  /* 14/12/2026 (revisão): na célula melhor/pior o ::before é o rótulo (sem o tamanho e a máscara do ícone); o ícone + ou −
+     passa para antes do valor. */
+  .ind .ind-tabela-cartoes .ind-tabela td:is(.ind-melhor,.ind-pior)::before{display:block;width:auto;height:auto;margin:0;vertical-align:baseline;background:none;
+    -webkit-mask:none;mask:none;color:var(--ind-muted)}
+  .ind .ind-tabela-cartoes .ind-tabela td:is(.ind-melhor,.ind-pior) .ind-celula-val::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;
+    vertical-align:-1px;background:currentColor;-webkit-mask:var(--ind-ico) center/contain no-repeat;mask:var(--ind-ico) center/contain no-repeat}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-melhor .ind-celula-val::before{--ind-ico:var(--ind-ico-mais);color:var(--ind-melhor-ink)}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-pior .ind-celula-val::before{--ind-ico:var(--ind-ico-menos);color:var(--ind-pior-ink)}
+  .ind .ind-tabela-cartoes .ind-tabela td:first-child{grid-column:1/-1;padding-right:40px}
+  .ind .ind-tabela-cartoes .ind-tabela td:first-child::before{content:none}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-acoes{position:absolute;top:8px;right:8px;width:auto}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-acoes::before{content:none}
+  .ind .ind-tabela-cartoes .ind-celula-num{justify-content:flex-start}
+  .ind button.op-acao-mais{min-width:44px;min-height:44px}
+}
 @container ind (max-width:420px){
   .ind-barra i::before{content:none}
 }
@@ -221,3 +281,44 @@ html[data-theme=dark] .ind .ind-filtros select.ind-sel.ind-sel{color:var(--ind-t
   .ind-numeros,.ind-numeros-4{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.ind *{transition:none!important;animation:none!important}}
+
+/* ---------- 14/12/2026 (indicadores de negócio): tabela ordenável, célula com a linha curta (bruta · n), blocos ---------- */
+.ind .ind-tabela th button.ind-ordenar{display:inline-flex;align-items:center;gap:4px;min-height:0;height:auto;width:auto;margin:0;padding:0;border:0;border-radius:3px;
+  background:none;box-shadow:none;font:inherit;font-size:11.5px;font-weight:600;color:inherit;text-align:inherit;line-height:1.25;cursor:pointer;white-space:normal}
+.ind .ind-tabela th button.ind-ordenar:hover{color:var(--ind-text);text-decoration:underline;text-underline-offset:2px}
+.ind .ind-tabela th button.ind-ordenar::after{content:"\2195";font-size:10px;opacity:.45}
+.ind .ind-tabela th button.ind-ordenar.ind-ordem-desc::after{content:"\25BC";opacity:.9}
+.ind .ind-tabela th button.ind-ordenar.ind-ordem-asc::after{content:"\25B2";opacity:.9}
+.ind .ind-tabela th[aria-sort=ascending],.ind .ind-tabela th[aria-sort=descending]{color:var(--ind-text)}
+.ind-celula-taxa{flex-direction:column;align-items:flex-end;gap:1px}
+.ind-celula-linha{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:2px 8px}
+.ind-celula-sub{font-size:11.5px;color:var(--ind-muted);white-space:nowrap}
+.ind .ind-tabela :is(th,td).ind-pos{text-align:center;width:1%;min-width:44px;font-weight:650}
+.ind-bloco{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.ind .ind-bloco-filtros{margin-left:0;align-items:center}
+.ind .ind-bloco-filtros button.ind-bloco-limpar{align-self:center;padding:0 4px}
+.ind-bloco-contagem{font-size:12.5px;color:var(--ind-muted)}
+.ind-bloco-contagem:empty{display:none}
+.ind-bloco .ind-tabela-caixa{border-radius:6px}
+.ind-ranking.ind-lendo{opacity:.55}
+.ind-duas{display:grid;gap:14px 16px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+.ind-duas>.ind-secao{margin:0}
+.ind-duas .ind-lista{height:100%}
+.ind-cab button.ind-voltar{font-size:13.5px;margin-right:auto}
+@container ind (max-width:1100px){
+  .ind-duas{grid-template-columns:minmax(0,1fr)}
+}
+@container ind (max-width:640px){
+  .ind .ind-bloco{padding:10px}
+  .ind .ind-bloco-filtros .ind-campo{flex:1 1 140px}
+}
+@container ind (max-width:820px){
+  .ind .ind-tabela-cartoes .ind-celula-taxa{align-items:flex-start}
+  .ind .ind-tabela-cartoes .ind-celula-linha{justify-content:flex-start}
+  /* posição e nome na mesma linha do cartão */
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-pos{position:absolute;top:12px;left:12px;grid-column:auto;width:auto;min-width:0;padding:0;font-size:13px}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-pos::before{content:none}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-nome{grid-column:1/-1;padding-right:40px}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-nome::before{content:none}
+  .ind .ind-tabela-cartoes tr:has(td.ind-pos) td.ind-nome{padding-left:34px}
+}
