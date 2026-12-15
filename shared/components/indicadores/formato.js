@@ -15,17 +15,23 @@ const numero=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
 export const plural=(n,um,varios)=>nf0.format(n)+' '+(Math.abs(Number(n))===1?um:varios);
 
 // Valor sem a unidade: número inteiro; percentual e dias com até 1 casa; nota com 1 casa sempre. Sem base: "—".
+// 14/12/2026 (indicadores de negócio): "aulas" (1 casa: custo da reprovação, aulas até a prova) e "pontos" (com sinal,
+// de −100 a +100: a satisfação líquida).
 export function formatarValor(valor,formato='numero'){
  const v=numero(valor);if(v==null)return '—';
  if(formato==='nota')return nf1Fixo.format(v);
  if(formato==='numero')return nf0.format(Math.round(v));
- return nf1.format(Math.round(v*10)/10);
+ const r=Math.round(v*10)/10;
+ if(formato==='pontos')return (r>0?'+':r<0?MENOS:'')+nf1.format(Math.abs(r));
+ return nf1.format(r);
 }
 // Unidade escrita ao lado do valor ("%" colado; as outras com espaço).
 export function unidadeDoFormato(formato,valor){
  if(formato==='percentual')return '%';
  if(formato==='nota')return 'de 5';
  if(formato==='dias')return Math.round((numero(valor)??0)*10)/10===1?'dia':'dias';
+ if(formato==='aulas')return Math.round((numero(valor)??0)*10)/10===1?'aula':'aulas';
+ if(formato==='pontos')return 'pts';
  return '';
 }
 export const textoNumero=(valor,formato)=>{const v=formatarValor(valor,formato),u=numero(valor)==null?'':unidadeDoFormato(formato,valor);return u?v+(u==='%'?'':' ')+u:v;};
@@ -37,7 +43,7 @@ export function variacao(n){
  const formato=n.formato||'numero',arredondada=formato==='numero'?Math.round(v):Math.round(v*10)/10;
  if(!arredondada)return {direcao:'estavel',classe:'estavel',texto:'estável'};
  const sobe=arredondada>0,melhor=n.sentido==='menor'?!sobe:sobe,a=Math.abs(arredondada);
- const unidade=formato==='percentual'?' p.p.':formato==='dias'?(a===1?' dia':' dias'):'';
+ const unidade=formato==='percentual'?' p.p.':formato==='dias'?(a===1?' dia':' dias'):formato==='aulas'?(a===1?' aula':' aulas'):formato==='pontos'?' pts':'';
  return {direcao:sobe?'sobe':'desce',classe:melhor?'melhor':'pior',texto:(sobe?'+':MENOS)+(formato==='numero'?nf0.format(a):nf1.format(a))+unidade};
 }
 
@@ -87,3 +93,20 @@ export function prazoDoItem(item,{agora,vencido='Vencido'}={}){
  const t=tempoRelativo(item?.em,agora);
  return {texto:t,classe:t.startsWith('em ')?'warn':'',dica};
 }
+
+// ---------------------------------------------------------------- amostra mínima e ordem
+// 14/12/2026 (indicadores de negócio): a taxa da API (TaxaReadDto) vem com valor null abaixo da amostra mínima (n menor
+// que amostraMinima); a tela mostra "—" e a dica da API ("Amostra pequena: 5 de 8 provas.") vai no title.
+export const semAmostra=t=>!!t&&t.valor==null&&t.amostraMinima!=null&&Number(t.n??0)<Number(t.amostraMinima);
+// Posição no ranking: "1º", "2º"... (null: abaixo da amostra, sem posição).
+export const textoPosicao=p=>p==null?'—':nf0.format(p)+'º';
+// Ordem de uma coluna. direcao: 'desc' ou 'asc'. Sem valor (abaixo da amostra): sempre no fim, nas duas direções.
+// Empate: 0 (quem ordena mantém a ordem que veio, a da API: n e nome).
+export function compararOrdem(a,b,direcao){
+ const va=a==null||a===''?null:a,vb=b==null||b===''?null:b;
+ if(va==null||vb==null)return va==null&&vb==null?0:va==null?1:-1;
+ const d=typeof va==='string'||typeof vb==='string'?String(va).localeCompare(String(vb),'pt-BR',{sensitivity:'base'}):Number(va)-Number(vb);
+ return direcao==='desc'?-d:d;
+}
+// O melhor primeiro: sentido "maior" = decrescente; "menor" e texto = crescente.
+export const direcaoPadrao=sentido=>sentido==='maior'?'desc':'asc';

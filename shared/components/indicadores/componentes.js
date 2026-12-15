@@ -45,9 +45,17 @@ export function seletorUnidade(unidades,valor,aoMudar){
  const s=selectNativo(unidades.map(u=>[u.id,u.nome]),valor??unidades[0].id,'Unidade');s.dataset.indUnidade='';
  s.onchange=()=>aoMudar?.(s.value);return campoFiltro('Unidade',s);
 }
-// Faixa do topo do bloco: título opcional à esquerda e os filtros à direita.
-export function preencherCabecalho(cab,{titulo,filtros=[]}={}){
- cab.replaceChildren();if(titulo)cab.append(el('h2',titulo,'ind-cab-titulo'));
+// 14/12/2026 (indicadores de negócio): "Todas as categorias / Categoria A / B / D" (a mesma régua para todos os blocos
+// da tela). Valor: '' (todas) ou 1, 2, 3 (como a API). aoMudar(categoria: number | null).
+export const CATEGORIAS_INDICADORES=Object.freeze([[1,'A'],[2,'B'],[3,'D']]);
+export function seletorCategoria(valor,aoMudar){
+ const s=selectNativo([['','Todas as categorias'],...CATEGORIAS_INDICADORES.map(([v,l])=>[v,'Categoria '+l])],valor??'','Categoria');s.dataset.indCategoria='';
+ s.onchange=()=>aoMudar?.(s.value?Number(s.value):null);return campoFiltro('Categoria',s);
+}
+// Faixa do topo do bloco: título opcional à esquerda e os filtros à direita. 14/12/2026 (indicadores de negócio):
+// inicio = um nó antes do título (o "← Rede" do Master ao abrir uma unidade).
+export function preencherCabecalho(cab,{titulo,filtros=[],inicio}={}){
+ cab.replaceChildren();if(inicio)cab.append(inicio);if(titulo)cab.append(el('h2',titulo,'ind-cab-titulo'));
  const lista=filtros.filter(Boolean);if(lista.length){const g=el('div',undefined,'ind-filtros');g.setAttribute('role','group');g.setAttribute('aria-label','Filtros');g.append(...lista);cab.append(g);}
  return cab;
 }
@@ -127,15 +135,25 @@ export function gradeListas(blocos,{auto=false}={}){const lista=[].concat(blocos
 // colunas: [{rotulo, dica (title), esquerda}]. linhas: [{celulas, classe ('ind-rede' na linha da rede), chave}].
 // Célula: texto ou número, nó, ou {texto, no, destaque ('melhor' | 'pior': fundo leve com ícone + ou −), dica}.
 // A 1ª coluna fica fixa quando a tabela rola dentro da caixa.
-export function tabela({rotulo,colunas,linhas,textoMelhor='acima da rede',textoPior='abaixo da rede'}){
- const caixa=el('div',undefined,'ind-tabela-caixa');caixa.tabIndex=0;caixa.setAttribute('role','region');caixa.setAttribute('aria-label',rotulo||'Tabela');
+// 14/12/2026 (indicadores por carro): cartoes: true = no bloco estreito (até 640 px) cada linha vira um cartão, com o
+// rótulo da coluna em cima de cada valor (data-rotulo), sem rolagem lateral. Coluna com classe: vai no th e em cada td.
+// 14/12/2026 (indicadores de negócio): cabeçalho ordenável. Coluna com ordenavel: true vira botão (aria-sort no th);
+// ordem: {indice, direcao: 'asc' | 'desc'} marca a coluna da ordem atual; aoOrdenar(indice) é chamado no clique (quem
+// chama reordena as linhas e redesenha: o padrão é o melhor primeiro e quem está abaixo da amostra fica no fim).
+export function tabela({rotulo,colunas,linhas,textoMelhor='acima da rede',textoPior='abaixo da rede',cartoes=false,ordem,aoOrdenar}){
+ const caixa=el('div',undefined,'ind-tabela-caixa'+(cartoes?' ind-tabela-cartoes':''));caixa.tabIndex=0;caixa.setAttribute('role','region');caixa.setAttribute('aria-label',rotulo||'Tabela');
  const t=el('table',undefined,'ind-tabela'),thead=el('thead'),cab=el('tr'),corpo=el('tbody');
- for(const c of colunas){const th=el('th',c.rotulo);th.scope='col';if(c.dica)th.title=c.dica;if(c.esquerda)th.className='ind-esq';cab.append(th);}
+ colunas.forEach((c,i)=>{
+  const ordenavel=!!c.ordenavel&&typeof aoOrdenar==='function',th=el('th',ordenavel?null:c.rotulo);th.scope='col';
+  if(c.dica)th.title=c.dica;if(c.esquerda)th.className='ind-esq';if(c.classe)th.classList.add(c.classe);
+  if(ordenavel){const atual=ordem?.indice===i,b=el('button',c.rotulo,'ind-ordenar'+(atual?' ind-ordem-'+ordem.direcao:''));b.type='button';b.dataset.indOrdenar=String(i);
+   b.onclick=e=>{e?.preventDefault?.();aoOrdenar(i);};th.append(b);th.setAttribute('aria-sort',atual?(ordem.direcao==='asc'?'ascending':'descending'):'none');}
+  cab.append(th);});
  thead.append(cab);
  for(const l of linhas){const tr=el('tr');if(l.classe)tr.className=l.classe;if(l.chave!=null)tr.dataset.indLinha=String(l.chave);
   l.celulas.forEach((c,i)=>{const v=c!=null&&typeof c==='object'&&!ehNo(c)?c:{[ehNo(c)?'no':'texto']:c},td=el('td');
    if(v.no)td.append(v.no);else td.textContent=v.texto==null||v.texto===''?'—':String(v.texto);
-   if(colunas[i]?.esquerda)td.classList.add('ind-esq');
+   if(colunas[i]?.esquerda)td.classList.add('ind-esq');if(colunas[i]?.classe)td.classList.add(colunas[i].classe);if(cartoes&&colunas[i]?.rotulo)td.dataset.rotulo=colunas[i].rotulo;
    if(v.destaque==='melhor'||v.destaque==='pior'){td.classList.add('ind-'+v.destaque);td.append(el('span',' ('+(v.destaque==='melhor'?textoMelhor:textoPior)+')','ind-sr'));}
    if(v.dica)td.title=v.dica;tr.append(td);});
   corpo.append(tr);}

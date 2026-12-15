@@ -201,7 +201,8 @@ test('dados fictícios (modo local): formato do contrato e listas com até 3 ite
  for(const l of Object.values(u.paraResolver)){assert.ok(l.itens.length<=3);assert.ok(l.total>=l.itens.length);}
  assert.equal(u.instrutores.itens.length,5);assert.ok(u.ocupacaoPorHora.every(h=>'hora' in h&&'taxa' in h));
  const r=L.indicadoresRedeLocal();assert.equal(r.placar.colunas.length,8);assert.ok(r.placar.linhas.every(l=>Object.keys(l.celulas).length===8));assert.equal(r.placar.rede.unidadeId,null);
- const rec=L.indicadoresRecepcaoLocal();assert.deepEqual(Object.keys(rec),['aulasEmRisco','aguardandoDecisao','alunosParados','conversasAguardando','aulasSit','filaProvaPratica','examesVencendo']);
+ const rec=L.indicadoresRecepcaoLocal();// 14/12/2026 (indicadores de negócio): mais os contratos vencendo e a conversão da própria pessoa.
+ assert.deepEqual(Object.keys(rec),['aulasEmRisco','aguardandoDecisao','alunosParados','conversasAguardando','aulasSit','filaProvaPratica','examesVencendo','contratosVencendo','minhaConversao']);
  const i=L.indicadoresInstrutorLocal();assert.equal(i.mes.minhaSatisfacao.valor,null);assert.ok(i.semPresenca.itens.length<=3);
  // Os métodos locais têm o mesmo nome do serviço integrado (e a rede só no Master).
  assert.ok(!('indicadoresRede' in L.indicadoresLocal(gerente)));assert.ok('indicadoresRede' in L.indicadoresLocal(master));
@@ -209,11 +210,12 @@ test('dados fictícios (modo local): formato do contrato e listas com até 3 ite
 
 test('telas (stub da base): cada perfil desenha com o serviço e os componentes comuns',async()=>{
  const g=document.createElement('div');await (await import('../nivel-2-gerencia/js/indicadoresGerencia.js')).montarIndicadoresGerencia(g,{servico:L.indicadoresLocal(gerente)});
- assert.equal(todos(g,'.ind-num').length,6);assert.equal(todos(g,'[data-ind-unidade]').length,1);assert.equal(todos(g,'[data-ind-periodo]').length,1);
+ // 14/12/2026 (indicadores de negócio): Resultado do aluno (4) + Negócio (4) + Operação (4).
+ assert.equal(todos(g,'.ind-num').length,12);assert.equal(todos(g,'[data-ind-unidade]').length,1);assert.equal(todos(g,'[data-ind-periodo]').length,1);
  const m=document.createElement('div');await (await import('../nivel-3-master/js/indicadoresMaster.js')).montarIndicadoresMaster(m,{servico:L.indicadoresLocal(master)});
  assert.equal(todos(m,'.ind-num').length,4);
  const r=document.createElement('div');await (await import('../nivel-1-operador/js/components/paraResolver.js')).montarParaResolver(r,{servico:L.indicadoresLocal(recepcao)});
- assert.equal(todos(r,'.ind-lista').length,7);assert.equal(todos(r,'[data-ind-periodo]').length,0);
+ assert.equal(todos(r,'.ind-lista').length,8);assert.equal(todos(r,'.ind-num').length,4);assert.equal(todos(r,'[data-ind-periodo]').length,0);
  const i=document.createElement('section'),estado={aulas:[]};
  const controle=await (await import('../instrutor/js/indicadoresInstrutor.js')).montarIndicadoresInstrutor(i,{servico:{indicadores:async()=>L.indicadoresInstrutorLocal()},estado:()=>estado});
  // 06/12/2026 (indicadores): "Minha satisfação" vem sem valor nos dados locais e não aparece.
@@ -247,6 +249,9 @@ test('CSS comum: tema do sistema (claro e escuro), medidas pelo próprio bloco e
  assert.match(css,/container:ind\/inline-size/);for(const l of [1100,900,640])assert.match(css,new RegExp('@container ind \\(max-width:'+l+'px\\)'));
  for(const c of ['ind-ok','ind-warn','ind-crit'])assert.match(css,new RegExp('\\.ind \\.'+c+'\\{--ind-ico:var\\(--ind-ico-'+c.slice(4)+'\\)'));
  assert.match(css,/\.ind-tabela td\.ind-melhor::before/);
+ // Nos cartões (até 820 px), a célula melhor/pior mostra o rótulo da coluna no ::before; o ícone vai para antes do valor.
+ assert.match(css,/\.ind-tabela-cartoes \.ind-tabela td:is\(\.ind-melhor,\.ind-pior\)::before\{display:block;width:auto;height:auto;[^}]*mask:none/);
+ assert.match(css,/\.ind-tabela-cartoes \.ind-tabela td\.ind-melhor \.ind-celula-val::before\{--ind-ico:var\(--ind-ico-mais\)/);
  // Sem a linha de data nem nota de período (o João não quer): nenhuma classe de nota de seção.
  assert.doesNotMatch(css,/secao-nota/);
 });

@@ -93,7 +93,8 @@ test('todas as listas: até 3 linhas, prazo de cada tipo e "Ver todos" só para 
  // Sem "Provas" nem "Antecipação" no menu desta Recepção.
  const {ctx,idas}=contexto(['visao-geral','para-resolver','alunos','liberacoes','agenda','verificacoes','mensagens','sit'],{servico:{indicadoresRecepcao:async()=>structuredClone(COMPLETO)},abrirAula:id=>id==='g1'});
  const host=new No('section');await montarParaResolver(host,ctx);
- assert.deepEqual(listas(host).map(l=>l.dataset.indLista),LISTAS_RECEPCAO.map(l=>l.chave));
+ // 14/12/2026 (indicadores de negócio): sem contratosVencendo na resposta (API antiga), a lista não aparece.
+ assert.deepEqual(listas(host).map(l=>l.dataset.indLista),LISTAS_RECEPCAO.map(l=>l.chave).filter(c=>c!=='contratosVencendo'));
  for(const l of listas(host))assert.ok(todos(l,'.ind-item').length<=3,l.dataset.indLista);
  assert.equal(todos(daLista(host,'aulasEmRisco'),'.ind-item').length,3);
  assert.doesNotMatch(host.textContent,PROIBIDO);

@@ -5,6 +5,16 @@
 //  - Para resolver: 4 listas (contagem, o mais antigo, até 3 linhas e "Ver todos" para a tela que já existe);
 //  - Instrutores: os 5 que pedem atenção (documento vencido primeiro, depois a menor utilização) e "Ver todos";
 //  - um gráfico só: a ocupação por hora do dia (a mesma conta do número Ocupação, com o link para o relatório).
+// 14/12/2026 (indicadores por carro): + o bloco Carros (shared/components/indicadores/carros.js), de GET
+// api/indicadores/carros com a unidade do painel (a API recusa unidade fora do escopo). Sem a rota no servidor, sem o bloco.
+// 14/12/2026 (indicadores de negócio): primeiro o que o João mais quer ver ("quero taxa de aprovação que aí vejo quais têm
+// os melhores"): o Resultado do aluno (aprovação na 1ª prática e na 1ª teórica, ajustadas, contra a média da rede quando a
+// API manda; custo da reprovação; satisfação líquida) e os Instrutores por aprovação (ranking da unidade, ordenável), de
+// GET api/indicadores/aprovacao; depois o Negócio (GET api/indicadores/negocio); depois o que já existia, com o Resultado
+// operacional em 4 cartões (a aprovação e a satisfação saíram de lá) e sem a coluna Aprovação 1ª nos instrutores. O
+// seletor de categoria da casca vale para todos os blocos. Cada bloco novo tem o próprio erro (o resto aparece).
+// O Master abre uma unidade com ctx.unidadeDoMaster = {unidadeId, dias, categoria, voltar()}: o mesmo painel, com o
+// "← Rede" no topo e os filtros guardados à parte (chave master-unidade).
 // A explicação de cada número, coluna e linha vai só no title. Os dados vêm prontos de GET api/indicadores/unidade.
 // ctx (montado em shared/components/painelAdministrativo.js, função indicadoresPagina): servico, abrir(secao, alvo),
 // abrirVerificacoes(), abrirSubstituicoes(), abrirAgendas({inicio, fim}), abrirOcupacaoPorHora(), abrirAula(id),
@@ -12,6 +22,9 @@
 import * as C from '../../shared/components/indicadores/index.js';
 import {hojeBrasil,somarDias} from '../../shared/js/calendario.js';
 import {resumoCelula} from '../../shared/js/ocupacaoPorHora.js';
+import {blocoCarros} from '../../shared/components/indicadores/carros.js';
+import {resultadoDoAluno,rankingDeInstrutores} from '../../shared/components/indicadores/aprovacao.js';
+import {negocioDaUnidade} from '../../shared/components/indicadores/negocio.js';
 
 const CATEGORIA=Object.freeze({1:'A',2:'B',3:'D'});
 const pct=v=>C.textoNumero(v,'percentual');
@@ -19,15 +32,49 @@ const frase=(...partes)=>partes.filter(Boolean).join(' ');
 const chamar=(fn,...a)=>typeof fn==='function'?fn(...a):undefined;
 
 export function montarIndicadoresGerencia(host,ctx={}){
- return C.montarPainelIndicadores(host,{chave:'gerencia',rotulo:'Indicadores da unidade',periodo:true,unidades:d=>d.unidades,
-  carregar:async f=>(await ctx.servico?.indicadoresUnidade?.(f))??null,
-  desenhar:d=>[resultado(d.numeros),paraResolver(d.paraResolver,ctx),instrutores(d.instrutores,ctx),grafico(d.ocupacaoPorHora,d.numeros?.ocupacao?.meta,ctx)]});
+ const m=ctx.unidadeDoMaster;
+ return C.montarPainelIndicadores(host,{chave:m?'master-unidade':'gerencia',rotulo:'Indicadores da unidade',periodo:true,categoria:true,unidades:d=>d.unidades,
+  forcar:m?{unidadeId:m.unidadeId,dias:m.dias,categoria:m.categoria}:undefined,
+  inicio:m?.voltar?C.botaoLink('← Rede',()=>m.voltar(),{semSeta:true,rotulo:'Voltar para a rede',classe:'ind-voltar'}):undefined,
+  carregar:async f=>{
+   const u=(await ctx.servico?.indicadoresUnidade?.(f))??null;if(!u)return null;
+   const g={...f,unidadeId:u.unidadeId},[aprovacao,negocio,c]=await Promise.all([opcional(ctx,'indicadoresAprovacao',g),opcional(ctx,'indicadoresNegocio',g),carros(ctx,g)]);
+   return {...u,aprovacao,negocio,carros:c};},
+  desenhar:(d,api)=>[...aprovacaoDaUnidade(d,ctx,api),negocioDaUnidade(d.negocio,{ctx,aoTentar:()=>api.recarregar()}),
+   resultado(d.numeros),paraResolver(d.paraResolver,ctx),instrutores(d.instrutores,ctx),carrosDaUnidade(d,ctx,api),grafico(d.ocupacaoPorHora,d.numeros?.ocupacao?.meta,ctx)]});
 }
 
-// ---------------------------------------------------------------- Resultado (6 números)
+// 14/12/2026 (indicadores de negócio): as rotas novas são opcionais (sem o método ou sem a rota: null, sem o bloco); o erro
+// fica no bloco ({erro}).
+async function opcional(ctx,metodo,f){
+ if(typeof ctx.servico?.[metodo]!=='function')return null;
+ try{return (await ctx.servico[metodo](f))??null;}catch(e){return {erro:e?.message||'Não foi possível carregar os indicadores.'};}
+}
+// O resultado do aluno (4 cartões) e o ranking dos instrutores da unidade, primeiro na tela.
+function aprovacaoDaUnidade(d,ctx,api){
+ const a=d.aprovacao;if(!a)return [];
+ if(a.erro)return [C.secao('Resultado do aluno',C.estadoErro(a.erro,()=>api.recarregar()),{chave:'resultadoAluno'})];
+ const hoje=String(ctx.agora||'').slice(0,10)||hojeBrasil();
+ return [resultadoDoAluno(a.resumo),rankingDeInstrutores(a.instrutores,{ctx,hoje,fimSemana:somarDias(hoje,6)})];
+}
+
+// Os carros da unidade do painel; o erro fica no bloco (o resto do painel aparece). Sem o método ou sem a rota: null.
+async function carros(ctx,f){
+ if(typeof ctx.servico?.indicadoresCarros!=='function')return null;
+ try{return (await ctx.servico.indicadoresCarros(f))??null;}catch(e){return {erro:e?.message||'Não foi possível carregar os carros.',itens:[],unidades:[]};}
+}
+function carrosDaUnidade(d,ctx,api){
+ const hoje=String(ctx.agora||'').slice(0,10)||hojeBrasil();
+ // "Tentar novamente" relê só os carros, com o período e a unidade do painel.
+ return blocoCarros(d.carros,{ctx,hoje,fimSemana:somarDias(hoje,6),carregar:()=>carros(ctx,{...api?.filtros?.(),unidadeId:d.unidadeId})});
+}
+
+// ---------------------------------------------------------------- Operação (4 números)
+// 14/12/2026 (indicadores de negócio): a aprovação e a satisfação saíram daqui (estão no Resultado do aluno, primeiro na
+// tela); o bloco passou a se chamar Operação, para não confundir com o Resultado do aluno.
 function resultado(n){
  if(!n)return null;
- const ar=n.aulasRealizadas,cap=n.capacidade14Dias,frota=n.frotaDisponivel,sat=n.satisfacao;
+ const ar=n.aulasRealizadas,cap=n.capacidade14Dias,frota=n.frotaDisponivel;
  const perdas=ar&&(ar.perdaAluno!=null||ar.perdaAutoescola!=null)?['Perda do aluno ',C.negrito(pct(ar.perdaAluno)),' · da autoescola ',C.negrito(pct(ar.perdaAutoescola))]:null;
  const cartoes=[
   C.cartaoNumero(ar,{rotulo:'Aulas realizadas',chave:'aulasRealizadas',extra:perdas}),
@@ -37,10 +84,8 @@ function resultado(n){
    {rotulo:'Capacidade 14 dias',chave:'capacidade14Dias',unidade:cap?.percentualVendido==null?'':'% vendida',prefixoMeta:'limite',dica:dicaCapacidade(cap)}),
   // Frota: os veículos prontos agora; a seta é a do % dos horários da grade com o veículo pronto no período.
   // 06/12/2026 (indicadores): "13 de 14 carros", como na prévia aprovada.
-  C.cartaoNumero(frota?.periodo,{rotulo:'Frota disponível',chave:'frotaDisponivel',valorTexto:frota?String(frota.disponiveis??0):undefined,unidade:frota?'de '+C.plural(frota.total??0,'carro','carros'):undefined,dica:frase(frota?.dica,frota?.periodo?.dica)}),
-  C.cartaoNumero(n.aprovacaoPrimeiraPratica,{rotulo:'Aprovação na 1ª prática',chave:'aprovacaoPrimeiraPratica'}),
-  C.cartaoNumero(sat,{rotulo:'Satisfação dos alunos',chave:'satisfacao',dica:frase(sat?.dica,sat?.notasBaixas!=null?'Notas 1 ou 2: '+pct(sat.notasBaixas)+'.':'',sat?.taxaResposta!=null?'Avaliaram '+pct(sat.taxaResposta)+' das aulas dadas.':'')})];
- return C.secao('Resultado',C.gradeNumeros(cartoes),{chave:'resultado'});
+  C.cartaoNumero(frota?.periodo,{rotulo:'Frota disponível',chave:'frotaDisponivel',valorTexto:frota?String(frota.disponiveis??0):undefined,unidade:frota?'de '+C.plural(frota.total??0,'carro','carros'):undefined,dica:frase(frota?.dica,frota?.periodo?.dica)})];
+ return C.secao('Operação',C.gradeNumeros(cartoes,{colunas:4}),{chave:'resultado'});
 }
 function dicaCapacidade(cap){
  if(!cap)return '';
@@ -98,17 +143,17 @@ function semClique(bloco,temDestino,itens=[]){
 }
 
 // ---------------------------------------------------------------- Instrutores (os 5 que pedem atenção)
+// 14/12/2026 (indicadores de negócio): sem a coluna Aprovação 1ª (a aprovação está no ranking, no topo).
 function instrutores(ins,ctx){
  if(!ins)return null;
  const itens=ins.itens||[],talvez=(v,f)=>v==null?null:f(v);
  const conteudo=itens.length?C.tabela({rotulo:'Instrutores que pedem atenção',colunas:[
    {rotulo:'Instrutor',esquerda:true},
    {rotulo:'Utilização',dica:'Horários com aula ÷ horários livres ou em aula, no período.'},
-   {rotulo:'Aprovação 1ª',dica:'Alunos dele aprovados na 1ª prova prática, no período.'},
    {rotulo:'Satisfação',dica:'Nota média das aulas dele, de 1 a 5, no período.'}],
-  linhas:itens.map(i=>({chave:i.id,celulas:[{no:nomeInstrutor(i,ctx)},talvez(i.utilizacao,pct),talvez(i.aprovacaoPrimeira,pct),talvez(i.satisfacao,v=>C.formatarValor(v,'nota'))]}))})
+  linhas:itens.map(i=>({chave:i.id,celulas:[{no:nomeInstrutor(i,ctx)},talvez(i.utilizacao,pct),talvez(i.satisfacao,v=>C.formatarValor(v,'nota'))]}))})
   :C.estadoVazio('Nenhum instrutor vinculado.');
- return C.secao('Instrutores',conteudo,{chave:'instrutores',acao:{texto:'Ver todos',aoClicar:()=>chamar(ctx.abrir,'instrutores')}});
+ return C.secao('Instrutores que pedem atenção',conteudo,{chave:'instrutores',acao:{texto:'Ver todos',aoClicar:()=>chamar(ctx.abrir,'instrutores')}});
 }
 // O nome abre a ficha; o documento vencido (o que põe o instrutor no topo) aparece embaixo, com ícone e palavra.
 function nomeInstrutor(i,ctx){

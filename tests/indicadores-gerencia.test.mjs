@@ -2,6 +2,9 @@
 // dados do contrato de GET api/indicadores/unidade: só os itens escolhidos pelo João (6 números, 4 listas, os
 // instrutores e um gráfico), sem texto explicativo na tela (a explicação fica no title), e cada "Ver todos" e cada linha
 // levando à tela que já existe.
+// 14/12/2026 (indicadores de negócio): o bloco antigo vira 'Operação' (4 números: a aprovação e a satisfação foram para o
+// Resultado do aluno, de GET indicadores/aprovacao), a tabela vira 'Instrutores que pedem atenção' (sem Aprovação 1ª) e
+// entra o filtro de categoria. Sem os métodos novos no serviço (este ctx), os blocos de aprovação e negócio não aparecem.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {instalarDom,buscar,todos,esperar} from './indicadores-dom.mjs';
@@ -50,15 +53,16 @@ const lista=(host,chave)=>buscar(host,'[data-ind-lista="'+chave+'"]');
 const txt=(raiz,sel)=>buscar(raiz,sel)?.textContent;
 const dicas=o=>Object.entries(o||{}).flatMap(([k,v])=>k==='dica'&&v?[v]:v&&typeof v==='object'?dicas(v):[]);
 
-test('Gerência: só os itens escolhidos (6 números, 4 listas, instrutores e 1 gráfico), sem texto explicativo na tela',async()=>{
+test('Gerência: só os itens escolhidos (4 números, 4 listas, instrutores e 1 gráfico), sem texto explicativo na tela',async()=>{
  const d=contrato(),{host,api}=await montar(d);
  assert.equal(api.raiz.dataset.indEstado,'pronto');
  assert.deepEqual(todos(host,'[data-ind-secao]').map(s=>s.dataset.indSecao),['resultado','paraResolver','instrutores','ocupacaoPorHora']);
- assert.deepEqual(todos(host,'.ind-num').map(c=>[c.dataset.indNumero,txt(c,'.ind-num-rot')]),[['aulasRealizadas','Aulas realizadas'],['ocupacao','Ocupação'],['capacidade14Dias','Capacidade 14 dias'],['frotaDisponivel','Frota disponível'],['aprovacaoPrimeiraPratica','Aprovação na 1ª prática'],['satisfacao','Satisfação dos alunos']]);
+ assert.deepEqual(todos(host,'.ind-num').map(c=>[c.dataset.indNumero,txt(c,'.ind-num-rot')]),[['aulasRealizadas','Aulas realizadas'],['ocupacao','Ocupação'],['capacidade14Dias','Capacidade 14 dias'],['frotaDisponivel','Frota disponível']]);
+ assert.equal(txt(secao(host,'resultado'),'.ind-secao-titulo'),'Operação');assert.equal(txt(secao(host,'instrutores'),'.ind-secao-titulo'),'Instrutores que pedem atenção');
  assert.deepEqual(todos(host,'.ind-lista').map(l=>[l.dataset.indLista,txt(l,'.ind-lista-titulo')]),[['aulasEmRisco','Aulas em risco · 7 dias'],['aguardandoDecisao','Aguardando sua decisão'],['frota','Pendências da frota'],['documentosInstrutor','Documentos de instrutor']]);
  assert.equal(todos(host,'.ind-grafico').length,1);
- // Filtros: só a unidade e o período (sem categoria e sem datas escritas).
- assert.equal(todos(host,'select').length,2);assert.equal(buscar(host,'[data-ind-unidade]').value,'c1');assert.equal(todos(buscar(host,'[data-ind-periodo]'),'option').length,3);
+ // Filtros: a unidade, a categoria e o período (sem datas escritas).
+ assert.equal(todos(host,'select').length,3);assert.equal(buscar(host,'[data-ind-categoria]').value,'');assert.equal(buscar(host,'[data-ind-unidade]').value,'c1');assert.equal(todos(buscar(host,'[data-ind-periodo]'),'option').length,3);
  // Nada de texto explicativo: as dicas da API só no title; sem códigos, notas de regra, datas comparadas nem "Rede".
  const tela=host.textContent;
  for(const dica of dicas(d))assert.ok(!tela.includes(dica),'dica escrita na tela: '+dica);
@@ -82,9 +86,7 @@ test('Gerência: cada número com valor, seta, status com palavra e meta; perdas
  // Frota: "1 de 2" agora; a seta é a do período.
  const fr=cartao(host,'frotaDisponivel');assert.equal(txt(fr,'.ind-num-val'),'1de 2 carros');assert.equal(txt(fr,'.ind-delta'),'−25,5 p.p.');assert.equal(buscar(fr,'.ind-status'),null);
  assert.match(fr.title,/^1 de 2 veículos prontos.*Horários da grade/);
- assert.equal(txt(cartao(host,'aprovacaoPrimeiraPratica'),'.ind-num-val'),'50%');assert.equal(buscar(cartao(host,'aprovacaoPrimeiraPratica'),'.ind-num-meta'),null);
- const sat=cartao(host,'satisfacao');assert.equal(txt(sat,'.ind-num-val'),'3,5de 5');assert.equal(txt(sat,'.ind-delta'),'−0,5');
- assert.match(sat.title,/Notas 1 ou 2: 50%\. Avaliaram 66,7% das aulas dadas\.$/);
+ assert.equal(cartao(host,'aprovacaoPrimeiraPratica'),null);assert.equal(cartao(host,'satisfacao'),null);
 });
 
 test('Gerência: Para resolver com contagem, o mais antigo, até 3 linhas e as idas para as telas que já existem',async()=>{
@@ -114,9 +116,9 @@ test('Gerência: Para resolver com contagem, o mais antigo, até 3 linhas e as i
 test('Gerência: instrutores (os da API, o documento vencido com ícone e palavra) e o gráfico único de ocupação por hora',async()=>{
  const {host,ctx}=await montar(contrato());
  const ins=secao(host,'instrutores'),linhas=todos(ins,'tr').slice(1);
- assert.deepEqual(todos(ins,'th').map(t=>t.textContent),['Instrutor','Utilização','Aprovação 1ª','Satisfação']);
+ assert.deepEqual(todos(ins,'th').map(t=>t.textContent),['Instrutor','Utilização','Satisfação']);
  assert.ok(todos(ins,'th').slice(1).every(t=>t.title));
- assert.deepEqual(linhas.map(l=>todos(l,'td').slice(1).map(c=>c.textContent)),[['0%','—','—'],['4,1%','100%','4,0']]);
+ assert.deepEqual(linhas.map(l=>todos(l,'td').slice(1).map(c=>c.textContent)),[['0%','—'],['4,1%','4,0']]);
  const tag=buscar(linhas[0],'[data-ind-documento]');assert.equal(tag.textContent,'CNH vencida');assert.ok(tag.classList.contains('ind-crit'));
  assert.equal(buscar(linhas[1],'[data-ind-documento]'),null);
  buscar(linhas[1],'button').click();buscar(ins,'.ind-link').click();
@@ -134,7 +136,7 @@ test('Gerência: lista sem permissão some (e a seção some sem nenhuma); troca
  let r=await montar(d);
  assert.deepEqual(todos(r.host,'.ind-lista').map(l=>l.dataset.indLista),['frota','documentosInstrutor']);
  const sem=contrato();sem.paraResolver={aulasEmRisco:null,aguardandoDecisao:null,frota:null,documentosInstrutor:null};
- r=await montar(sem);assert.equal(secao(r.host,'paraResolver'),null);assert.equal(todos(r.host,'.ind-num').length,6);
+ r=await montar(sem);assert.equal(secao(r.host,'paraResolver'),null);assert.equal(todos(r.host,'.ind-num').length,4);
  // Lista vazia: 0, "Nada pendente" e sem "Ver todos".
  const vazia=contrato();vazia.paraResolver.frota={total:0,maisAntigoEm:null,itens:[]};
  r=await montar(vazia);const frota=lista(r.host,'frota');assert.equal(txt(frota,'.ind-lista-sub'),'Nada pendente');assert.equal(buscar(frota,'.ind-lista-ver'),null);
@@ -146,7 +148,7 @@ test('Gerência: lista sem permissão some (e a seção some sem nenhuma); troca
 
 test('Gerência: com os dados do laboratório (modo local), o mesmo desenho; sem a rota, o aviso',async()=>{
  const {host}=await montar(f=>L.indicadoresUnidadeLocal(f));
- assert.equal(todos(host,'.ind-num').length,6);assert.equal(todos(host,'.ind-lista').length,4);
+ assert.equal(todos(host,'.ind-num').length,4);assert.equal(todos(host,'.ind-lista').length,4);
  assert.ok(todos(host,'.ind-lista').every(l=>todos(l,'.ind-item').length<=3));
  assert.equal(todos(secao(host,'instrutores'),'tr').length,6);assert.equal(todos(host,'.ind-barra').length,16);assert.equal(todos(host,'.ind-grafico').length,1);
  const r=await montar(null);assert.equal(r.api.raiz.dataset.indEstado,'indisponivel');
