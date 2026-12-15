@@ -95,10 +95,14 @@ test('lista: ordem da etapa e da habilitação, nomes das categorias, avisos da 
  assert.deepEqual(b.avisosDaEtapa(aluno({nascimento:'',situacoes:situacoes({status:'Incompleto',examesMedicos:'Pendente',avaliacaoPsicologica:'Pendente'})})),{selos:[['Incompleto','pending']],notas:['Sem data de nascimento','Falta: exames médicos e avaliação psicológica']});
  assert.deepEqual(b.avisosDaEtapa(aluno({situacoes:situacoes({status:'Bloqueio administrativo',examesMedicos:'Vencido',avaliacaoPsicologica:'Reprovado'})})).selos,[['Bloqueio administrativo','erro'],['Exames médicos: Vencido','erro'],['Avaliação psicológica: Reprovado','erro']]);
  assert.deepEqual(b.avisosDaEtapa(aluno()),{selos:[],notas:[]});
- // A próxima aula: a primeira marcada (status 1 ou 3) a partir de hoje.
- const proximas=b.proximasAulas([{alunoId:'a1',status:1,data:'2026-12-20',inicio:'08:00'},{alunoId:'a1',status:3,data:'2026-12-16',inicio:'10:00'},{alunoId:'a1',status:2,data:'2026-12-15'},{alunoId:'a1',status:1,data:'2026-12-01'},{alunoId:'a2',status:5,data:'2026-12-20'}],'2026-12-14');
- assert.deepEqual([...proximas],[['a1','2026-12-16']]);
- assert.equal(b.resumoDoAgendamento(aluno({situacoes:situacoes({agendamento:'Com aula marcada'}),creditos:{A:{disponiveis:5},D:{disponiveis:3}}}),'2026-12-16'),'Próxima aula 16/12 · 8 a agendar');
+ // A data da próxima aula só quando a API mandar (situacoes.proximaAulaEm); sem ela, só "Com aula marcada".
+ assert.equal(b.resumoDoAgendamento(aluno({situacoes:situacoes({agendamento:'Com aula marcada',proximaAulaEm:'2026-12-16'}),creditos:{A:{disponiveis:5},D:{disponiveis:3}}})),'Próxima aula 16/12 · 8 a agendar');
+ assert.equal(b.resumoDoAgendamento(aluno({situacoes:situacoes({agendamento:'Com aula marcada'}),creditos:{A:{disponiveis:5}}})),'Com aula marcada · 5 a agendar');
+ assert.equal(b.proximasAulas,undefined,'a data não sai mais da agenda carregada (só a das unidades de leitura)');
+ // Os exames que faltam pelo nome, quando a API mandar a lista (examesMedicosFaltando).
+ assert.deepEqual(b.avisosDaEtapa(aluno({situacoes:situacoes({examesMedicos:'Pendente',examesMedicosFaltando:['Oftalmológico']})})).notas,['Falta: oftalmológico']);
+ assert.deepEqual(b.avisosDaEtapa(aluno({situacoes:situacoes({examesMedicos:'Pendente',avaliacaoPsicologica:'Pendente',examesMedicosFaltando:['Oftalmológico','Médico']})})).notas,['Falta: oftalmológico, médico e avaliação psicológica']);
+ assert.deepEqual(b.avisosDaEtapa(aluno({situacoes:situacoes({examesMedicos:'Pendente',examesMedicosFaltando:[]})})).notas,['Falta: exames médicos']);
  assert.equal(b.resumoDoAgendamento(aluno({situacoes:situacoes({aulas:'Todas agendadas',agendamento:'Sem aula marcada'})})),'Sem aula marcada · Todas agendadas');
  assert.equal(b.resumoDoAgendamento({nome:'Local'}),'','sem as situações da API, sem resumo');
 });
@@ -114,7 +118,7 @@ test('células: aluno, etapa e agendamento (Liberado, Pendente, Pediu liberaçã
  assert.equal(textoDe(l.celulaCategoria('A+D','Moto e ônibus')),'A+D | Moto e ônibus');
  assert.equal(textoDe(l.celulaUnidades('Cobilândia','Santa Rita')),'Cobilândia | Carro: Santa Rita');
  assert.equal(textoDe(l.celulaEtapa(aluno({situacoes:situacoes({examesMedicos:'Vencido'})}),'Aulas práticas')),'Aulas práticasExames médicos: Vencido');
- const liberado=l.celulaAgendamento(aluno({situacoes:situacoes({agendamento:'Com aula marcada'})}),{situacao:{id:4,rotulo:'Liberado'},titulo:'Agendamento pelo aluno: liberado.',proximaAula:'2026-12-16'});
+ const liberado=l.celulaAgendamento(aluno({situacoes:situacoes({agendamento:'Com aula marcada',proximaAulaEm:'2026-12-16'})}),{situacao:{id:4,rotulo:'Liberado'},titulo:'Agendamento pelo aluno: liberado.'});
  assert.equal(textoDe(liberado),'Liberado | Próxima aula 16/12 · Com saldo para agendar');assert.equal(liberado[0].children[0].dataset.opSituacaoLiberacao,'4');
  assert.equal(textoDe(l.celulaAgendamento(aluno({situacoes:situacoes({status:'Bloqueio administrativo'})}),{situacao:{id:4,rotulo:'Liberado'}})[0]),'Liberado · com bloqueio');
  assert.equal(l.celulaAgendamento(aluno(),{situacao:{id:2,rotulo:'Pendente'}})[0].children[0].textContent,'Pendente');
@@ -143,6 +147,80 @@ test('tabela e vazio: 6 colunas com data-label (bloco por aluno abaixo de 760 px
  caixa.children[1].click();assert.deepEqual(removidos,['categoria']);
  l.etiquetasDosFiltros(caixa,[],{aoRemover(){}});assert.equal(caixa.hidden,true);
 });
+test('filtros combinados: busca, categoria, unidades, situações, habilitação, modalidade e LADV juntos (bateFiltros)',()=>{
+ const ctx={etapa:a=>a.etapa,categorias:a=>a.categorias,principal:a=>a.unidadePrincipal,carro:a=>a.unidadeCarro};
+ const base=(o={})=>aluno({etapa:'Aulas práticas',unidadePrincipal:'Cobilandia',unidadeCarro:'SantaRita',categorias:['A','B'],situacaoLiberacaoId:4,contrato:{tipoCnh:'1',agendamentoLiberadoEm:'2026-12-01T10:00:00Z'},ladv:{situacaoId:3,regular:true},...o});
+ const alvo=base({id:'alvo'});
+ const outros=[
+  base({id:'nome',nome:'Maria Souza',email:'maria@exemplo.invalid',cpf:'20220220202',telefone:'27911111111'}),
+  base({id:'categoria',categorias:['A']}),
+  base({id:'principal',unidadePrincipal:'Itaparica'}),
+  base({id:'carro',unidadeCarro:'Itaparica'}),
+  base({id:'status',situacoes:situacoes({status:'Inativo'})}),
+  base({id:'etapa',etapa:'Prova teórica'}),
+  base({id:'exames',situacoes:situacoes({examesMedicos:'Vencido'})}),
+  base({id:'agendamento',situacoes:situacoes({agendamento:'Com aula marcada'})}),
+  base({id:'habilitacao',situacaoLiberacaoId:2}),
+  base({id:'modalidade',contrato:{tipoCnh:'2'}}),
+  base({id:'ladv',ladv:{situacaoId:5}})];
+ const todos=[alvo,...outros];
+ const f={busca:'joao',categoria:'AB',status:'Ativo',situacao:'Aulas práticas',principal:'Cobilandia',carro:'SantaRita',exames:'Em dia',psicologica:'Em dia',aulas:'Com saldo para agendar',agendamento:'Parado',habilitacao:'Liberado',modalidade:'1',ladv:'regular'};
+ assert.deepEqual(b.filtrarAlunos(todos,f,ctx).map(a=>a.id),['alvo'],'todos os filtros juntos: só o aluno que bate em todos');
+ // Cada filtro sozinho tira só o aluno que difere nele.
+ for(const k of Object.keys(f)){const so={[k]:f[k]};const fora=b.filtrarAlunos(todos,so,ctx).map(a=>a.id);assert.ok(fora.includes('alvo'),k);}
+ const sozinho=(k,v)=>b.filtrarAlunos(todos,{[k]:v},ctx).map(a=>a.id);
+ assert.equal(sozinho('categoria','AB').includes('categoria'),false);
+ assert.equal(sozinho('principal','Cobilandia').includes('principal'),false);
+ assert.equal(sozinho('carro','SantaRita').includes('carro'),false);
+ assert.equal(sozinho('status','Ativo').includes('status'),false);
+ assert.equal(sozinho('situacao','Aulas práticas').includes('etapa'),false);
+ assert.equal(sozinho('exames','Em dia').includes('exames'),false);
+ assert.equal(sozinho('agendamento','Parado').includes('agendamento'),false);
+ assert.equal(sozinho('habilitacao','Liberado').includes('habilitacao'),false);
+ assert.equal(sozinho('modalidade','1').includes('modalidade'),false);
+ assert.equal(sozinho('ladv','regular').includes('ladv'),false);
+ assert.deepEqual(sozinho('busca','maria'),['nome']);
+ // CPF exato com a categoria: o CPF bate, mas a categoria tira (a combinação não ignora nenhum filtro).
+ assert.deepEqual(b.filtrarAlunos(todos,{busca:'202.202.202-02',categoria:'AB'},ctx).map(a=>a.id),['nome']);
+ assert.deepEqual(b.filtrarAlunos(todos,{busca:'20220220202',categoria:'D'},ctx),[]);
+ // Busca curta não filtra, mas os outros filtros continuam.
+ assert.deepEqual(b.filtrarAlunos(todos,{busca:'jo',ladv:'vencida'},ctx).map(a=>a.id),['ladv']);
+ assert.equal(b.bateCategoria(['A','B','D'],'AD'),true);assert.equal(b.bateCategoria(['A'],'AD'),false);assert.equal(b.bateCategoria([],''),true);
+});
+
+test('etiquetas, "Mais filtros · N ativo(s)" e ordenação por etapa e habilitação',()=>{
+ const rotulos=[['busca','Buscar aluno'],['categoria','Categoria'],['status','Status do aluno'],['situacao','Etapa'],['principal','Unidade principal'],['exames','Exames médicos'],['ladv','LADV']];
+ const naLinha=['busca','categoria','status','situacao','principal'];
+ const f={busca:'  joao ',categoria:'AD',status:'',situacao:'',principal:'',exames:'Vencido',ladv:'regular'};
+ const ativos=b.filtrosAtivos(f,rotulos,(k,v)=>k==='categoria'?'A+D':k==='ladv'?'Regular':v);
+ assert.deepEqual(ativos,[{chave:'busca',rotulo:'Buscar aluno',valor:'joao'},{chave:'categoria',rotulo:'Categoria',valor:'A+D'},{chave:'exames',rotulo:'Exames médicos',valor:'Vencido'},{chave:'ladv',rotulo:'LADV',valor:'Regular'}]);
+ assert.equal(b.contarMaisFiltros(f,naLinha),2);assert.equal(b.textoMaisFiltros(2),'Mais filtros · 2 ativo(s)');assert.equal(b.textoMaisFiltros(0),'Mais filtros');
+ // A busca curta ou só com espaços não vira etiqueta.
+ assert.deepEqual(b.filtrosAtivos({...f,busca:'jo',exames:'',ladv:''},rotulos).map(x=>x.chave),['categoria']);
+ assert.deepEqual(b.filtrosAtivos({busca:'   '},rotulos),[]);
+ // Remover a etiqueta: a caixa mostra as que sobram e esconde quando não sobra nenhuma.
+ const caixa=new No('div');const removidos=[];
+ l.etiquetasDosFiltros(caixa,ativos,{aoRemover:k=>removidos.push(k)});
+ assert.equal(caixa.children.length,5);caixa.children[3].click();assert.deepEqual(removidos,['exames']);
+ l.etiquetasDosFiltros(caixa,b.filtrosAtivos({...f,exames:''},rotulos),{aoRemover(){}});
+ assert.equal(caixa.children.length,4);assert.equal(b.contarMaisFiltros({...f,exames:''},naLinha),1);
+ // Ordenação: a etapa pela ordem da jornada e a habilitação com quem já agenda primeiro (não pelo texto).
+ const alunos=[{nome:'C',etapa:'Habilitado',situacaoLiberacaoId:1},{nome:'A',etapa:'Prova prática B',situacaoLiberacaoId:4},{nome:'B',etapa:'Exames médicos',situacaoLiberacaoId:3}];
+ const chaves=[a=>a.nome,null,null,a=>b.ordemDaEtapa(a.etapa),a=>b.ordemDaHabilitacao(a)];
+ assert.deepEqual(b.ordenarAlunos(alunos,{coluna:3,direcao:1},chaves).map(a=>a.nome),['B','A','C']);
+ assert.deepEqual(b.ordenarAlunos(alunos,{coluna:3,direcao:-1},chaves).map(a=>a.nome),['C','A','B']);
+ assert.deepEqual(b.ordenarAlunos(alunos,{coluna:4,direcao:1},chaves).map(a=>a.nome),['A','B','C']);
+ assert.deepEqual(b.ordenarAlunos(alunos,{coluna:0,direcao:-1},chaves).map(a=>a.nome),['C','B','A']);
+ assert.equal(b.ordenarAlunos(alunos,{coluna:null,direcao:1},chaves),alunos,'sem coluna, a ordem de chegada');
+});
+
+test('carregando: esqueleto de 6 linhas escondido do leitor de tela, com as 6 colunas',()=>{
+ const wrap=l.tabelaCarregando(),linhas=wrap.todos(n=>n.tagName==='TR').slice(1);
+ assert.equal(linhas.length,6);assert.ok(linhas.every(t=>t.getAttribute('aria-hidden')==='true'));
+ assert.deepEqual(linhas[0].children.map(td=>td.dataset.label),[...l.COLUNAS_DA_BUSCA]);
+ assert.equal(wrap.classe('op-busca-skel').length,6*9);
+});
+
 
 test('tela: os filtros da prévia em unidadeOperador, sem a máscara de CPF na busca, e o CSS da lista estreita',()=>{
  const tela=ler('nivel-1-operador/js/components/unidadeOperador.js'),css=ler('nivel-1-operador/css/unidade.css');
@@ -150,15 +228,27 @@ test('tela: os filtros da prévia em unidadeOperador, sem a máscara de CPF na b
  assert.doesNotMatch(tela,/ativarMascaraCpf\(filtros\.busca/);
  assert.match(tela,/status:select\(\[\['','Todos'\],\.\.\.STATUS_DO_ALUNO\]\)/);
  assert.match(tela,/situacao:select\(\[\['','Todas'\],\.\.\.ETAPAS_DA_BUSCA\]\)/);
- assert.match(tela,/habilitacao:select\(\[\['','Todas'\],\.\.\.HABILITACAO_PARA_AGENDAR\]\)/);
+ // A habilitação só com o contrato da API (no modo local o aluno sem contrato não teria opção).
+ assert.match(tela,/\.\.\.\(comSituacoes\?\{habilitacao:select\(\[\['','Todas'\],\.\.\.HABILITACAO_PARA_AGENDAR\]\)\}:\{\}\)/);
  assert.match(tela,/\.\.\.\(comSituacoes\?\{exames:select/);
  assert.match(tela,/const NA_LINHA=\['busca','categoria','status','situacao','principal'\];/);
- assert.match(tela,/bateBusca\(a,f\.busca\)&&.*bateSituacoes\(a,f,etapaDaBusca\(a\)\)&&daModalidade/);
+ // A lista usa a mesma função testada acima (filtrarAlunos), sem conta à parte na tela.
+ assert.match(tela,/filtrarAlunos\(dados\.alunos,f,\{etapa:etapaDaBusca,categorias:categoriasDoAluno,principal,carro\}\)/);
+ // O selo da ficha segue o Status da lista (sem telefone não fica Incompleto).
+ assert.match(tela,/const situacaoCadastro=a=>\{const s=statusDoAluno\(a\);/);assert.doesNotMatch(tela,/!a\.telefone\?'Incompleto'/);
+ // Ao recarregar: "Carregando alunos…" com aria-busy e esqueleto.
+ assert.match(tela,/cardAlunos\.setAttribute\('aria-busy','true'\);quantidade\.textContent='Carregando alunos…'/);
+ assert.match(tela,/async function dadosAtualizados\(\)\{await consultarDados\(\);\}/);
  assert.match(tela,/lista\.id='op-busca-lista'/);
  // A comunicação na voz da agIA: nada atribuído a setor ou pessoa nos textos novos.
- for(const arquivo of ['nivel-1-operador/js/buscaAlunos.js','nivel-1-operador/js/components/buscaAlunosLista.js'])assert.doesNotMatch(ler(arquivo).replace(/^\s*\/\/.*$/gm,''),/a (Recepção|Gerência) /i,arquivo);
+ const semComentarios=t=>t.replace(/^\s*\/\/.*$/gm,'');
+ for(const arquivo of ['nivel-1-operador/js/buscaAlunos.js','nivel-1-operador/js/components/buscaAlunosLista.js'])assert.doesNotMatch(semComentarios(ler(arquivo)),/a (Recepção|Gerência) /i,arquivo);
+ const blocoDaBusca=tela.slice(tela.indexOf('a busca nova. Na linha'),tela.indexOf('async function consultarDados'));
+ assert.ok(blocoDaBusca.length>1000,'o bloco da busca em unidadeOperador');assert.doesNotMatch(semComentarios(blocoDaBusca),/a (Recepção|Gerência) /i,'unidadeOperador (busca)');
+ assert.match(blocoDaBusca,/' · sem permissão para alterar'/);
  assert.match(css,/\.op-unidade \.op-local-filters\.op-busca-filtros\{grid-template-columns:minmax\(220px,2\.2fr\) repeat\(4,minmax\(96px,1fr\)\) auto\}/);
  assert.match(css,/#op-busca-lista\{container:busca-lista\/inline-size\}/);
  assert.match(css,/@container busca-lista \(max-width:759px\)\{/);
  assert.match(css,/\.op-badge\.op-status-erro\{/);
+ assert.match(css,/\.op-busca-skel\{display:block;/);assert.match(css,/prefers-reduced-motion:reduce\)\{\.op-busca-skel\{animation:none\}/);
 });

@@ -596,3 +596,9 @@ html[data-theme=dark] .operador-page .op-badge.op-status-erro{background:#4a1d22
 }
 .op-busca-vazio{margin-top:12px;padding:30px 18px;border:1px dashed var(--op-line);border-radius:12px}
 .op-busca-vazio .op-button{margin-top:14px}
+/* 14/12/2026 (agIA, 2.1): "Carregando alunos…" da prévia, linhas de espera no lugar da lista. */
+.op-busca-skel{display:block;height:11px;border-radius:6px;background:linear-gradient(90deg,var(--op-soft) 0%,#d9e6f2 50%,var(--op-soft) 100%);background-size:200% 100%;animation:op-busca-brilho 1.2s linear infinite}
+.op-busca-skel+.op-busca-skel{margin-top:7px;width:60%}
+html[data-theme=dark] .op-busca-skel{background:linear-gradient(90deg,#20364d 0%,#2c4865 50%,#20364d 100%);background-size:200% 100%}
+@keyframes op-busca-brilho{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.op-busca-skel{animation:none}}

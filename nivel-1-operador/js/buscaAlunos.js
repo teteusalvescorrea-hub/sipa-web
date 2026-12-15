@@ -8,6 +8,7 @@
 //   Sem as situações (modo local), o Status sai do que as sementes têm, pela mesma regra da API
 //   (SituacaoDoAlunoHelper.Status); Exames, Aulas e Agendamento não filtram (a tela nem mostra esses filtros).
 import {situacaoLiberacaoDoAluno,pendenciasDeAptidao} from './dominioOperador.js';
+import {daModalidade,daLadv} from '../../shared/js/services/administracaoIntegrada.js';
 
 export const BUSCA_MINIMA=3;
 export const STATUS_DO_ALUNO=Object.freeze(['Ativo','Inativo','Incompleto','Bloqueio administrativo']);
@@ -87,28 +88,48 @@ export function avisosDaEtapa(a){
     if(status==='Inativo')selos.push(['Inativo','']);
     if(status==='Incompleto'){selos.push(['Incompleto','pending']);if(!a?.nascimento)notas.push('Sem data de nascimento');}
     if(status==='Bloqueio administrativo')selos.push(['Bloqueio administrativo','erro']);
-    for(const [grupo,valor,nome] of [['Exames médicos',s.examesMedicos,'exames médicos'],['Avaliação psicológica',s.avaliacaoPsicologica,'avaliação psicológica']]){
+    // Os exames médicos que faltam pelo nome ("oftalmológico"), quando a API mandar a lista (examesMedicosFaltando,
+    // pendente na API); sem ela, "exames médicos".
+    const faltando=Array.isArray(s.examesMedicosFaltando)?s.examesMedicosFaltando.map(n=>String(n||'').trim().toLocaleLowerCase('pt-BR')).filter(Boolean):[];
+    for(const [grupo,valor,nomes] of [['Exames médicos',s.examesMedicos,faltando.length?faltando:['exames médicos']],['Avaliação psicológica',s.avaliacaoPsicologica,['avaliação psicológica']]]){
         if(valor==='Vencido'||valor==='Reprovado')selos.push([grupo+': '+valor,'erro']);
-        else if(valor==='Pendente')falta.push(nome);
+        else if(valor==='Pendente')falta.push(...nomes);
     }
     if(falta.length)notas.push('Falta: '+juntar(falta));
     return {selos,notas};
 }
 
-// A linha de baixo da coluna Agendamento: a situação do agendamento (com a data da próxima aula) e a das aulas (com o
-// saldo). Só com as situações da API.
+// A linha de baixo da coluna Agendamento: a situação do agendamento e a das aulas (com o saldo). Só com as situações da
+// API. A data da próxima aula só quando a API mandar (situacoes.proximaAulaEm, pendente na API): a agenda carregada na
+// tela é só a das unidades de leitura e perderia a aula marcada em outra unidade.
 const diaMes=d=>/^\d{4}-\d{2}-\d{2}/.test(String(d||''))?String(d).slice(8,10)+'/'+String(d).slice(5,7):'';
-export function resumoDoAgendamento(a,proximaAula){
+export function resumoDoAgendamento(a){
     const s=a?.situacoes;if(!s?.agendamento&&!s?.aulas)return '';
     const saldo=Object.values(a?.creditos||{}).reduce((t,c)=>t+(Number(c?.disponiveis)||0),0);
-    const agendamento=s.agendamento==='Com aula marcada'&&diaMes(proximaAula)?'Próxima aula '+diaMes(proximaAula):s.agendamento;
+    const agendamento=s.agendamento==='Com aula marcada'&&diaMes(s.proximaAulaEm)?'Próxima aula '+diaMes(s.proximaAulaEm):s.agendamento;
     const aulas=s.aulas==='Com saldo para agendar'&&saldo>0?saldo+' a agendar':s.aulas;
     return [agendamento,aulas].filter(Boolean).join(' · ');
 }
-// A data (aaaa-mm-dd) da próxima aula marcada de cada aluno, a partir de hoje (status 1 e 3, como as "Agendadas").
-export function proximasAulas(aulas,hoje){
-    const mapa=new Map();
-    for(const x of aulas||[]){if(![1,3].includes(x?.status)||!x.data||x.data<hoje)continue;const atual=mapa.get(x.alunoId),chave=x.data+' '+(x.inicio||'');if(!atual||chave<atual)mapa.set(x.alunoId,chave);}
-    return new Map([...mapa].map(([id,c])=>[id,c.slice(0,10)]));
+
+// Todos os filtros da busca juntos (busca, categoria, unidades, situações, modalidade e LADV). ctx traz o que depende da
+// tela: etapa(a), categorias(a), principal(a) e carro(a).
+export const bateCategoria=(categorias,filtro)=>!filtro||[...String(filtro)].every(c=>(categorias||[]).includes(c));
+export function bateFiltros(a,f,ctx){
+    return bateBusca(a,f.busca)&&bateCategoria(ctx.categorias(a),f.categoria)
+        &&(!f.principal||ctx.principal(a)===f.principal)&&(!f.carro||ctx.carro(a)===f.carro)
+        &&bateSituacoes(a,f,ctx.etapa(a))&&daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||'');
 }
+export const filtrarAlunos=(alunos,f,ctx)=>(alunos||[]).filter(a=>bateFiltros(a,f,ctx));
+// Ordena pela coluna escolhida (o estado da ordenacaoTabela): número compara como número; texto em pt-BR.
+export function ordenarAlunos(alunos,estado,chaves){
+    const chave=chaves[estado?.coluna];if(!chave)return alunos;
+    return [...alunos].sort((x,y)=>{const a=chave(x),b=chave(y);return (typeof a==='number'?a-b:String(a).localeCompare(String(b),'pt-BR',{numeric:true,sensitivity:'base'}))*(estado.direcao||1);});
+}
+// As etiquetas dos filtros aplicados (a busca vazia ou curta não conta) e quantos estão em "Mais filtros".
+export function filtrosAtivos(f,rotulos,texto=(k,v)=>v){
+    return rotulos.filter(([k])=>f[k]&&!(k==='busca'&&(buscaCurta(f.busca)||!String(f.busca).trim())))
+        .map(([chave,rotulo])=>({chave,rotulo,valor:chave==='busca'?String(f.busca).trim():texto(chave,f[chave])}));
+}
+export const contarMaisFiltros=(f,naLinha)=>Object.keys(f).filter(k=>!naLinha.includes(k)&&f[k]).length;
+export const textoMaisFiltros=n=>'Mais filtros'+(n?' · '+n+' ativo(s)':'');
 export {pendenciasDeAptidao};

@@ -39,8 +39,8 @@ export function celulaEtapa(a,etapa){
 }
 
 // situacao: {id,rotulo} do status único (null sem contrato no modo local); titulo: a dica do selo (tituloSituacao);
-// extras: os selos da LADV e da modalidade; proximaAula: aaaa-mm-dd.
-export function celulaAgendamento(a,{situacao,titulo,falta,extras=[],proximaAula}){
+// extras: os selos da LADV e da modalidade.
+export function celulaAgendamento(a,{situacao,titulo,falta,extras=[]}){
     const linha=el('div',undefined,'op-busca-hab'),pendencias=pendenciasDeAptidao(a);let principal;
     if(situacao?.id===4)principal=statusDoAluno(a)==='Bloqueio administrativo'?selo('Liberado · com bloqueio','erro'):el('span','Liberado','op-busca-ok');
     else if(situacao?.id===2)principal=selo('Pendente','pending');
@@ -54,8 +54,16 @@ export function celulaAgendamento(a,{situacao,titulo,falta,extras=[],proximaAula
     }
     if(principal){if(situacao){principal.dataset.opSituacaoLiberacao=String(situacao.id);if(titulo&&principal.tagName!=='DETAILS')principal.title=titulo;}linha.append(principal);}
     for(const s of extras)if(s)linha.append(s);
-    const resumo=resumoDoAgendamento(a,proximaAula);
+    const resumo=resumoDoAgendamento(a);
     return [linha.childElementCount?linha:null,resumo?el('small',resumo):null];
+}
+// "Carregando alunos…" (a prévia): seis linhas de esqueleto, escondidas do leitor de tela (o aviso fica na contagem).
+const LARGURAS_ESQUELETO=[82,40,66,64,74,46];
+export function tabelaCarregando(){
+    const wrap=el('div',undefined,'op-table-scroll'),table=el('table',undefined,'op-table op-busca-tabela'),head=el('thead'),tr=el('tr'),body=el('tbody');
+    for(const t of COLUNAS_DA_BUSCA){const th=el('th',t);th.scope='col';tr.append(th);}head.append(tr);
+    for(let i=0;i<6;i++){const linha=el('tr');linha.setAttribute('aria-hidden','true');COLUNAS_DA_BUSCA.forEach((t,c)=>{const td=el('td'),barra=el('span',undefined,'op-busca-skel');td.dataset.label=t;barra.style.width=LARGURAS_ESQUELETO[c]+'%';td.append(barra);if([0,3,4].includes(c))td.append(el('span',undefined,'op-busca-skel'));linha.append(td);});body.append(linha);}
+    table.append(head,body);wrap.append(table);return wrap;
 }
 export function listaVazia(aoLimpar){
     const caixa=el('div',undefined,'op-empty op-busca-vazio'),icone=el('span',undefined,'op-icon op-icon-large');icone.append(iconeSvg('search'));
