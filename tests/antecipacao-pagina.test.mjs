@@ -23,7 +23,9 @@ const ler=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const {MARCA}=await import('../shared/js/marca.js');
 const {adaptarAntecipacao,corpoOportunidade,criarServicoAluno}=await import('../aluno/js/services/alunoIntegrado.js');
 const pagina=await import('../aluno/js/components/antecipacaoAluno.js');
-const {quando,ganho,diaMes,resumoDias,resumoHoras,separarAulas,diferencas,localDaOportunidade,TEXTOS}=pagina;
+const {quando,ganho,diaMes,resumoDias,resumoHoras,separarAulas,diferencas,localDaOportunidade,localDaAula,TEXTOS,
+ aulasDaBusca,estadoDaPagina,htmlOportunidades,bloqueioDaTela,textosConflito,enviarAceite,retornoAntecipada,corpoPreferencias}=pagina;
+const {HORAS_AGENDAMENTO}=await import('../aluno/js/domain/agendamentoAluno.js');
 
 // O GET como a API devolve (AntecipacaoDoAlunoDtos.cs).
 const GET={
@@ -110,6 +112,111 @@ test('tela: o que muda ao aceitar (local pela grade do carro, instrutor ou veíc
  assert.deepEqual(diferencas({...terca,inicio:'2026-12-16T07:00',instrutorId:'m2',veiculoId:'v7'},aulaQuinta,aluno),['instrutor']);
  assert.deepEqual(diferencas({...terca,inicio:'2026-12-16T07:00',veiculoId:'v7'},aulaQuinta,aluno),['veiculo']);
  assert.deepEqual(diferencas(terca,null,aluno),[],'aula fora do carregamento: nada a comparar');
+});
+
+test('tela: o local gravado na aula (Local.Nome da API) não vira "Outro local" na mesma unidade',()=>{
+ const aluno={unidade:'Terra Vermelha',unidadeCarro:'Terra Vermelha',tipoCambio:'manual'};
+ // Como o adaptarAula monta: localReal com o nome da API, sem o "Unidade ".
+ const aula={id:'a2',categoria:'B',inicio:'2026-12-17T16:00:00-03:00',data:'2026-12-17',unidade:'Terra Vermelha',instrutorId:'m1',veiculoId:'v4',localReal:{nome:'Terra Vermelha',endereco:'Rua X, 10'}};
+ const quarta={categoria:'B',inicio:'2026-12-16T07:00',unidade:'Terra Vermelha',instrutorId:'m1',veiculoId:'v4'};
+ assert.deepEqual(diferencas(quarta,aula,aluno),[],'mesma unidade, instrutor e veículo: nada muda');
+ assert.deepEqual(diferencas({...quarta,unidade:''},aula,aluno),[]);
+ assert.deepEqual(diferencas({...quarta,inicio:'2026-12-15T07:00'},aula,aluno),['local'],'terça: o carro vai para o Centro de Vila Velha');
+ // Um ponto de encontro gravado na aula também não conta como outro local (a comparação é pela grade).
+ assert.deepEqual(diferencas(quarta,{...aula,localReal:{nome:'Arena Tartarugão',endereco:''}},aluno),[]);
+ // A "Aula atual" mostra o local gravado, com o nome do catálogo quando é uma unidade.
+ assert.equal(localDaAula(aula,aluno).nome,'Unidade Terra Vermelha');
+ assert.equal(localDaAula({...aula,localReal:{nome:'Arena Tartarugão',endereco:''}},aluno).nome,'Arena Tartarugão');
+});
+
+// As aulas do carregamento (adaptarAula), com a autoescola em api.autoescolaId.
+const aulaCarro=(id,inicio,horas,autoescolaId='e1',status=1)=>({id,categoria:'B',inicio:inicio+'-03:00',data:inicio.slice(0,10),unidade:'Terra Vermelha',status,horasUteisAteAula:horas,instrutorId:'m1',veiculoId:'v4',api:{autoescolaId,prazoCancelamentoHorasUteis:48}});
+const AGORA=new Date('2026-12-14T12:00:00-03:00');
+
+test('tela: as aulas da busca são as da autoescola das oportunidades (a agIA não procura nas outras)',()=>{
+ const aulas=[aulaCarro('a2','2026-12-17T16:00:00',60),aulaCarro('a3','2026-12-21T16:00:00',120),aulaCarro('x1','2026-12-18T10:00:00',80,'e2')];
+ const r=adaptarAntecipacao(GET);
+ assert.deepEqual(aulasDaBusca(aulas,r.oportunidades).map(a=>a.id),['a2','a3']);
+ assert.deepEqual(aulasDaBusca(aulas,[]).map(a=>a.id),['a2','a3','x1'],'sem oportunidade, a tela não sabe a autoescola: ficam todas');
+ const {corpo}=htmlOportunidades(r,{aluno:{unidade:'Terra Vermelha',unidadeCarro:'Terra Vermelha'},aulas,registros:[]},AGORA);
+ assert.ok(!corpo.includes('18/12 às 10:00'),'a aula da outra autoescola não aparece');
+});
+
+test('tela: os 7 estados da área das oportunidades',()=>{
+ const aluno={unidade:'Terra Vermelha',unidadeCarro:'Terra Vermelha'};
+ const com=adaptarAntecipacao(GET),aulas=[aulaCarro('a2','2026-12-17T16:00:00',60),aulaCarro('a3','2026-12-21T16:00:00',120)];
+ const dados={aluno,aulas,registros:[]};
+ assert.equal(estadoDaPagina({carregando:true},AGORA),'carregando');
+ assert.equal(estadoDaPagina({erro:{status:500},r:com,dados},AGORA),'erro');
+ assert.equal(estadoDaPagina({carregando:true,erro:{status:500}},AGORA),'carregando','tentando de novo');
+ assert.equal(estadoDaPagina({r:{...com,bloqueio:'Agendamento bloqueado. Falta: LADV.'},dados},AGORA),'bloqueado');
+ const semDisp={...com,disponibilidade:{...com.disponibilidade,ativa:false}};
+ assert.equal(estadoDaPagina({r:semDisp,dados},AGORA),'semDisponibilidade');
+ assert.match(htmlOportunidades(semDisp,dados,AGORA).corpo,/data-acao="disponibilidade">Informar disponibilidade</);
+ const h=htmlOportunidades(com,dados,AGORA);
+ assert.equal(h.estado,'com');assert.match(h.cabecalho,/1 oportunidade</);
+ assert.match(h.corpo,/Ter, 15\/12 às 07:00/);assert.match(h.corpo,/2 dias antes/);assert.match(h.corpo,/data-acao="aceitar"/);assert.match(h.corpo,/data-acao="recusar"/);
+ assert.match(h.corpo,/Bruno Lima · Onix · ABC1D23 · Unidade Centro de Vila Velha/);assert.match(h.corpo,/Outro local/,'terça: o local muda de verdade');
+ assert.match(h.corpo,/Outro instrutor/,'m2 no lugar de m1');assert.doesNotMatch(h.corpo,/Outro veículo/,'com outro instrutor, o veículo não entra');
+ const nada={...com,oportunidades:[]};
+ const semOp=htmlOportunidades(nada,dados,AGORA);
+ assert.equal(semOp.estado,'semOportunidade');assert.match(semOp.corpo,/Aulas que podem ser antecipadas: <b>Qui, 17\/12 às 16:00<\/b>; <b>Seg, 21\/12 às 16:00<\/b>\./);
+ const fora=htmlOportunidades(nada,{...dados,aulas:[aulaCarro('a1','2026-12-15T09:00:00',20)]},AGORA);
+ assert.equal(fora.estado,'semAntecipacao');assert.match(fora.corpo,/Nenhuma aula pode ser antecipada agora/);assert.match(fora.corpo,/Fora do prazo: só dá para antecipar com 48 horas úteis/);
+ assert.match(htmlOportunidades(nada,{...dados,aulas:[]},AGORA).corpo,/Você não tem aulas agendadas/);
+});
+
+test('bloqueio: sem pendência, só o motivo (na voz da agIA); com etapas, o "Falta: …" não se repete',()=>{
+ // A matrícula bloqueada (MensagemReservaBloqueada): sem linha do tempo, no padrão da seção 1.1.
+ const matricula=bloqueioDaTela('Sua matrícula está com pendência na autoescola. Fale com a equipe em Mensagens para agendar.',{pendenciasAgendamento:[]});
+ assert.deepEqual(matricula,{pendencias:[],etapas:false,motivo:'Sua matrícula está com pendência na autoescola. Fale com a sua unidade pelo chat para agendar.'});
+ // As pendências do carregamento montam as etapas; o motivo "Falta: …" sai.
+ assert.deepEqual(bloqueioDaTela('Agendamento bloqueado. Falta: Validação do cadastro pela recepção, LADV.',{pendenciasAgendamento:['LADV']}),{pendencias:['LADV'],etapas:true,motivo:null});
+ // Sem as pendências no carregamento, as do motivo.
+ assert.deepEqual(bloqueioDaTela('Agendamento bloqueado. Falta: Liberação para agendamento.',{}),{pendencias:['Liberação para agendamento'],etapas:true,motivo:null});
+ // O aviso usa o pedido de liberação do Agendar aula.
+ assert.match(ler('aluno/js/components/antecipacaoAluno.js'),/pedirLiberacao:lib\?\.podeSolicitar&&servico\.solicitarLiberacao\?botaoPedir:null/);
+ assert.match(ler('aluno/js/components/antecipacaoAluno.js'),/await servico\.solicitarLiberacao\(\);[\s\S]{0,400}await carregar\(\{recarregarAluno:true\}\)/);
+});
+
+test('aceite: ok, 409 (a aula não mudou, numa frase só) e erro, com a mesma Idempotency-Key ao tentar de novo',async()=>{
+ const o=adaptarAntecipacao(GET).oportunidades[0];
+ respostas=[rota('POST','alunos/me/antecipacao/aceite',{title:'Erro',detail:'Falha temporária.'},500)];
+ const servico=criarServicoAluno();
+ const erro=await enviarAceite(servico,o,'a2','chave-x');
+ assert.equal(erro.tipo,'erro');assert.ok(erro.mensagem);
+ respostas=[rota('POST','alunos/me/antecipacao/aceite',{agendamentoId:'a2',dataHoraInicio:'2026-12-15T07:00:00',aguardandoAceite:true})];
+ const ok=await enviarAceite(servico,o,'a2','chave-x');
+ assert.equal(ok.tipo,'ok');assert.equal(ok.resposta.aguardandoAceite,true);
+ const chaves=chamadas.filter(c=>c.url.includes('antecipacao/aceite')).slice(-2).map(c=>c.cabecalhos['Idempotency-Key']);
+ assert.deepEqual(chaves,['chave-x','chave-x']);
+ assert.equal(retornoAntecipada(o,ok.resposta),'Pronto. A '+MARCA+' antecipou sua aula para Ter, 15/12 às 07:00. A '+MARCA+' está aguardando a confirmação do instrutor.');
+ respostas=[rota('POST','alunos/me/antecipacao/aceite',{title:'Conflito',detail:'Este horário não está mais entre as suas oportunidades. A agIA atualizou a lista.'},409)];
+ const c=await enviarAceite(servico,o,'a2','chave-y');
+ assert.equal(c.tipo,'conflito');
+ const t=textosConflito(o,'2026-12-17T16:00',c.erro);
+ assert.equal(t.frase,'Ter, 15/12 às 07:00 não está mais disponível. Sua aula continua em Qui, 17/12 às 16:00.');
+ assert.equal(t.nota,'A '+MARCA+' atualizou as oportunidades.');
+ assert.equal((t.frase+' '+t.nota).match(/atualizou/g).length,1,'o diálogo diz uma vez só');
+ assert.notEqual(t.retorno.split('.')[0],t.titulo,'o retorno não repete o título');
+ // Outro motivo da API (ex.: a aula saiu do prazo): a frase é a da API, sem nota repetida.
+ const prazo=textosConflito(o,null,{status:409,message:'Nenhuma aula no prazo. A agIA atualizou a lista.'});
+ assert.equal(prazo.frase,'Nenhuma aula no prazo. A agIA atualizou a lista. Sua aula não mudou.');assert.equal(prazo.nota,'');
+});
+
+test('preferências: sem nada salvo, os dias e horários de "Qualquer" do agendamento automático (sem o 12:00)',()=>{
+ const corpo=corpoPreferencias('B',null,['m1'],[]);
+ assert.deepEqual(corpo.dias,[1,2,3,4,5,6]);
+ assert.deepEqual(corpo.horarios,[...HORAS_AGENDAMENTO]);assert.ok(!corpo.horarios.includes('12:00'));
+ assert.deepEqual(corpo.instrutores,['m1']);assert.equal(corpo.quantidade,1);
+ const salvo={categoria:'B',unidades:['u1'],dias:[2],horarios:['08:00'],quantidade:3};
+ assert.deepEqual(corpoPreferencias('B',salvo,[],['v1']),{categoria:'B',unidades:['u1'],dias:[2],horarios:['08:00'],instrutores:[],veiculos:['v1'],quantidade:3});
+ assert.match(ler('aluno/js/components/antecipacaoAluno.js'),/salvarPreferenciasAutomaticas\(corpoPreferencias\(/);
+});
+
+test('disponibilidade: ao salvar, a área mostra o carregamento antes do envio',()=>{
+ const f=ler('aluno/js/components/antecipacaoAluno.js');
+ assert.match(f,/aoEnviar:async escolha=>\{[\s\S]{0,200}s\.carregando=true;[\s\S]{0,120}render\(\);[\s\S]{0,120}await servico\.salvarDisponibilidade/);
 });
 
 // O que nenhum texto ao aluno pode dizer: a grafia antiga, a promessa de aviso quando abrir um horário e a ação de um setor

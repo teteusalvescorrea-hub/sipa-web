@@ -5,10 +5,13 @@
 // e o mesmo diálogo); as preferências de instrutor e veículo são as do agendamento automático (F13).
 // Decisão #24 a: nada promete aviso quando abrir um horário; o aviso só sai no aceite. Os textos falam em nome da agIA.
 // As aulas, os nomes de instrutor e veículo, o tipo e o prazo de cada aula vêm do carregamento do aluno (alunoIntegrado.js).
+// 14/12/2026 (revisão adversarial): o local compara pela mesma fonte nas duas pontas; o bloqueio sem pendência não mostra a
+// linha do tempo e, com a liberação disponível, traz o pedido; o 409 numa frase só; as aulas da busca são as da autoescola
+// das oportunidades; a disponibilidade mostra o carregamento ao salvar; as preferências usam os horários do agendamento.
 import {MARCA} from '../../../shared/js/marca.js';
-import {abrirDisponibilidade,DIAS_SEMANA,HORARIOS_ADIANTAR} from './adiantarAulas.js';
+import {abrirDisponibilidade,DIAS_SEMANA} from './adiantarAulas.js';
 import {mostrarBloqueioAgendamento} from './bloqueioAgendamento.js';
-import {calcularPrazoCancelamento,POLITICA_CANCELAMENTO} from '../domain/agendamentoAluno.js';
+import {calcularPrazoCancelamento,POLITICA_CANCELAMENTO,HORAS_AGENDAMENTO} from '../domain/agendamentoAluno.js';
 import {localCarro,localReservaCarro,nomeCambio} from '../../../shared/js/operacaoCarro.js';
 import {localCategoriaD} from '../../../shared/js/categorias.js';
 import {obterUnidadeInstitucional,normalizarChaveUnidade,nomeUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
@@ -42,12 +45,20 @@ export function separarAulas(aulas,registros=[],agora=new Date()){
  const noPrazo=a=>{if(a.horasUteisAteAula!=null)return a.horasUteisAteAula>=prazoDaAula(a);try{return calcularPrazoCancelamento(a,registros,agora,{...POLITICA_CANCELAMENTO,minutosMinimos:prazoDaAula(a)*60}).dentroPrazo;}catch{return false;}};
  return {antecipaveis:futuras.filter(noPrazo),foraDoPrazo:futuras.filter(a=>!noPrazo(a))};
 }
+// A agIA só procura nas aulas da autoescola do último pedido (AulasAntecipaveisAsync). O GET não diz qual é: a tela usa a
+// autoescola das aulas das oportunidades; sem oportunidade, não dá para saber e ficam todas (pendente na API).
+export function aulasDaBusca(aulas,oportunidades){
+ const lista=aulas||[],porId=new Map(lista.map(a=>[a.id,a])),escolas=new Set();
+ for(const o of oportunidades||[])for(const x of o.aulas||[]){const id=porId.get(x.id)?.api?.autoescolaId;if(id)escolas.add(id);}
+ return escolas.size?lista.filter(a=>!a.api?.autoescolaId||escolas.has(a.api.autoescolaId)):lista;
+}
 
 /* ---------- Local da aula e do horário oferecido (o carro segue a grade da unidade; ônibus e moto, os locais fixos) ---------- */
 const doCatalogo=nome=>{const u=obterUnidadeInstitucional(nome);return u?{nome:u.nome,endereco:u.enderecoCompleto||''}:nome?{nome,endereco:''}:null;};
+// O local gravado na aula (Local.Nome da API: "Terra Vermelha") sai com o nome do catálogo quando é uma unidade.
 export function localDaAula(a,aluno){
  if(!a)return null;
- if(a.categoria==='B'){const l=localReservaCarro(a)||(aluno?localCarro(aluno,a.data||String(a.inicio).slice(0,10)):null);if(l)return {nome:l.nome,endereco:l.endereco||''};}
+ if(a.categoria==='B'){const l=localReservaCarro(a)||(aluno?localCarro(aluno,a.data||String(a.inicio).slice(0,10)):null);if(l){const u=obterUnidadeInstitucional(l.nome);return {nome:u?.nome||l.nome,endereco:l.endereco||u?.enderecoCompleto||''};}}
  if(a.categoria==='D'){const l=localCategoriaD(a.data||String(a.inicio).slice(0,10));if(l)return {nome:l.nome,endereco:l.endereco||''};}
  return doCatalogo(a.unidade);
 }
@@ -58,10 +69,12 @@ export function localDaOportunidade(o,aluno){
  return doCatalogo(o.unidade);
 }
 // O que muda entre a aula e o horário oferecido: o local e o instrutor (ou, com o mesmo instrutor, o veículo).
+// O local das duas pontas sai da mesma fonte (a grade da unidade, como o da oportunidade) e compara pela chave da unidade:
+// o local gravado na aula vem com outro nome ("Terra Vermelha" × "Unidade Terra Vermelha") e só aparece como texto.
 export function diferencas(o,aula,aluno){
  if(!aula)return [];
- const l=[],de=localDaAula(aula,aluno),para=localDaOportunidade(o,aluno);
- if(de?.nome&&para?.nome&&de.nome!==para.nome)l.push('local');
+ const l=[],de=localDaOportunidade(aula,aluno),para=localDaOportunidade(o,aluno);
+ if(de?.nome&&para?.nome&&normalizarChaveUnidade(de.nome)!==normalizarChaveUnidade(para.nome))l.push('local');
  if(aula.instrutorId&&o.instrutorId&&aula.instrutorId!==o.instrutorId)l.push('instrutor');
  else if(aula.veiculoId&&o.veiculoId&&aula.veiculoId!==o.veiculoId)l.push('veiculo');
  return l;
@@ -97,32 +110,69 @@ export const TEXTOS=Object.freeze({
  introDisponibilidade:'Marque os dias e os horários em que você pode vir. A '+MARCA+' usa isso, com suas preferências, para procurar horários mais cedo.'
 });
 
-/* ---------- Página ---------- */
-export function montarAntecipacao(servico,{main=document.querySelector('main.antecipar-main')}={}){
- if(!main)return null;
- const $=sel=>main.querySelector(sel);
- const s={dados:null,r:null,carregando:true,erro:null,retorno:null,novaAntecipada:null};
- const conceito=main.querySelector('#antecipar-conceito');if(conceito)conceito.textContent=TEXTOS.conceito;
- const procura=main.querySelector('#ap-passo-procura');if(procura)procura.textContent=TEXTOS.procura;
+/* ---------- Estado da tela, bloqueio, 409 e aceite (funções puras, testadas sem navegador) ---------- */
+// O estado da área das oportunidades: erro, carregando, bloqueado, semDisponibilidade, semAntecipacao (nenhuma aula no
+// prazo), semOportunidade (aulas no prazo, nenhum horário) e com (a lista).
+export function estadoDaPagina({carregando=false,erro=null,r=null,dados=null}={},agora=new Date()){
+ if(erro&&!carregando)return 'erro';
+ if(carregando||!r)return 'carregando';
+ if(r.bloqueio)return 'bloqueado';
+ if(!r.disponibilidade?.ativa)return 'semDisponibilidade';
+ if(r.oportunidades.length)return 'com';
+ return separarAulas(aulasDaBusca(dados?.aulas,r.oportunidades),dados?.registros,agora).antecipaveis.length?'semOportunidade':'semAntecipacao';
+}
 
- const aulaPorId=id=>s.dados?.aulas?.find(a=>a.id===id)||null;
- const nomeRegistro=(id,padrao)=>s.dados?.registros?.find(r=>r.id===id)?.nome||padrao;
- // A aula da oportunidade: a do carregamento do aluno (instrutor, veículo, tipo); sem ela, só o horário da API.
- const aulaDa=(o,id)=>{const daApi=o.aulas.find(a=>a.id===id)||{id,inicio:null};const a=aulaPorId(id);return a?{...a,inicio:a.inicio||daApi.inicio}:{id,inicio:daApi.inicio,categoria:o.categoria};};
- const acharOpcao=chave=>s.r?.oportunidades.find(o=>chaveDe(o)===chave)||null;
+// O motivo do bloqueio (o que o aceite daria) e as etapas. As pendências vêm do carregamento do aluno; sem elas, as do
+// "Agendamento bloqueado. Falta: …" da API. Com etapas, o "Falta: …" não se repete. Sem pendência (a matrícula bloqueada),
+// só o motivo, sem a linha do tempo. O motivo antigo da matrícula ("Fale com a equipe em Mensagens") sai no padrão da
+// seção 1.1 até a API trocar.
+const FALTA=/^Agendamento bloqueado\.\s*Falta:\s*(.+?)\.?$/;
+export const vozDaAgia=t=>String(t||'').replace(/Fale com a equipe em Mensagens/g,'Fale com a sua unidade pelo chat').trim()||null;
+export function bloqueioDaTela(motivo,aluno){
+ const texto=String(motivo||'').trim(),falta=FALTA.exec(texto),doAluno=(aluno?.pendenciasAgendamento||[]).filter(Boolean);
+ const pendencias=doAluno.length?[...doAluno]:falta?falta[1].split(',').map(x=>x.trim()).filter(Boolean):[];
+ return {pendencias,etapas:pendencias.length>0,motivo:falta&&pendencias.length?null:vozDaAgia(texto)};
+}
 
- const cabecalho=(contagem='')=>`<div class="lessons-card-header"><div><span>Antecipação</span><h2 id="ap-op-titulo" tabindex="-1">Horários mais cedo</h2></div>${contagem?`<span class="lessons-count">${esc(contagem)}</span>`:''}</div>`;
- const vazio=({icone,titulo,texto,acao='',tom=''})=>`<div class="antecipar-vazio"${tom?` data-tom="${tom}"`:''}><span class="antecipar-vazio-icone">${svg(icone)}</span><h3>${esc(titulo)}</h3><p>${esc(texto)}</p>${acao}</div>`;
- const botao=(texto,acao,primario=true)=>`<button type="button" class="antecipar-botao${primario?' antecipar-botao-primario':''}" data-acao="${acao}">${esc(texto)}</button>`;
- const esqueleto='<div class="antecipar-esqueleto" aria-hidden="true"><i class="curta"></i><i class="media"></i><i class="curta"></i></div>';
+// 409 no aceite: uma frase (o horário e onde a aula continua) e, se ela ainda não diz, que a lista foi atualizada.
+const DA_LISTA=/não está mais entre as suas oportunidades/i;
+export function textosConflito(op,de,e){
+ const api=String(e?.message||'').trim(),inicio=quando(op?.inicio);
+ const frase=(!api||DA_LISTA.test(api)?inicio+' não está mais disponível.':api)+' '+(de?'Sua aula continua em '+quando(de)+'.':'Sua aula não mudou.');
+ return {titulo:'Horário indisponível',frase,nota:/atualizou/i.test(frase)?'':'A '+MARCA+' atualizou as oportunidades.',
+  retorno:inicio+' não está mais disponível. A '+MARCA+' atualizou as oportunidades.'};
+}
 
- function foraDoPrazoHtml(fora){
-  if(!fora.length)return '';
-  return `<div class="antecipar-sem-prazo"><h3>Sem antecipação agora</h3><ul>${fora.map(a=>`<li><b>${esc(quando(a.inicio))}</b> · ${esc(CATEGORIA[a.categoria]||a.categoria)} · Fora do prazo: só dá para antecipar com ${prazoDaAula(a)} horas úteis de antecedência.</li>`).join('')}</ul></div>`;
- }
+// O envio do aceite: ok (com a resposta), conflito (409: a aula não mudou) ou erro (a mensagem para o diálogo).
+export async function enviarAceite(servico,op,aulaId,operacao){
+ try{return {tipo:'ok',resposta:await servico.aceitarAntecipacao(op,aulaId,operacao)};}
+ catch(e){return e?.status===409?{tipo:'conflito',erro:e}:{tipo:'erro',mensagem:e?.message||'Não foi possível antecipar a aula. Tente de novo.'};}
+}
+export const retornoAntecipada=(op,resposta)=>'Pronto. A '+MARCA+' antecipou sua aula para '+quando(op.inicio)+'.'+(resposta?.aguardandoAceite===true?' '+TEXTOS.emEspera.split('.')[0]+'.':'');
 
- function opcaoHtml(o,comCategoria){
-  const a=aulaDa(o,o.aulaSugeridaId),local=localDaOportunidade(o,s.dados?.aluno),muda=diferencas(o,aulaPorId(o.aulaSugeridaId),s.dados?.aluno),k=esc(chaveDe(o));
+// O PUT das preferências do agendamento automático: dias e horários salvos; sem eles, os de "Qualquer dia" e "Qualquer
+// horário" de lá (Segunda a Sábado e HORAS_AGENDAMENTO, sem o 12:00).
+export function corpoPreferencias(cat,salvo,instrutores,veiculos){
+ return {categoria:cat,unidades:salvo?.unidades||[],dias:salvo?.dias?.length?salvo.dias:DIAS_SEMANA.map(([n])=>n),
+  horarios:salvo?.horarios?.length?salvo.horarios:[...HORAS_AGENDAMENTO],instrutores,veiculos,quantidade:salvo?.quantidade||1};
+}
+
+/* ---------- HTML da área das oportunidades ---------- */
+const cabecalho=(contagem='')=>`<div class="lessons-card-header"><div><span>Antecipação</span><h2 id="ap-op-titulo" tabindex="-1">Horários mais cedo</h2></div>${contagem?`<span class="lessons-count">${esc(contagem)}</span>`:''}</div>`;
+const vazio=({icone,titulo,texto,acao='',tom=''})=>`<div class="antecipar-vazio"${tom?` data-tom="${tom}"`:''}><span class="antecipar-vazio-icone">${svg(icone)}</span><h3>${esc(titulo)}</h3><p>${esc(texto)}</p>${acao}</div>`;
+const botao=(texto,acao,primario=true)=>`<button type="button" class="antecipar-botao${primario?' antecipar-botao-primario':''}" data-acao="${acao}">${esc(texto)}</button>`;
+const esqueleto='<div class="antecipar-esqueleto" aria-hidden="true"><i class="curta"></i><i class="media"></i><i class="curta"></i></div>';
+const aulaNosDados=(dados,id)=>dados?.aulas?.find(a=>a.id===id)||null;
+// A aula da oportunidade: a do carregamento do aluno (instrutor, veículo, tipo); sem ela, só o horário da API.
+const aulaDaOportunidade=(dados,o,id)=>{const daApi=o.aulas.find(a=>a.id===id)||{id,inicio:null};const a=aulaNosDados(dados,id);return a?{...a,inicio:a.inicio||daApi.inicio}:{id,inicio:daApi.inicio,categoria:o.categoria};};
+
+function foraDoPrazoHtml(fora){
+ if(!fora.length)return '';
+ return `<div class="antecipar-sem-prazo"><h3>Sem antecipação agora</h3><ul>${fora.map(a=>`<li><b>${esc(quando(a.inicio))}</b> · ${esc(CATEGORIA[a.categoria]||a.categoria)} · Fora do prazo: só dá para antecipar com ${prazoDaAula(a)} horas úteis de antecedência.</li>`).join('')}</ul></div>`;
+}
+
+function opcaoHtml(o,comCategoria,dados){
+  const a=aulaDaOportunidade(dados,o,o.aulaSugeridaId),local=localDaOportunidade(o,dados?.aluno),muda=diferencas(o,aulaNosDados(dados,o.aulaSugeridaId),dados?.aluno),k=esc(chaveDe(o));
   return `<li class="antecipar-opcao">
    <div class="antecipar-opcao-info">
     <p class="antecipar-opcao-quando"><b>${esc(quando(o.inicio))}</b>${a.inicio?`<span class="antecipar-ganho">${esc(ganho(o.inicio,a.inicio))}</span>`:''}</p>
@@ -134,34 +184,44 @@ export function montarAntecipacao(servico,{main=document.querySelector('main.ant
     <button type="button" class="antecipar-botao antecipar-botao-primario" data-acao="aceitar" data-chave="${k}" aria-label="Aceitar ${esc(quando(o.inicio))}">Aceitar</button>
    </div>
   </li>`;
- }
+}
+
+// O cabeçalho e o corpo da área das oportunidades nos estados com dados (sem disponibilidade, sem aula no prazo, sem
+// horário e com a lista). As aulas são as da autoescola das oportunidades (aulasDaBusca).
+export function htmlOportunidades(r,dados,agora=new Date()){
+ const lista=r.oportunidades,{antecipaveis,foraDoPrazo}=separarAulas(aulasDaBusca(dados?.aulas,lista),dados?.registros,agora);
+ const estado=estadoDaPagina({r,dados},agora);
+ if(estado==='semDisponibilidade')
+  return {estado,cabecalho:cabecalho(),corpo:vazio({icone:'relogio',titulo:'Informe quando você pode fazer aula',texto:TEXTOS.semDisponibilidade,acao:botao('Informar disponibilidade','disponibilidade')})};
+ if(estado==='semAntecipacao')
+  return {estado,cabecalho:cabecalho(),corpo:vazio({icone:'bloqueio',titulo:'Nenhuma aula pode ser antecipada agora',
+   texto:foraDoPrazo.length?'Quando você agendar outra aula, a '+MARCA+' procura horários mais cedo para ela.':'Você não tem aulas agendadas. Quando agendar, a '+MARCA+' procura horários mais cedo para elas.',
+   acao:'<a class="antecipar-botao antecipar-botao-primario" href="agendamento.html">Agendar aula</a>'})+foraDoPrazoHtml(foraDoPrazo)};
+ if(estado==='semOportunidade')
+  return {estado,cabecalho:cabecalho(),corpo:vazio({icone:'busca',titulo:'Nenhum horário mais cedo agora',texto:TEXTOS.semOportunidade,acao:botao('Ajustar disponibilidade','disponibilidade')})
+   +`<p class="antecipar-alvos">Aulas que podem ser antecipadas: ${antecipaveis.map(a=>'<b>'+esc(quando(a.inicio))+'</b>').join('; ')}.</p>`+foraDoPrazoHtml(foraDoPrazo)};
+ const comCategoria=new Set(lista.map(o=>o.categoria)).size>1||new Set(antecipaveis.map(a=>a.categoria)).size>1;
+ return {estado,cabecalho:cabecalho(plural(lista.length,'oportunidade','oportunidades')),corpo:`<p class="antecipar-intro">${esc(TEXTOS.intro)}</p>`
+  +`<ul class="antecipar-opcoes" aria-labelledby="ap-op-titulo">${lista.map(o=>opcaoHtml(o,comCategoria,dados)).join('')}</ul>`
+  +foraDoPrazoHtml(foraDoPrazo)};
+}
+
+/* ---------- Página ---------- */
+export function montarAntecipacao(servico,{main=document.querySelector('main.antecipar-main')}={}){
+ if(!main)return null;
+ const $=sel=>main.querySelector(sel);
+ const s={dados:null,r:null,carregando:true,erro:null,retorno:null,novaAntecipada:null};
+ const conceito=main.querySelector('#antecipar-conceito');if(conceito)conceito.textContent=TEXTOS.conceito;
+ const procura=main.querySelector('#ap-passo-procura');if(procura)procura.textContent=TEXTOS.procura;
+
+ const aulaPorId=id=>aulaNosDados(s.dados,id);
+ const nomeRegistro=(id,padrao)=>s.dados?.registros?.find(r=>r.id===id)?.nome||padrao;
+ const aulaDa=(o,id)=>aulaDaOportunidade(s.dados,o,id);
+ const acharOpcao=chave=>s.r?.oportunidades.find(o=>chaveDe(o)===chave)||null;
 
  function renderOportunidades(){
-  const cab=$('#ap-op-cabecalho'),corpo=$('#ap-op-corpo'),r=s.r,{antecipaveis,foraDoPrazo}=separarAulas(s.dados?.aulas,s.dados?.registros);
-  const lista=r.oportunidades;
-  if(!r.disponibilidade.ativa){
-   cab.innerHTML=cabecalho();
-   corpo.innerHTML=vazio({icone:'relogio',titulo:'Informe quando você pode fazer aula',texto:TEXTOS.semDisponibilidade,acao:botao('Informar disponibilidade','disponibilidade')});
-   return;
-  }
-  if(!lista.length&&!antecipaveis.length){
-   cab.innerHTML=cabecalho();
-   corpo.innerHTML=vazio({icone:'bloqueio',titulo:'Nenhuma aula pode ser antecipada agora',
-    texto:foraDoPrazo.length?'Quando você agendar outra aula, a '+MARCA+' procura horários mais cedo para ela.':'Você não tem aulas agendadas. Quando agendar, a '+MARCA+' procura horários mais cedo para elas.',
-    acao:'<a class="antecipar-botao antecipar-botao-primario" href="agendamento.html">Agendar aula</a>'})+foraDoPrazoHtml(foraDoPrazo);
-   return;
-  }
-  if(!lista.length){
-   cab.innerHTML=cabecalho();
-   corpo.innerHTML=vazio({icone:'busca',titulo:'Nenhum horário mais cedo agora',texto:TEXTOS.semOportunidade,acao:botao('Ajustar disponibilidade','disponibilidade')})
-    +`<p class="antecipar-alvos">Aulas que podem ser antecipadas: ${antecipaveis.map(a=>'<b>'+esc(quando(a.inicio))+'</b>').join('; ')}.</p>`+foraDoPrazoHtml(foraDoPrazo);
-   return;
-  }
-  const comCategoria=new Set(lista.map(o=>o.categoria)).size>1||new Set(antecipaveis.map(a=>a.categoria)).size>1;
-  cab.innerHTML=cabecalho(plural(lista.length,'oportunidade','oportunidades'));
-  corpo.innerHTML=`<p class="antecipar-intro">${esc(TEXTOS.intro)}</p>`
-   +`<ul class="antecipar-opcoes" aria-labelledby="ap-op-titulo">${lista.map(o=>opcaoHtml(o,comCategoria)).join('')}</ul>`
-   +foraDoPrazoHtml(foraDoPrazo);
+  const h=htmlOportunidades(s.r,s.dados);
+  $('#ap-op-cabecalho').innerHTML=h.cabecalho;$('#ap-op-corpo').innerHTML=h.corpo;
  }
 
  // As preferências do agendamento automático: valem para uma categoria (a salva; sem ela, o carro, se o aluno tiver).
@@ -207,12 +267,27 @@ export function montarAntecipacao(servico,{main=document.querySelector('main.ant
   main.querySelector(':scope>.booking-bloqueio-camada')?.remove();
   for(const filho of main.children)filho.inert=false;
  }
+ // O pedido de liberação, como no Agendar aula (painelAluno.js): depois do envio, a página lê de novo e a etapa mostra
+ // "Pedido enviado".
+ const botaoPedir=()=>{
+  const b=document.createElement('button');b.type='button';b.className='booking-liberacao-botao';b.textContent='Pedir liberação para agendar';b.dataset.pedirLiberacao='';
+  b.onclick=async()=>{
+   if(b.disabled)return;b.disabled=true;
+   try{await servico.solicitarLiberacao();}
+   catch(e){b.disabled=false;let erro=b.parentNode?.querySelector('.booking-liberacao-erro');if(!erro){erro=document.createElement('p');erro.className='booking-liberacao-erro';erro.setAttribute('role','alert');b.after(erro);}erro.textContent=e?.message||'Não foi possível enviar o pedido. Tente de novo.';return;}
+   await carregar({recarregarAluno:true});
+   const titulo=document.getElementById('booking-bloqueio-titulo');if(titulo){titulo.tabIndex=-1;titulo.focus({preventScroll:true});}
+  };
+  return b;
+ };
  function mostrarBloqueio(){
-  const aluno=s.dados?.aluno||{};
-  const camada=mostrarBloqueioAgendamento({pendencias:aluno.pendenciasAgendamento||[],liberacao:aluno.liberacaoAgendamento||null});
+  const aluno=s.dados?.aluno||{},b=bloqueioDaTela(s.r.bloqueio,aluno),lib=aluno.liberacaoAgendamento||null;
+  const camada=mostrarBloqueioAgendamento({pendencias:b.pendencias,liberacao:lib,pedirLiberacao:lib?.podeSolicitar&&servico.solicitarLiberacao?botaoPedir:null});
   if(!camada)return;
-  const intro=camada.querySelector('.booking-bloqueio-cartao>p'),motivo=document.createElement('p');
-  motivo.className='booking-bloqueio-motivo';motivo.textContent=s.r.bloqueio;intro?.after(motivo);
+  const cartao=camada.querySelector('.booking-bloqueio-cartao');
+  // Sem pendência (a matrícula bloqueada): só o selo, o título e o motivo, sem as etapas.
+  if(!b.etapas){cartao.querySelector('.booking-linha')?.remove();cartao.querySelector(':scope>p')?.remove();}
+  if(b.motivo){const motivo=document.createElement('p');motivo.className='booking-bloqueio-motivo';motivo.textContent=b.motivo;(cartao.querySelector(':scope>p')||cartao.querySelector('h2')).after(motivo);}
   for(const filho of main.children)filho.inert=!(filho===camada||filho.classList.contains('sipa-aluno-topbar'));
  }
 
@@ -306,13 +381,10 @@ export function montarAntecipacao(servico,{main=document.querySelector('main.ant
    if(d.hasAttribute('aria-busy'))return;
    erro.textContent='';ocupar(d,confirmar,'Antecipando…');
    const anterior=aulaDa(op,escolhida).inicio;
-   try{
-    const resposta=await servico.aceitarAntecipacao(op,escolhida,operacao);
-    d.removeAttribute('aria-busy');aulaAntecipada(d,op,anterior,resposta,local);
-   }catch(e){
-    if(e?.status===409){d.removeAttribute('aria-busy');horarioIndisponivel(d,op,anterior,e);return;}
-    liberar(d,confirmar,'Confirmar antecipação');erro.textContent=e?.message||'Não foi possível antecipar a aula. Tente de novo.';
-   }
+   const r=await enviarAceite(servico,op,escolhida,operacao);
+   if(r.tipo==='ok'){d.removeAttribute('aria-busy');aulaAntecipada(d,op,anterior,r.resposta,local);}
+   else if(r.tipo==='conflito'){d.removeAttribute('aria-busy');horarioIndisponivel(d,op,anterior,r.erro);}
+   else{liberar(d,confirmar,'Confirmar antecipação');erro.textContent=r.mensagem;}
   };
   abrir(d);
  }
@@ -320,7 +392,7 @@ export function montarAntecipacao(servico,{main=document.querySelector('main.ant
  function aulaAntecipada(d,op,de,resposta,local){
   const aguardando=resposta?.aguardandoAceite===true;
   s.novaAntecipada=resposta?.agendamentoId||null;
-  void carregar({recarregarAluno:true,retorno:{tom:'ok',texto:'Pronto. A '+MARCA+' antecipou sua aula para '+quando(op.inicio)+'.'+(aguardando?' '+TEXTOS.emEspera.split('.')[0]+'.':'')}});
+  void carregar({recarregarAluno:true,retorno:{tom:'ok',texto:retornoAntecipada(op,resposta)}});
   // Se a janela foi fechada durante o envio, o resultado fica no retorno da página.
   if(!d.open){$('#ap-retorno').focus({preventScroll:true});return;}
   d._foco=$('#ap-retorno');
@@ -338,14 +410,15 @@ export function montarAntecipacao(servico,{main=document.querySelector('main.ant
 
  // 409: o horário foi tomado, saiu da disponibilidade, foi recusado ou a aula saiu do prazo. A aula não mudou.
  function horarioIndisponivel(d,op,de,e){
-  void carregar({retorno:{tom:'info',texto:'Este horário não está mais disponível. A '+MARCA+' atualizou as oportunidades.'}});
+  const t=textosConflito(op,de,e);
+  void carregar({retorno:{tom:'info',texto:t.retorno}});
   if(!d.open){$('#ap-retorno').focus({preventScroll:true});return;}
   d._foco=$('#ap-retorno');
-  trocarCabecalho(d,'preenchido','Este horário não está mais disponível');
+  trocarCabecalho(d,'preenchido',t.titulo);
   const corpo=d.querySelector('.antecipar-dlg-corpo');
-  corpo.innerHTML='<p class="lesson-reschedule-fora"></p><p class="antecipar-dlg-nota"></p>';
-  corpo.querySelector('.lesson-reschedule-fora').textContent=(e?.message?e.message+' ':'')+(de?'Sua aula continua em '+quando(de)+'.':'Sua aula não mudou.');
-  corpo.querySelector('.antecipar-dlg-nota').textContent='A '+MARCA+' atualizou as oportunidades.';
+  corpo.innerHTML='<p class="lesson-reschedule-fora"></p>'+(t.nota?'<p class="antecipar-dlg-nota"></p>':'');
+  corpo.querySelector('.lesson-reschedule-fora').textContent=t.frase;
+  if(t.nota)corpo.querySelector('.antecipar-dlg-nota').textContent=t.nota;
   d.querySelector('footer').innerHTML='<button type="button" data-cancel-confirm data-dlg="fechar">Ver oportunidades</button>';
   d.querySelector('[data-dlg=fechar]').onclick=()=>d.close();
   d.querySelector('h2').focus({preventScroll:true});
@@ -378,14 +451,16 @@ export function montarAntecipacao(servico,{main=document.querySelector('main.ant
   abrirDisponibilidade({dias:disp?.dias||[],horarios:disp?.horarios||[],titulo:alterar?'Alterar dias e horários':'Quando você pode fazer aula?',
    intro:TEXTOS.introDisponibilidade,rotuloEnviar:alterar?'Salvar':'Salvar e procurar',origem,
    aoEnviar:async escolha=>{
+    // O diálogo já fechou: a área mostra o carregamento enquanto salva, e o foco vai para o título dela.
+    s.carregando=true;s.erro=null;s.retorno=null;render();$('#ap-op-titulo')?.focus({preventScroll:true});
     try{await servico.salvarDisponibilidade(escolha);}
-    catch(e){s.retorno={tom:'info',texto:e?.message||'Não foi possível salvar a disponibilidade. Tente de novo.'};render();$('#ap-retorno').focus({preventScroll:true});return;}
+    catch(e){s.carregando=false;s.retorno={tom:'info',texto:e?.message||'Não foi possível salvar a disponibilidade. Tente de novo.'};render();$('#ap-retorno').focus({preventScroll:true});return;}
     await carregar({focar:true,retorno:r=>{const n=r.oportunidades.length;return n?{tom:'ok',texto:'Disponibilidade salva. A '+MARCA+' encontrou '+plural(n,'horário mais cedo','horários mais cedo')+'.'}:{tom:'info',texto:'Disponibilidade salva. A '+MARCA+' não encontrou horário mais cedo nesses dias e horários.'};}});
    }});
  }
 
  // Preferências: os mesmos campos do agendamento automático (instrutores e veículos, com a chave "Qualquer …"). O PUT pede
- // também dias e horários: ficam os salvos; sem eles, todos (o mesmo que "Qualquer dia" e "Qualquer horário" de lá).
+ // também dias e horários: ficam os salvos; sem eles, os de "Qualquer dia" e "Qualquer horário" de lá (corpoPreferencias).
  function abrirPreferencias(origem){
   const cat=categoriaPreferencias(),salvo=preferenciasSalvas(cat),aluno=s.dados?.aluno||{};
   const recursos=servico.recursosAutomaticos?servico.recursosAutomaticos(cat):[];
@@ -419,9 +494,7 @@ export function montarAntecipacao(servico,{main=document.querySelector('main.ant
    const marcados=nome=>d.querySelector(`[data-qualquer=${nome}]`).checked?[]:[...d.querySelectorAll(`input[name=${nome}]:checked`)].map(i=>i.value);
    erro.textContent='';ocupar(d,salvar,'Salvando…');
    try{
-    await servico.salvarPreferenciasAutomaticas({categoria:cat,unidades:salvo?.unidades||[],
-     dias:salvo?.dias?.length?salvo.dias:DIAS_SEMANA.map(([n])=>n),horarios:salvo?.horarios?.length?salvo.horarios:HORARIOS_ADIANTAR,
-     instrutores:marcados('instrutores'),veiculos:marcados('veiculos'),quantidade:salvo?.quantidade||1});
+    await servico.salvarPreferenciasAutomaticas(corpoPreferencias(cat,salvo,marcados('instrutores'),marcados('veiculos')));
    }catch(e){liberar(d,salvar,'Salvar preferências');erro.textContent=e?.message||'Não foi possível salvar as preferências. Tente de novo.';return;}
    d.removeAttribute('aria-busy');d._foco=$('#ap-retorno');d.close();
    await carregar({recarregarAluno:true,focar:true,retorno:{tom:'ok',texto:'Preferências salvas. A '+MARCA+' atualizou as oportunidades.'}});
