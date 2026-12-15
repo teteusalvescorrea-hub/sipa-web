@@ -122,8 +122,9 @@ test('Minhas aulas: a página troca o resumo pelo cartão da próxima aula; text
   assert.doesNotMatch(semComentarios(p),/Quando você agendar|está aguardando o aceite|estão no topo/,p);
  // O resumo antigo saiu do HTML e o painel não escreve mais nele.
  assert.doesNotMatch(semComentarios('aluno/js/components/painelAluno.js'),/total-lessons|next-lesson-summary|\.lessons-summary/);
- // A faixa da agIA usa o consultarAntecipacao da página Antecipar aulas (adaptado); este serviço não tem o seu.
- assert.doesNotMatch(semComentarios('aluno/js/services/alunoIntegrado.js'),/consultarAntecipacao/);
+ // A faixa da agIA usa o consultarAntecipacao da página Antecipar aulas (adaptado), um só no serviço (junção de 14/12/2026).
+ assert.equal(semComentarios('aluno/js/services/alunoIntegrado.js').match(/consultarAntecipacao:/g)?.length,1);
+ assert.match(ler('aluno/js/components/painelAluno.js'),/servico\.consultarAntecipacao\(\)\.then\(r=>trocarFaixaDaAgia/);
  const css=ler('aluno/css/minhas-aulas.css');
  for(const classe of ['.proxima-aula-principal','.proxima-aula-seguintes','.proxima-aula-agia','.aulas-filtros','.aulas-tipos-ajuda','.aulas-mes','.aulas-anteriores','.aulas-recolhida','.aula-selos'])
   assert.ok(css.includes(classe),classe);

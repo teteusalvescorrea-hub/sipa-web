@@ -374,8 +374,7 @@ export function criarServicoAluno(){
   registros:async()=>(await dadosAlunoLocal()).registros,sair,
   // 14/12/2026 (rodada da agIA, seção 8): Minhas aulas. "Ver aulas anteriores" (mais 92 dias de histórico, que ficam
   // nas próximas leituras; sem mais histórico, historicoCompleto e nenhuma leitura a mais). A faixa da agIA usa o
-  // consultarAntecipacao da página Antecipar aulas (feature/agia-antecipacao, com o adaptarAntecipacao): até ela entrar,
-  // o serviço não tem a consulta e a faixa não aparece (o link dela levaria a uma página que ainda não existe).
+  // consultarAntecipacao da página Antecipar aulas (com o adaptarAntecipacao); juntas na feature/agia em 14/12/2026.
   carregarAulasAnteriores:async()=>{if(dados?.historicoCompleto)return dados;anteriores++;invalidar();try{return await dadosAlunoLocal();}catch(e){anteriores--;throw comoErro(e);}},
   consultarHistorico:async id=>(await api.Get('agendamentos/'+id)).historico||[],
   disponibilidadeLocal,motivoFechamentoDoDia,consultarRecursosLocal,reservarAulasLocais,cancelarReservaLocal,solicitarCancelamentoMedico,
