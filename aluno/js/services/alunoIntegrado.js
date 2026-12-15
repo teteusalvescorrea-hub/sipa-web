@@ -198,15 +198,33 @@ export function unidadesDoAlunoNaApi(aluno,aulas=[],mensagens=[]){
   .map(u=>typeof u==='string'?{nome:u}:u).filter(u=>String(u?.nome||'').trim());
 }
 
-// Até 92 dias por consulta (DA17): uma janela para trás e outra para frente.
-function janelas(hoje=hojeBrasil()){
- const status=[1,2,3,4,5,6,7];
- return [{de:somarDias(hoje,-91),ate:somarDias(hoje,1),status},{de:somarDias(hoje,1),ate:somarDias(hoje,93),status}];
+// Até 92 dias por consulta (DA17): uma janela para trás e outra para frente. 14/12/2026 (rodada da agIA, seção 8): o
+// "Ver aulas anteriores" de Minhas aulas soma mais uma janela de 92 dias para trás por clique (anteriores).
+export function janelas(hoje=hojeBrasil(),anteriores=0){
+ const status=[1,2,3,4,5,6,7],lista=[{de:somarDias(hoje,-91),ate:somarDias(hoje,1),status},{de:somarDias(hoje,1),ate:somarDias(hoje,93),status}];
+ for(let i=1;i<=anteriores;i++)lista.push({de:somarDias(hoje,-91-92*i),ate:somarDias(hoje,-91-92*(i-1)),status});
+ return lista;
+}
+// O primeiro dia do histórico lido (para o "Mostrando desde").
+export const inicioDoHistorico=(hoje=hojeBrasil(),anteriores=0)=>somarDias(hoje,-91-92*anteriores);
+// O começo do histórico: o dia da primeira contratação (criadoEm, horário de Brasília). Sem data, ou com aula lida antes
+// dela, null (aí o fim do histórico é a janela anterior que vier vazia).
+const diaDe=v=>{const s=String(v||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:null;};
+export function comecoDoHistorico(contratacoes,aulas){
+ const primeira=(contratacoes||[]).map(c=>diaDe(c?.criadoEm)).filter(Boolean).sort()[0]||null;
+ if(!primeira)return null;
+ return (aulas||[]).some(a=>{const d=diaDe(a?.dataHoraInicio);return d&&d<primeira;})?null:primeira;
+}
+// Se ainda há histórico para buscar e de quando a tela mostra as aulas ("Mostrando desde").
+export function situacaoDoHistorico({hoje=hojeBrasil(),anteriores=0,comeco=null,ultimaVazia=false}={}){
+ const desde=inicioDoHistorico(hoje,anteriores),completo=comeco?desde<=comeco:anteriores>0&&ultimaVazia;
+ return {historicoDesde:completo&&comeco&&comeco>desde?comeco:desde,historicoEstendido:anteriores>0,historicoCompleto:completo};
 }
 
 export function criarServicoAluno(){
- let dados=null,carregando=null;
- const dias=new Map(),recursosVistos=new Map();
+ let dados=null,carregando=null,anteriores=0;
+ // As janelas antigas do "Ver aulas anteriores" (passadas há mais de 91 dias) são lidas uma vez só.
+ const dias=new Map(),recursosVistos=new Map(),janelasAntigas=new Map();
  const capacidades=Object.freeze({cancelamento:true,reservas:true,senha:true,interesse:true,conversa:true,automatico:true,configuracaoRecursos:false});
  // Categorias em que cada instrutor e veículo já apareceu para o aluno (aulas, consultas e propostas).
  const porCategoria=new Map();
@@ -219,7 +237,10 @@ export function criarServicoAluno(){
   const [aluno,contratacoes,listas,mensagens,acompanhamento]=await Promise.all([
    api.Get('alunos/me'),
    api.Get('contratacoes'),
-   Promise.all(janelas().map(j=>api.Get(api.ComParams('agendamentos',j)))),
+   Promise.all(janelas(hojeBrasil(),anteriores).map((j,i)=>{
+    if(i<2)return api.Get(api.ComParams('agendamentos',j));
+    const chave=j.de+'|'+j.ate;if(janelasAntigas.has(chave))return janelasAntigas.get(chave);
+    const lida=api.Get(api.ComParams('agendamentos',j));janelasAntigas.set(chave,lida);lida.catch(()=>janelasAntigas.delete(chave));return lida;})),
    opcional(api.Get(api.ComParams('alunos/me/mensagens',{pagina:1,tamanho:100}))),
    opcional(api.Get('alunos/me/acompanhamento'))]);
   const porId=new Map();for(const a of listas.flat())porId.set(a.id,a);
@@ -231,6 +252,7 @@ export function criarServicoAluno(){
   registrarUnidadesDaApi(unidadesDoAlunoNaApi(aluno,aulas,mensagens||[]));
   const novo=adaptarDadosAluno(aluno,contratacoes||[],aulas,{mensagens:mensagens||[],acompanhamento,solicitacoes});
   for(const r of recursosVistos.values())if(!novo.registros.some(x=>x.id===r.id))novo.registros.push(r);
+  Object.assign(novo,situacaoDoHistorico({anteriores,comeco:comecoDoHistorico(contratacoes,aulas),ultimaVazia:!(listas.at(-1)||[]).length}));
   dados=novo;return dados;
  }
  const dadosAlunoLocal=async()=>dados||(carregando??=carregar().finally(()=>{carregando=null;}));
@@ -350,6 +372,11 @@ export function criarServicoAluno(){
  const solicitarLiberacao=async()=>{try{await api.Post('alunos/me/liberacao-agendamento',{});invalidar();}catch(e){throw comoErro(e);}};
  return {capacidades,atendimento,pedirMaisAulas,avaliacoesPendentes,avaliarAula,solicitarLiberacao,carregar:()=>{invalidar();return dadosAlunoLocal();},dadosAlunoLocal,
   registros:async()=>(await dadosAlunoLocal()).registros,sair,
+  // 14/12/2026 (rodada da agIA, seção 8): Minhas aulas. "Ver aulas anteriores" (mais 92 dias de histórico, que ficam
+  // nas próximas leituras; sem mais histórico, historicoCompleto e nenhuma leitura a mais). A faixa da agIA usa o
+  // consultarAntecipacao da página Antecipar aulas (feature/agia-antecipacao, com o adaptarAntecipacao): até ela entrar,
+  // o serviço não tem a consulta e a faixa não aparece (o link dela levaria a uma página que ainda não existe).
+  carregarAulasAnteriores:async()=>{if(dados?.historicoCompleto)return dados;anteriores++;invalidar();try{return await dadosAlunoLocal();}catch(e){anteriores--;throw comoErro(e);}},
   consultarHistorico:async id=>(await api.Get('agendamentos/'+id)).historico||[],
   disponibilidadeLocal,motivoFechamentoDoDia,consultarRecursosLocal,reservarAulasLocais,cancelarReservaLocal,solicitarCancelamentoMedico,
   consultarPoliticaCancelamento:id=>api.Get('agendamentos/'+id+'/politica-cancelamento'),

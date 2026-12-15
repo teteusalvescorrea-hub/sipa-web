@@ -5,11 +5,12 @@ import {MARCA} from '../shared/js/marca.js';
 
 // 17/11/2026 (pedido do usuário): a aula cancelada do aluno mostra quem cancelou e o motivo.
 // 07/12/2026 (rodada da agIA, G3): a linha inteira do cartão. A da equipe (Recepção, Gerência, Diretoria) e a do sistema
-// saem em nome da agIA, sem citar setor (requisitos 1.1); a do aluno fica como era.
+// saem em nome da agIA, sem citar setor (requisitos 1.1). 14/12/2026 (prévia de Minhas aulas): a do aluno é
+// "Cancelamento feito por você".
 test('aula cancelada: quem cancelou vem da origem da API ou do modo local',()=>{
  const agia='A '+MARCA+' registrou o cancelamento.';
  assert.equal(agia,'A agIA registrou o cancelamento.');
- assert.equal(quemCancelou({valor:1,descricao:'Aluno'}),'Cancelamento feito pelo aluno');
+ assert.equal(quemCancelou({valor:1,descricao:'Aluno'}),'Cancelamento feito por você');
  assert.equal(quemCancelou({valor:2,descricao:'Recepção'}),agia);
  assert.equal(quemCancelou({valor:3,descricao:'Gerência'}),agia);
  assert.equal(quemCancelou({valor:4,descricao:'Master'}),agia);
@@ -18,7 +19,7 @@ test('aula cancelada: quem cancelou vem da origem da API ou do modo local',()=>{
  assert.equal(quemCancelou('recepcao'),agia);
  assert.equal(quemCancelou('Gerência'),agia);
  assert.equal(quemCancelou('diretoria'),agia);
- assert.equal(quemCancelou('aluno'),'Cancelamento feito pelo aluno');
+ assert.equal(quemCancelou('aluno'),'Cancelamento feito por você');
  assert.equal(quemCancelou(4),agia);
  assert.equal(quemCancelou(null),null);
  assert.equal(quemCancelou({valor:99}),null);
