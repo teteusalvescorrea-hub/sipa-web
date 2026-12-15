@@ -40,6 +40,9 @@ import {botaoAlterarTipoAula,linhaAulasPorTipo} from './alterarTipoAula.js';
 import {montarAtestadosAluno,garantirCssAtestados} from './atestadosAluno.js';
 // 07/12/2026 (plano item 7): a visão "Pendências" das Liberações.
 import {montarPendenciasAlunos} from './pendenciasAlunos.js';
+// 14/12/2026 (rodada da agIA, 2.1): a busca de alunos nova (prévia previa-busca-alunos).
+import {STATUS_DO_ALUNO,SITUACOES_DOS_EXAMES,SITUACOES_DAS_AULAS,SITUACOES_DO_AGENDAMENTO,HABILITACAO_PARA_AGENDAR,ETAPAS_DA_BUSCA,MENSAGEM_BUSCA_CURTA,buscaCurta,bateBusca,bateSituacoes,ordemDaEtapa,ordemDaHabilitacao,nomesDasCategorias,proximasAulas} from '../buscaAlunos.js';
+import {tabelaDaBusca,celulaAluno,celulaCategoria,celulaUnidades,celulaEtapa,celulaAgendamento,listaVazia,etiquetasDosFiltros} from './buscaAlunosLista.js';
 
 const nomeUnidade=u=>nomeUnidadeInstitucional(unidade(u));
 const textoData=d=>d?formatarData(d):'Não informada';
@@ -65,7 +68,9 @@ function colocarNoTopo(secao,botaoAcao){const ancora=document.querySelector('[da
 const ETAPAS_ALUNO=['Incompleto','Exames médicos','Avaliação psicológica','Prova teórica','Aulas práticas','Prova prática','Habilitado','Inativo'];
 // 07/12/2026 (rodada da agIA, B1, #23): o e-mail é opcional para o aluno com CPF; sem ele, o cadastro não fica Incompleto.
 const situacaoCadastro=a=>a.situacao==='Inativo'?'Inativo':a.situacao==='Incompleto'||!a.nascimento||!a.telefone?'Incompleto':(a.examesAdministrativos||a.tentativasProvas?etapaAtual(a):a.etapa)||'Exames médicos';
-const etapaDoFiltro=a=>situacaoCadastro(a).startsWith('Prova prática')?'Prova prática':situacaoCadastro(a);
+// 14/12/2026 (rodada da agIA, 2.1): a etapa da busca sem o Inativo e o Incompleto (agora são o Status do aluno): o aluno
+// inativo ou incompleto continua no filtro da etapa em que está.
+const etapaDaBusca=a=>(a.examesAdministrativos||a.tentativasProvas?etapaAtual(a):a.etapa)||'Exames médicos';
 function campos(itens) {const dl=el('dl',undefined,'op-fields');for(const [k,v] of itens){const item=el('div');item.append(el('dt',k),el('dd',v==null||v===''?'Não informado':String(v)));dl.append(item);}return dl;}
 function tabela(titulos,linhas,vazio='Nenhum registro disponível.',ordem) {
     const wrap=el('div',undefined,'op-table-scroll'), table=el('table',undefined,'op-table'),head=el('thead'),tr=el('tr'),body=el('tbody');
@@ -169,27 +174,45 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     // 07/12/2026 (Adriano 7.2 e 7.6): a modalidade de ingresso e a LADV também filtram, na mesma contagem e no "Limpar
     // filtros". Só com o contrato da API (o modo local não tem esses dados).
     const comContrato=!!servico.salvarContrato;
-    const filtros={busca:entrada('search'),situacao:select([['','Todas'],...ETAPAS_ALUNO]),categoria:select([['','Todas'],...OPCOES_MATRICULA]),principal:select([['','Todas'],...UNIDADES]),carro:select([['','Todas'],...UNIDADES]),
+    // 14/12/2026 (rodada da agIA, 2.1, prévia previa-busca-alunos aprovada pelo João): a busca nova. Na linha: busca (nome,
+    // CPF, telefone ou e-mail, a regra da API), Categoria, Status do aluno, Etapa e Unidade principal. Em "Mais filtros":
+    // unidade de carro, as situações da API (#12: exames médicos, avaliação psicológica, aulas e agendamento; só com a API,
+    // o modo local não tem esses dados), a habilitação para agendar e, com o contrato da API, a modalidade e a LADV.
+    // Todos combináveis, com as etiquetas dos filtros ativos.
+    const comSituacoes=comContrato;
+    const filtros={busca:entrada('search'),categoria:select([['','Todas'],...OPCOES_MATRICULA]),status:select([['','Todos'],...STATUS_DO_ALUNO]),situacao:select([['','Todas'],...ETAPAS_DA_BUSCA]),principal:select([['','Todas'],...UNIDADES]),carro:select([['','Todas'],...UNIDADES]),
+        ...(comSituacoes?{exames:select([['','Todos'],...SITUACOES_DOS_EXAMES]),psicologica:select([['','Todas'],...SITUACOES_DOS_EXAMES]),aulas:select([['','Todas'],...SITUACOES_DAS_AULAS]),agendamento:select([['','Todas'],...SITUACOES_DO_AGENDAMENTO])}:{}),
+        habilitacao:select([['','Todas'],...HABILITACAO_PARA_AGENDAR]),
         ...(comContrato?{modalidade:select([['','Todas'],...TIPOS_CNH,['sem','Não informada']]),ladv:select([['','Todas'],['regular','Regular'],['vencida','Vencida'],['sem-validade','Sem validade'],['nao-informada','Não informada']])}:{})};
-    filtros.busca.placeholder='Nome ou CPF';filtros.busca.dataset.opBusca='';
+    filtros.busca.placeholder='Nome, CPF, telefone ou e-mail';filtros.busca.maxLength=200;filtros.busca.autocomplete='off';filtros.busca.dataset.opBusca='';
     const filtrosVazios=()=>Object.fromEntries(Object.keys(filtros).map(k=>[k,'']));let filtrosAplicados=filtrosVazios();
-    const barra=el('form',undefined,'op-local-filters'+(comContrato?' op-filtros-aptidao':''));barra.setAttribute('role','search');barra.setAttribute('aria-label','Pesquisa de alunos autorizados');
+    const barra=el('form',undefined,'op-local-filters op-busca-filtros');barra.noValidate=true;barra.setAttribute('role','search');barra.setAttribute('aria-label','Pesquisa de alunos autorizados');
     function pesquisar(){const novos=Object.fromEntries(Object.entries(filtros).map(([k,c])=>[k,c.value]));if(pagina===1&&JSON.stringify(novos)===JSON.stringify(filtrosAplicados))return;filtrosAplicados=novos;pagina=1;listar();}
     barra.addEventListener('submit',e=>{e.preventDefault();pesquisar();});
-    for(const [k,t] of [['busca','Buscar aluno'],['situacao','Etapa'],['categoria','Categoria'],['principal','Unidade principal'],['carro','Unidade de carro'],['modalidade',ROTULO_MODALIDADE],['ladv','LADV']].filter(([k])=>filtros[k])){
+    const NA_LINHA=['busca','categoria','status','situacao','principal'];
+    const maisFiltros=el('details',undefined,'op-agenda-filter-panel op-busca-mais'),resumoMais=el('summary','Mais filtros'),painelMais=el('div',undefined,'op-busca-painel');maisFiltros.dataset.opMaisFiltros='';maisFiltros.append(resumoMais,painelMais);
+    const ativos=el('div',undefined,'op-busca-ativos');ativos.hidden=true;ativos.dataset.opFiltrosAtivos='';
+    const rotulosFiltro=[['busca','Buscar aluno'],['categoria','Categoria'],['status','Status do aluno'],['situacao','Etapa'],['principal','Unidade principal'],['carro','Unidade de carro'],['exames','Exames médicos'],['psicologica','Avaliação psicológica'],['aulas','Situação das aulas'],['agendamento','Situação do agendamento'],['habilitacao','Habilitação para agendar'],['modalidade',ROTULO_MODALIDADE],['ladv','LADV']].filter(([k])=>filtros[k]);
+    for(const [k,t] of rotulosFiltro){
         const grupo=el('div',undefined,'op-aluno-filter'),label=el('label',t),linha=el('div',undefined,'op-aluno-filter-input'),lupa=botao('',pesquisar,'op-aluno-search-button');
         filtros[k].dataset.opFiltro=k;filtros[k].id=`op-alunos-filtro-${k}`;label.htmlFor=filtros[k].id;
         lupa.dataset.opPesquisar=k;lupa.setAttribute('aria-label',`Pesquisar com todos os filtros: ${t}`);lupa.title='Pesquisar com todos os filtros';
         lupa.append(iconeSvg('search'));
-        // Dropdown aplica ao escolher (sem lupa); a lupa fica só na busca por nome ou CPF.
-        if(k==='busca')linha.append(filtros[k],lupa);else{linha.append(filtros[k]);filtros[k].addEventListener('change',pesquisar);}grupo.append(label,linha);barra.append(grupo);
+        // Dropdown aplica ao escolher (sem lupa); a lupa fica só na busca.
+        if(k==='busca')linha.append(filtros[k],lupa);else{linha.append(filtros[k]);filtros[k].addEventListener('change',pesquisar);}grupo.append(label,linha);(NA_LINHA.includes(k)?barra:painelMais).append(grupo);
     }
-    const limparBusca=botao('Limpar filtros',()=>{Object.values(filtros).forEach(c=>c.value='');filtrosAplicados=filtrosVazios();pagina=1;listar();},'op-button op-button-outline');limparBusca.dataset.opLimparBusca='';const acoesBusca=el('div',undefined,'op-aluno-filter-actions');acoesBusca.append(limparBusca);barra.append(acoesBusca);
-    // Só entradas numéricas/pontuadas recebem máscara; nomes com números continuam nomes.
-    const termoCPF=texto=>/^[\d.\-\s]+$/.test(texto)&&/\d/.test(texto);
-    ativarMascaraCpf(filtros.busca,{permitirNome:true});
+    const limparFiltros=()=>{Object.values(filtros).forEach(c=>c.value='');filtrosAplicados=filtrosVazios();pagina=1;listar();};
+    const limparBusca=botao('Limpar filtros',limparFiltros,'op-button op-button-outline');limparBusca.dataset.opLimparBusca='';const acoesBusca=el('div',undefined,'op-aluno-filter-actions');acoesBusca.append(limparBusca);barra.append(acoesBusca,maisFiltros,ativos);
+    // A máscara de CPF saiu da busca (a prévia): o mesmo campo recebe telefone e e-mail, e a busca ignora a pontuação.
     filtros.busca.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pesquisar();}});
-    const lista=el('div'),paginacao=el('nav',undefined,'op-local-pagination');paginacao.setAttribute('aria-label','Páginas de alunos');const quantidade=el('p',undefined,'op-help');quantidade.dataset.opContagem='';
+    // Etiquetas dos filtros aplicados (a busca curta não conta) e o "Mais filtros · N ativo(s)".
+    const textoDoFiltro=(k,v)=>k==='busca'?v.trim():filtros[k].selectedOptions?.[0]?.textContent||v;
+    function etiquetas(){
+        const f=filtrosAplicados,lista_=rotulosFiltro.filter(([k])=>f[k]&&!(k==='busca'&&(buscaCurta(f.busca)||!f.busca.trim()))).map(([chave,rotulo])=>({chave,rotulo,valor:textoDoFiltro(chave,f[chave])}));
+        etiquetasDosFiltros(ativos,lista_,{focoFinal:resumoMais,aoRemover:(k,focar)=>{filtros[k].value='';filtros[k].dispatchEvent(new Event('change'));if(k==='busca')pesquisar();focar();}});
+        const conta=Object.keys(filtros).filter(k=>!NA_LINHA.includes(k)&&f[k]).length;resumoMais.textContent='Mais filtros'+(conta?' · '+conta+' ativo(s)':'');
+    }
+    const lista=el('div'),paginacao=el('nav',undefined,'op-local-pagination');paginacao.setAttribute('aria-label','Páginas de alunos');const quantidade=el('p',undefined,'op-help');quantidade.dataset.opContagem='';quantidade.setAttribute('role','status');lista.id='op-busca-lista';
     painel('alunos').replaceChildren(card('Alunos autorizados',barra,quantidade,lista,paginacao));
     const ordemAlunos=estadoOrdenacao();
     // 24/11/2026 (pente-fino): o pedido de liberação para agendar aparece na lista, no Início e na aba Aulas, e o
@@ -205,27 +228,33 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     const selo=(texto,classe)=>el('span',texto,'op-badge op-selo-'+(classe||'neutro'));
     const tituloSituacao=(a,s)=>{const c=a.contrato||{};return 'Agendamento pelo aluno: '+s.rotulo.toLocaleLowerCase('pt-BR')+(s.id===4&&c.agendamentoLiberadoEm?' em '+dataHoraCurta(c.agendamentoLiberadoEm):s.id===3&&c.liberacaoSolicitadaEm?' em '+dataHoraCurta(c.liberacaoSolicitadaEm):'')+'.'+(s.id===1?' '+faltaParaHabilitar(a):'');};
     const seloDaLadv=a=>{const t=seloLadv(a.ladv);if(!t)return null;const s=selo(t,a.ladv.regular?'ok':'pendente');s.dataset.opSeloLadv=String(a.ladv.situacaoId||0);return s;};
+    // 14/12/2026 (rodada da agIA, 2.1): a lista nova (colunas Aluno, Categoria, Unidades, Etapa, Agendamento e Ações). A
+    // ordenação usa a ordem da etapa e da habilitação, não o texto; abaixo de 760 px, um bloco por aluno (CSS).
+    const chavesDeOrdem=[a=>a.nome,a=>textoCategorias(a),a=>nomeUnidade(principal(a)),a=>ordemDaEtapa(etapaDaBusca(a)),a=>ordemDaHabilitacao(a)];
+    function ordenarAlunos(alunos){const chave=chavesDeOrdem[ordemAlunos.coluna];if(!chave)return alunos;return [...alunos].sort((x,y)=>{const a=chave(x),b=chave(y);return (typeof a==='number'?a-b:String(a).localeCompare(String(b),'pt-BR',{numeric:true,sensitivity:'base'}))*ordemAlunos.direcao;});}
+    function linhaDoAluno(a,proximas,termo){
+        const acoes=el('div',undefined,'op-linha-acoes');{const podeAlterar=!!servico.corrigirAluno&&permissoes.includes('corrigir-registro'),ativo=a.situacao!=='Inativo',chave=chaveSituacao(ativo,a.nome,()=>formularioAdministrativo(raiz,(ativo?'Inativar':'Ativar')+' aluno',[['justificativa','Justificativa','textarea','']],async d=>{await servico.corrigirAluno(a.id,{situacao:ativo?'Inativo':'Regular'},d.justificativa);await dadosAtualizados();},{descricao:a.nome+(ativo?' deixa de poder reservar aulas.':' volta a poder reservar aulas.')}));chave.dataset.opSituacaoAluno=a.id;if(!podeAlterar){chave.disabled=true;chave.title=(ativo?'Ativo':'Inativo')+' · só a Gerência ativa ou inativa o aluno';}acoes.append(chave);}const podeEditar=permissoes.includes('editar-cadastro');
+        // 07/12/2026 (Adriano 6.1): "Habilitar agendamento" no ⋯ só em Pendente ou Pedido; em Não elegível, desabilitado com o que falta.
+        const habilitar=podeHabilitarAgendamento(a)?[naoElegivel(a)?['Habilitar agendamento',false,undefined,faltaParaHabilitar(a)]:['Habilitar agendamento',()=>habilitarAgendamento(a)]]:[];
+        const menu=menuAcoes(a.nome,[['Visualizar',()=>abrirFicha(a.id),'olho'],['Editar',podeEditar&&(()=>abrirFicha(a.id,'cadastro',{editar:true})),'lapis'],['Enviar mensagem',podeEnviarMensagem()&&(()=>pedirMensagem(a))],...habilitar]);menu.gatilho.dataset.opAlunoAcoes=a.id;acoes.append(menu.caixa);
+        // 06/12/2026 a 07/12/2026 (Adriano 6.1, 7.2 e 7.6): o status do agendamento, as pendências (agora abrem com clique,
+        // toque ou teclado), o selo da LADV e o "Sem modalidade" (contrato sem modalidade de ingresso) seguem na lista,
+        // na coluna Agendamento.
+        const sit=situacaoLib(a),extras=[seloDaLadv(a)];
+        if(a.contrato&&!a.contrato.tipoCnh){const m=selo('Sem modalidade','pendente');m.title=ROTULO_MODALIDADE+' não informada.';m.dataset.opSemModalidade='';extras.push(m);}
+        const cats=categoriasDoAluno(a);
+        return {id:a.id,celulas:[celulaAluno(a,{termo,abrir:()=>abrirFicha(a.id)}),celulaCategoria(textoCategorias(a),nomesDasCategorias(cats)),celulaUnidades(nomeUnidade(principal(a)),carro(a)?nomeUnidade(carro(a)):''),celulaEtapa(a,etapaDaBusca(a)),
+            celulaAgendamento(a,{situacao:sit,titulo:sit?tituloSituacao(a,sit):'',falta:faltaParaHabilitar(a),extras,proximaAula:proximas.get(a.id)}),acoes]};
+    }
     function listar(){
-        const f=filtrosAplicados,termo=f.busca.trim().toLocaleLowerCase('pt-BR'),numeros=termo.replace(/\D/g,''),cpf=termoCPF(termo);
-        const alunos=dados.alunos.filter(a=>(!termo||(cpf?(numeros.length===11?a.cpf===numeros:a.cpf.includes(numeros)):a.nome.toLocaleLowerCase('pt-BR').includes(termo)))&&(!f.situacao||etapaDoFiltro(a)===f.situacao)&&(!f.categoria||temCategoria(a,f.categoria))&&(!f.principal||principal(a)===f.principal)&&(!f.carro||carro(a)===f.carro)&&daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||''));
-        const total=Math.ceil(alunos.length/10);pagina=Math.max(1,Math.min(pagina,total||1));quantidade.textContent=`${alunos.length} aluno(s) · somente vínculos autorizados`;
-        lista.replaceChildren(tabela(['Aluno / CPF','Categoria','Unidade principal','Aulas de carro','Etapa','Ações'],ordenarLinhas(alunos.map(a=>{
-            const n=el('div'),abrir=botao(a.nome,()=>abrirFicha(a.id),'op-link');abrir.dataset.opAluno=a.id;n.append(abrir,el('small',formatarCpf(a.cpf)));const acoes=el('div',undefined,'op-linha-acoes');{const podeAlterar=!!servico.corrigirAluno&&permissoes.includes('corrigir-registro'),ativo=a.situacao!=='Inativo',chave=chaveSituacao(ativo,a.nome,()=>formularioAdministrativo(raiz,(ativo?'Inativar':'Ativar')+' aluno',[['justificativa','Justificativa','textarea','']],async d=>{await servico.corrigirAluno(a.id,{situacao:ativo?'Inativo':'Regular'},d.justificativa);await dadosAtualizados();},{descricao:a.nome+(ativo?' deixa de poder reservar aulas.':' volta a poder reservar aulas.')}));chave.dataset.opSituacaoAluno=a.id;if(!podeAlterar){chave.disabled=true;chave.title=(ativo?'Ativo':'Inativo')+' · só a Gerência ativa ou inativa o aluno';}acoes.append(chave);}const podeEditar=permissoes.includes('editar-cadastro');
-            // 07/12/2026 (Adriano 6.1): "Habilitar agendamento" no ⋯ só em Pendente ou Pedido; em Não elegível, desabilitado com o que falta.
-            const habilitar=podeHabilitarAgendamento(a)?[naoElegivel(a)?['Habilitar agendamento',false,undefined,faltaParaHabilitar(a)]:['Habilitar agendamento',()=>habilitarAgendamento(a)]]:[];
-            const menu=menuAcoes(a.nome,[['Visualizar',()=>abrirFicha(a.id),'olho'],['Editar',podeEditar&&(()=>abrirFicha(a.id,'cadastro',{editar:true})),'lapis'],['Enviar mensagem',podeEnviarMensagem()&&(()=>pedirMensagem(a))],...habilitar]);menu.gatilho.dataset.opAlunoAcoes=a.id;acoes.append(menu.caixa);
-            // 06/12/2026 (Adriano 6.1): ao lado da etapa, quantas pendências o aluno tem para agendar (a lista vai na dica e na ficha).
-            // 06/12/2026 (junção com o Matheus): junto com o "Pediu liberação" do Matheus (as duas classes de célula valem).
-            // 07/12/2026 (Adriano 6.1, 7.2 e 7.6): no lugar do "Pediu liberação", o selo do status do agendamento; junto, o selo da
-            // LADV e o "Sem modalidade" (contrato sem modalidade de ingresso). Sem coluna nova.
-            const etapa=el('div',undefined,'op-aluno-etapa op-etapa-celula');etapa.append(badge(situacaoCadastro(a)));
-            if(a.pendencias?.length){const p=el('span',a.pendencias.length+(a.pendencias.length===1?' pendência':' pendências'),'op-badge op-status-pending op-aluno-pendencias');p.title='Falta para agendar: '+a.pendencias.join(', ');p.dataset.opPendencias=a.id;etapa.append(p);}
-            const sit=situacaoLib(a);if(sit){const s=selo(sit.rotulo,sit.classe);s.title=tituloSituacao(a,sit);s.dataset.opSituacaoLiberacao=String(sit.id);etapa.append(s);}
-            const ladv=seloDaLadv(a);if(ladv)etapa.append(ladv);
-            if(a.contrato&&!a.contrato.tipoCnh){const m=selo('Sem modalidade','pendente');m.title=ROTULO_MODALIDADE+' não informada.';m.dataset.opSemModalidade='';etapa.append(m);}
-            return [n,textoCategorias(a),nomeUnidade(principal(a)),carro(a)?nomeUnidade(carro(a)):'Não se aplica',etapa,acoes];
-        }),ordemAlunos).slice((pagina-1)*10,pagina*10),'Nenhum aluno encontrado para os filtros informados.',{estado:ordemAlunos,aoMudar:()=>{pagina=1;listar();}}));
-        paginacao.replaceChildren();if(total>1){paginacao.append(botao('Anterior',()=>{pagina=Math.max(1,pagina-1);listar();}));for(let i=Math.max(1,pagina-2);i<=Math.min(total,pagina+2);i++){const b=botao(String(i),()=>{pagina=i;listar();});if(i===pagina)b.setAttribute('aria-current','page');paginacao.append(b);}paginacao.append(botao('Próxima',()=>{pagina=Math.min(total,pagina+1);listar();}));}
+        const f=filtrosAplicados,curta=buscaCurta(f.busca),proximas=comSituacoes?proximasAulas(dados.aulas,hojeBrasil()):new Map();
+        const alunos=ordenarAlunos(dados.alunos.filter(a=>bateBusca(a,f.busca)&&(!f.categoria||temCategoria(a,f.categoria))&&(!f.principal||principal(a)===f.principal)&&(!f.carro||carro(a)===f.carro)&&bateSituacoes(a,f,etapaDaBusca(a))&&daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||'')));
+        etiquetas();
+        const total=Math.ceil(alunos.length/10);pagina=Math.max(1,Math.min(pagina,total||1));quantidade.textContent=(curta?MENSAGEM_BUSCA_CURTA+' ':'')+(alunos.length===1?'1 aluno':alunos.length+' alunos')+' · somente vínculos autorizados';
+        paginacao.replaceChildren();
+        if(!alunos.length){lista.replaceChildren(listaVazia(()=>{limparFiltros();filtros.busca.focus();}));return;}
+        lista.replaceChildren(tabelaDaBusca(alunos.slice((pagina-1)*10,pagina*10).map(a=>linhaDoAluno(a,proximas,f.busca)),{estado:ordemAlunos,aoMudar:()=>{pagina=1;listar();lista.querySelector(`thead th:nth-child(${ordemAlunos.coluna+1}) .op-ordenar`)?.focus();}}));
+        if(total>1){paginacao.append(botao('Anterior',()=>{pagina=Math.max(1,pagina-1);listar();}));for(let i=Math.max(1,pagina-2);i<=Math.min(total,pagina+2);i++){const b=botao(String(i),()=>{pagina=i;listar();});if(i===pagina)b.setAttribute('aria-current','page');paginacao.append(b);}paginacao.append(botao('Próxima',()=>{pagina=Math.min(total,pagina+1);listar();}));}
     }
 
     const form=el('form',undefined,'op-form-fields op-form-grid'),camposCadastro={nome:entrada('text'),cpf:entrada('text'),nascimento:entrada('date'),telefone:entrada('tel'),email:entrada('email'),categoria:select([['','Selecione'],['A','A — Moto'],['B','B — Carro'],['D','D — Ônibus'],['AB','AB — Carro e Moto'],['AD','A+D — Moto e Ônibus']]),tipoCambio:select([['','Selecione o tipo de carro'],...CAMBIOS]),unidade:entrada('text',nomeUnidade(propria)),quantidadeCarro:entrada('number'),quantidadeMoto:entrada('number'),quantidadeOnibus:entrada('number'),unidadeCarro:select([['','Escolha a unidade de carro'],...UNIDADES]),tipoCnh:select([['','Selecione'],...TIPOS_CNH.filter(([id])=>servico.identidade?.nivel===3||!['3','4'].includes(id))]),dataContrato:entrada('date'),tipoAula:select(OPCOES_TIPO_AULA,'1'),contratoArquivo:entrada('file'),
