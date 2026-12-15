@@ -12,7 +12,8 @@ import {montarAgendamentoAutomatico} from './preferenciasAluno.js';
 import {obterUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
 import {formatarCpf,formatarTelefone} from '../../../shared/js/formatacao.js';
 import {formatarData,dataBrasilia,horaBrasilia,dataHoraBrasilia,hojeBrasil,agoraBrasil} from '../../../shared/js/calendario.js';
-import {situacaoExame,resumoExames,etapasHabilitacao,dataDoAgendamentoDaProva,agendamentosDeProvaFuturos} from '../domain/habilitacaoAluno.js';
+import {situacaoExame,resumoExames,etapasHabilitacao,dataDoAgendamentoDaProva,agendamentosDeProvaFuturos,fasesDoAluno,proximoPassoDaJornada,avisoDeLiberacao,jornadaDispensada} from '../domain/habilitacaoAluno.js';
+import {contagemDaJornada,diaDoInstante,jornadaDaMatricula} from '../../../shared/js/jornada.js';
 import {MOTIVOS_CANCELAMENTO_LOCAL,unidadesLocais,normalizarUnidadeLocal,nomeUnidadeLocal} from '../domain/dominioAluno.js';
 import {MENSAGEM_PRIMEIRA_AULA_24H,antesDas24Horas} from '../domain/primeiraAula.js';
 import {partesDoSaldo,EXPLICACAO_USADAS} from '../domain/saldoAluno.js';
@@ -40,7 +41,7 @@ function preencherProgressoAlunoLocal(dados){
         const barra=document.createElement('div');barra.className='category-progress-track';barra.setAttribute('role','progressbar');barra.setAttribute('aria-label','Evolução da Categoria '+categoria);barra.setAttribute('aria-valuemin','0');barra.setAttribute('aria-valuemax','100');if(c.percentual!=null)barra.setAttribute('aria-valuenow',String(c.percentual));barra.setAttribute('aria-valuetext',percentual.textContent);const fill=document.createElement('span');fill.style.width=(c.percentual??0)+'%';barra.append(fill);const linha=document.createElement('div');linha.className='category-evolution-linha';linha.append(h,percentual);card.append(linha,rotulo,barra);overview.querySelector('[data-categoria-progresso='+categoria+']').append(card);
     }
     document.querySelector('#progress-packages').closest('.progress-details').hidden=true;
-    apresentarAcompanhamento(dados.acompanhamento,overview);
+    apresentarAcompanhamento(dados.acompanhamento,overview,resumo);
 }
 
 // Sua habilitação: resumo dos exames, exames em cards com selo (ícone e borda coloridos) e provas como etapas.
@@ -51,16 +52,67 @@ export function gruposDeExamesDoAluno(exames){
  const lista=Array.isArray(exames)?exames:[];
  return {medicos:lista.filter(e=>e?.tipo!=='psicologico'),psicologica:lista.filter(e=>e?.tipo==='psicologico')};
 }
-function apresentarAcompanhamento(dados,apos){
+// 14/12/2026 (rodada da agIA, jornada): "Sua jornada" de uma matrícula: a barra, o próximo passo (com o pedido de
+// liberação) e as etapas da API por fase. Com mais de uma autoescola, cada jornada vem com o nome dela.
+const textoContagem=j=>{const c=contagemDaJornada(j.etapas);return c.concluidas+' de '+c.total+' etapas concluídas';};
+const LOGO_AGIA='<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="M44 5h11L31 64H13Z" fill="currentColor"/><path d="M55 5l37 90H75L49 30Z" fill="#1fb6e8"/><path d="M6 95C14 72 34 56 70 50l1 8C42 63 26 76 22 95Z" fill="currentColor"/><path d="M40 71l10 11L86 38" fill="none" stroke="#1fb6e8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function avisoDaAgia(el,liberacao){
+ const caixa=el('div',undefined,'progress-aviso-agia');caixa.dataset.avisoLiberacao='';caixa.setAttribute('role','status');
+ const selo=el('span',undefined,'progress-agia-selo');selo.innerHTML=LOGO_AGIA;
+ const quando=diaDoInstante(liberacao.liberadoEm),acoes=el('div',undefined,'progress-aviso-acoes'),agendar=el('a','Agendar aula','progress-aviso-botao');agendar.href='agendamento.html';
+ acoes.append(agendar,el('span','A mensagem também está em Mensagens.'));
+ caixa.append(selo,el('p',MARCA+(quando?' · '+quando:''),'progress-aviso-de'),el('strong','A '+MARCA+' liberou o agendamento das suas aulas práticas.'),el('p','Você já pode escolher os horários em Agendar aula.'),acoes);
+ return caixa;
+}
+function jornadaDoAluno(el,j,{varias=false,agendadas=0,comAviso=false}={}){
+ const c=contagemDaJornada(j.etapas),partes=[];
+ if(varias){const nome=el('p',undefined,'progress-jornada-autoescola');nome.append(el('strong',j.autoescola||'Autoescola'),' · '+textoContagem(j));partes.push(nome);}
+ const barra=el('div',undefined,'category-progress-track progress-jornada-barra');barra.setAttribute('role','progressbar');barra.setAttribute('aria-label','Sua jornada até a habilitação'+(varias&&j.autoescola?' · '+j.autoescola:''));
+ barra.setAttribute('aria-valuemin','0');barra.setAttribute('aria-valuemax','100');barra.setAttribute('aria-valuenow',String(c.percentual));const preenchido=el('span');preenchido.style.width=c.percentual+'%';barra.append(preenchido);partes.push(barra);
+ const passo=proximoPassoDaJornada(j,{agendadas});
+ if(passo&&!(comAviso&&passo.tom==='ok'&&j.liberacao?.liberadoEm)){
+  const caixa=el('div',undefined,'progress-proxima');caixa.dataset.proximoPasso='';if(passo.tom)caixa.dataset.tom=passo.tom;caixa.append(el('strong',passo.titulo));if(passo.texto)caixa.append(el('p',passo.texto));
+  if(passo.pedir){const b=el('button','Pedir liberação para agendar','progress-liberacao-botao');b.type='button';b.dataset.pedirLiberacao='';b.onclick=()=>{b.disabled=true;document.dispatchEvent(new CustomEvent('sipa-pedir-liberacao',{detail:{botao:b}}));};caixa.append(b);}
+  partes.push(caixa);
+ }
+ let n=0;
+ for(const f of fasesDoAluno(j)){
+  const lista=el('ol',undefined,'progress-etapas progress-jornada-etapas');lista.setAttribute('aria-label',f.titulo+(varias&&j.autoescola?' · '+j.autoescola:''));lista.dataset.faseJornada=f.id;
+  for(const e of f.etapas){
+   n++;const li=el('li',undefined,'progress-etapa');li.dataset.estado=e.estado;li.dataset.etapaJornada=e.chave;if(e.chave==='liberacao')li.dataset.liberacaoAgendamento=e.estado;
+   const marca=el('span',e.estado==='feito'?'✓':e.estado==='falhou'?'!':e.estado==='dispensada'?'–':String(n),'progress-etapa-marca');marca.setAttribute('aria-hidden','true');
+   const texto=el('div',undefined,'progress-etapa-texto');texto.append(el('strong',e.titulo),el('span',e.selo,'progress-etapa-situacao progress-etapa-selo'));if(e.detalhe)texto.append(el('small',e.detalhe));
+   if(e.estado==='atual')li.setAttribute('aria-current','step');
+   li.append(marca,texto);lista.append(li);
+  }
+  partes.push(el('h3',f.titulo),lista);
+ }
+ if(!varias)return partes;
+ const bloco=el('div',undefined,'progress-jornada-matricula');bloco.dataset.jornadaAutoescola=j.autoescolaId||'';bloco.append(...partes);return [bloco];
+}
+function apresentarAcompanhamento(dados,apos,resumoAulas){
  let raiz=document.querySelector('[data-acompanhamento-aluno]');
+ document.querySelector('[data-aviso-liberacao]')?.remove();
  if(!dados){raiz?.remove();return;}
  if(!raiz){raiz=document.createElement('div');raiz.dataset.acompanhamentoAluno='';raiz.className='progress-admin-grid';apos.after(raiz);}
  raiz.replaceChildren();
  const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!==undefined)n.textContent=texto;if(classe)n.className=classe;return n;};
  const hoje=hojeBrasil(),exames=dados.exames||[];
  const secao=el('section',undefined,'progress-detail-card progress-admin-section progress-habilitacao');secao.dataset.habilitacaoAluno='';secao.setAttribute('aria-labelledby','progress-habilitacao-titulo');
- const topo=el('header'),titulo=el('h2','Sua habilitação');titulo.id='progress-habilitacao-titulo';
- const resumo=el('p',resumoExames(exames,hoje).texto,'progress-habilitacao-resumo');resumo.dataset.examesEmDia='';topo.append(titulo,resumo);secao.append(topo);
+ // 14/12/2026 (rodada da agIA, jornada): com as Jornadas da API, "Sua jornada" (etapas por fase, próximo passo e o pedido
+ // de liberação) no lugar da lista "Provas". Sem elas (laboratório ou API antiga), "Sua habilitação" como antes.
+ const jornadas=Array.isArray(dados.jornadas)&&dados.jornadas.length?dados.jornadas:null;
+ const topo=el('header'),titulo=el('h2',jornadas?'Sua jornada':'Sua habilitação');titulo.id='progress-habilitacao-titulo';
+ const resumo=jornadas?el('p',jornadas.length===1?textoContagem(jornadas[0]):jornadas.length+' autoescolas','progress-habilitacao-resumo'):el('p',resumoExames(exames,hoje).texto,'progress-habilitacao-resumo');
+ if(jornadas){resumo.dataset.jornadaResumo='';secao.dataset.jornadaAluno='';}else resumo.dataset.examesEmDia='';
+ topo.append(titulo,resumo);secao.append(topo);
+ const aulas=Object.values(resumoAulas?.categorias||{}),agendadas=aulas.reduce((n,c)=>n+(Number(c?.reservadas)||0),0),realizadas=aulas.reduce((n,c)=>n+(Number(c?.realizadas)||0),0);
+ if(jornadas){
+  const aviso=avisoDeLiberacao(jornadas,{agendadas,realizadas});
+  if(aviso&&apos?.before)apos.before(avisoDaAgia(el,aviso));
+  for(const j of jornadas)secao.append(...jornadaDoAluno(el,j,{varias:jornadas.length>1,agendadas,comAviso:!!aviso}));
+ }
+ const dispensado=jornadas?.every(jornadaDispensada);
  // 07/12/2026 (rodada da agIA, G2, #11 e #12): "Exames médicos" e "Avaliação psicológica" em blocos separados, como a
  // ficha. Os mesmos cartões de antes; o toxicológico fica nos exames médicos, só informativo (o resumo não o conta).
  const cartaoExame=exame=>{
@@ -72,12 +124,16 @@ function apresentarAcompanhamento(dados,apos){
   return card;
  };
  const grupos=gruposDeExamesDoAluno(exames);
+ if(!dispensado){
  secao.append(el('h3','Exames médicos'));
  const lista=el('ul',undefined,'progress-exames');lista.dataset.grupoExames='medicos';
  for(const exame of grupos.medicos)lista.append(cartaoExame(exame));
  if(!grupos.medicos.length)lista.append(el('li','Nenhum exame médico registrado.','progress-admin-note'));
  secao.append(lista);
- if(grupos.psicologica.length){const psicologica=el('ul',undefined,'progress-exames');psicologica.dataset.grupoExames='psicologica';for(const exame of grupos.psicologica)psicologica.append(cartaoExame(exame));secao.append(el('h3','Avaliação psicológica'),psicologica);}
+ }
+ if(!dispensado&&grupos.psicologica.length){const psicologica=el('ul',undefined,'progress-exames');psicologica.dataset.grupoExames='psicologica';for(const exame of grupos.psicologica)psicologica.append(cartaoExame(exame));secao.append(el('h3','Avaliação psicológica'),psicologica);}
+ if(jornadas)secao.append(el('p',dispensado?'Como você já é habilitado, exames médicos, avaliação psicológica, curso teórico, prova teórica e LADV ficam dispensados, e as provas práticas não se aplicam.':'A '+MARCA+' agenda suas provas quando os exames médicos e a avaliação psicológica estiverem em dia.','progress-admin-note'));
+ else{
  secao.append(el('h3','Provas'));
  const etapas=el('ol',undefined,'progress-etapas');etapas.setAttribute('aria-label','Etapas até a habilitação');
  etapasHabilitacao(dados,hoje).forEach((e,i)=>{
@@ -91,6 +147,7 @@ function apresentarAcompanhamento(dados,apos){
   li.append(marca,texto);etapas.append(li);
  });
  secao.append(etapas,el('p','A '+MARCA+' agenda suas provas quando os exames médicos e a avaliação psicológica estiverem em dia.','progress-admin-note'));
+ }
  // Fase 6: o PDF do agendamento da prova, anexado pela autoescola.
  const tentativas=(dados.provas||[]).flatMap(p=>(p.tentativas||[]).filter(t=>t.temAgendamento&&!t.resultado).map(t=>({data:t.data,hora:t.hora,id:t.id,campo:'agendamentoProva',erro:'Não foi possível baixar o agendamento.',
   texto:'Baixar agendamento · '+p.nome+(t.data?' · '+formatarData(t.data.slice(0,10)):'')+(t.hora?' às '+t.hora:t.periodo?' ('+(t.periodo===1?'manhã':'tarde')+')':''),
@@ -487,7 +544,11 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
     const alterar=()=>{operacaoId=crypto.randomUUID();};
     function mensagem(v){feedback.textContent=v;feedback.style.display='block';feedback.setAttribute('role','status');}
     // Fase 1: o aluno vê o que falta para agendar (validação da recepção, exames, teórica e LADV).
-    if(dados.aluno?.pendenciasAgendamento?.length){mensagem('Agendamento bloqueado. Falta: '+dados.aluno.pendenciasAgendamento.join(', ')+'.');feedback.setAttribute('role','alert');feedback.dataset.bookingPendencias='';
+    // 14/12/2026 (rodada da agIA, jornada): com a jornada da API (a da autoescola da matrícula), o que falta vem da etapa da
+    // liberação, na voz da agIA (sem o nome de setor das pendências antigas).
+    const jornadaDoBloqueio=jornadaDaMatricula(dados.acompanhamento?.jornadas,dados.aluno?.autoescolaId);
+    const etapaLiberacao=jornadaDoBloqueio?.etapas?.find(e=>e.chave==='liberacao');
+    if(dados.aluno?.pendenciasAgendamento?.length){mensagem('Agendamento bloqueado. '+(/^Falta/.test(etapaLiberacao?.detalhe||'')?etapaLiberacao.detalhe:'Falta: '+dados.aluno.pendenciasAgendamento.join(', ')+'.'));feedback.setAttribute('role','alert');feedback.dataset.bookingPendencias='';
         // 24/11/2026: falta a liberação: o pedido sai daqui também (ou o aviso de que já foi pedido).
         // 24/11/2026 (pente-fino): o mesmo aviso também no topo da página (antes ficava só no cartão de confirmação, no fim).
         const lib=dados.aluno.liberacaoAgendamento;
@@ -496,7 +557,7 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
             b.onclick=async()=>{for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.disabled=true;try{await servico.solicitarLiberacao();for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.replaceWith('Pedido enviado. A '+MARCA+' avisa você quando o agendamento for liberado.');}catch(e){for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.disabled=false;mensagem(e.message||'Não foi possível enviar o pedido.');}};return b;};
         // 25/11/2026 (pedido do usuário): no lugar da faixa do topo, a tela fica esfumaçada e o aviso aparece no meio, com a
         // linha do tempo das etapas (feito, onde o aluno está e o que falta) e o pedido de liberação quando já der.
-        mostrarBloqueioAgendamento({pendencias:dados.aluno.pendenciasAgendamento,liberacao:lib,pedirLiberacao:lib?.podeSolicitar&&servico.solicitarLiberacao?botaoPedir:null});
+        mostrarBloqueioAgendamento({pendencias:dados.aluno.pendenciasAgendamento,liberacao:lib,pedirLiberacao:lib?.podeSolicitar&&servico.solicitarLiberacao?botaoPedir:null,jornada:jornadaDoBloqueio,exames:dados.acompanhamento?.exames||null,hoje:hojeBrasil()});
         if(pedido)feedback.append(document.createElement('br'),pedido);
         else if(lib?.podeSolicitar&&servico.solicitarLiberacao)feedback.append(document.createElement('br'),botaoPedir());}
     else if(dados.aluno?.validadeContrato)feedback.title='Contrato válido até '+formatarData(dados.aluno.validadeContrato)+'.';

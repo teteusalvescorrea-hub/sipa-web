@@ -12,8 +12,9 @@ import {MOTIVOS_CANCELAMENTO,identificarMotivo} from '../domain/agendamentoAluno
 import {traduzirPrimeiraAula} from '../domain/primeiraAula.js';
 import {registrarUnidadesDaApi,completarUnidadeNovaComLocal} from '../../../shared/js/catalogoUnidades.js';
 import {MARCA} from '../../../shared/js/marca.js';
+import {adaptarJornadas} from '../../../shared/js/jornada.js';
 // 24/11/2026 (pedido do usuário): a liberação para agendar da matrícula (pedido do aluno e liberação da Recepção).
-function liberacaoDe(m){const l=m?.liberacao;if(!l)return null;return {solicitadaEm:l.solicitadaEm||null,liberadoEm:l.liberadoEm||null,podeSolicitar:l.podeSolicitar===true,pendencias:l.pendencias||[]};}
+function liberacaoDe(m){const l=m?.liberacao;if(!l)return null;return {solicitadaEm:l.solicitadaEm||null,liberadoEm:l.liberadoEm||null,podeSolicitar:l.podeSolicitar===true,pendencias:l.pendencias||[],liberadoNaMigracao:typeof l.liberadoNaMigracao==='boolean'?l.liberadoNaMigracao:null};}
 const comLiberacao=(acompanhamento,liberacao)=>acompanhamento&&liberacao?{...acompanhamento,liberacao}:acompanhamento;
 
 const numero=v=>v?.valor??v;
@@ -76,7 +77,9 @@ export function adaptarSolicitacao(s,alunoId){
 // com tentativa; a lista fica completa (teórica + prática de cada categoria do aluno), como no modo local.
 const PROVAS_ALUNO=Object.freeze({teorica:{nome:'Prova teórica'},praticaCarro:{nome:'Prova prática de carro — Categoria B',categoria:'B'},praticaMoto:{nome:'Prova prática de moto — Categoria A',categoria:'A'},praticaOnibus:{nome:'Prova prática de ônibus — Categoria D',categoria:'D'}});
 export const textoSituacao=s=>String((typeof s==='object'&&s!==null?s.descricao:s)??'').trim()||'Não informado';
-export function adaptarAcompanhamento(a,categorias=[]){
+// 14/12/2026 (rodada da agIA, jornada): as Jornadas da API (uma por matrícula ativa, na ordem dela), cada uma com a
+// liberação da matrícula da mesma autoescola. Sem o campo (API antiga), a tela fica como antes.
+export function adaptarAcompanhamento(a,categorias=[],matriculas=[]){
  if(!a)return null;
  const item=i=>({tipo:i.tipo,nome:i.nome||i.tipo,situacao:textoSituacao(i.situacao),data:i.data||'',validade:i.validade||''});
  const vindas=new Map((a.provas||[]).map(p=>[p.tipo,p]));
@@ -84,7 +87,8 @@ export function adaptarAcompanhamento(a,categorias=[]){
  for(const t of vindas.keys())if(!tipos.includes(t))tipos.push(t);
  const provas=tipos.map(tipo=>{const p=vindas.get(tipo);return {tipo,nome:PROVAS_ALUNO[tipo]?.nome||p?.nome||'Prova',
   tentativas:(p?.tentativas||[]).map(t=>({id:t.id,ordem:t.ordem||1,data:t.data||'',situacao:textoSituacao(t.situacao),resultado:t.resultado?textoSituacao(t.resultado):null,periodo:Number(t.periodo?.valor??t.periodo)||null,hora:t.horario?String(t.horario).slice(0,5):'',temAgendamento:!!t.temAgendamento}))};});
- return {exames:(a.exames||[]).map(item),provas,processo:(a.processo||[]).map(item)};
+ const jornadas=adaptarJornadas(a.jornadas,id=>liberacaoDe((matriculas||[]).find(m=>m?.autoescolaId===id)));
+ return {exames:(a.exames||[]).map(item),provas,processo:(a.processo||[]).map(item),...(jornadas?{jornadas}:{})};
 }
 
 // Cancelamento (CancelamentoReadDto). Status 7 sem o objeto: crédito retido.
@@ -151,6 +155,8 @@ export function adaptarDadosAluno(aluno,contratacoes,aulas,extras={}){
  const cadastro={id:aluno.id,tipo:'aluno',nome:aluno.nome,documento:aluno.cpf,email:aluno.email,telefone:aluno.telefone,
   unidade:nomeDe(matricula?.unidadeBase)||aluno.unidades?.[0]?.nome||'Não informada',unidadeBaseId:matricula?.unidadeBase?.id??null,
   unidadeCarro:nomeDe(matricula?.unidadeCarro)||null,tipoCambio:CAMBIO[numero(matricula?.tipoCambio)]??null,
+  // 14/12/2026 (rodada da agIA, jornada): a autoescola da matrícula usada no agendamento (a jornada do bloqueio é a dela).
+  autoescolaId:matricula?.autoescolaId??null,
   // Fase 1: o que falta para agendar, a validade do contrato e se o próximo pedido é o primeiro (24h).
   pendenciasAgendamento:matricula?.liberacao?.pendencias||[],
   // 24/11/2026: a liberação para agendar (pedido do aluno e liberação da Recepção).
@@ -163,7 +169,7 @@ export function adaptarDadosAluno(aluno,contratacoes,aulas,extras={}){
  registros.push(cadastro,...vistas);
  return {integrado:true,aluno:cadastro,aulas:vistas,registros,credito:null,categorias:letras,
   resumo:{categorias,total:aluno.aulasContratadas??null,realizadas:aluno.aulasRealizadas??null,percentual:aluno.aulasContratadas>0?aluno.percentualProgresso:null},
-  acompanhamento:comLiberacao(adaptarAcompanhamento(extras.acompanhamento,letras),liberacaoDe(matricula)),contratacoes};
+  acompanhamento:comLiberacao(adaptarAcompanhamento(extras.acompanhamento,letras,aluno.matriculas),liberacaoDe(matricula)),contratacoes};
 }
 
 // 04/12/2026 (tarefa 19): as unidades que o aluno conhece pela API (as do alunos/me, as da matrícula, as das aulas e as

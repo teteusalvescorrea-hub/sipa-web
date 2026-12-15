@@ -23,6 +23,7 @@ import {botaoCadastroRecurso,abrirFormularioInstrutor,abrirFormularioVeiculo} fr
 import {AVISO_ONIBUS,NOMES_CATEGORIA,LOCAIS_ONIBUS,rotuloCategoria,OPCOES_MATRICULA,textoDaPista} from '../../../shared/js/categorias.js';
 import {marcarErrosDoServidor} from '../../../shared/js/errosDeCampo.js';
 import {montarEdicaoCadastro,montarJornada,etapaAtual,montarExamesProvas,montarProvas,montarHistoricoProvas,montarLinhaTempo} from './fichaEvolucao.js';
+import {montarAbaJornada,faixaDaLiberacao,abaDaFicha,temJornadaNaFicha} from './jornadaFicha.js';
 import {el,botao,campo,select,entrada,modal,card,iconeSvg,mostrarToast,campoArquivo,mostrarAviso} from './uiOperador.js';
 import {montarEstruturaOperador} from './painelOperador.js';
 import {menuAcoes} from '../../../shared/components/menuAcoes.js';
@@ -363,7 +364,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     function blocoContrato(a){
         const c=a.contrato||{},podeAlterar=permissoes.includes('anotar')&&!!(servico.validarCadastroDoAluno||servico.validarCadastro),podeCorrigir=permissoes.includes('corrigir-registro');
         // 17/11/2026 (pedido do usuário): a validação em texto que quebra linha (o selo invadia a coluna ao lado).
-        const validado=el('span',undefined,'op-ficha-validado'+(c.validadoEm?' ok':''));validado.append(c.validadoEm?'✓ Validado em '+dataHoraCurta(c.validadoEm):'Aguardando validação da recepção');if(c.validadoEm&&c.validadoPor)validado.append(el('small','por '+c.validadoPor));
+        const validado=el('span',undefined,'op-ficha-validado'+(c.validadoEm?' ok':''));validado.append(c.validadoEm?'✓ Validado em '+dataHoraCurta(c.validadoEm):'A '+MARCA+' está aguardando a validação do cadastro.');if(c.validadoEm&&c.validadoPor)validado.append(el('small','por '+c.validadoPor));
         const arquivo=c.temArquivo?botao('Ver contrato',async()=>{try{const b=await servico.arquivoContrato(a.id);window.open(URL.createObjectURL(b),'_blank','noopener');}catch(e){informar(e.message,true);}},'op-link'):'Não anexado';
         const acoes=el('div',undefined,'op-ficha-acoes-notas');
         // 07/12/2026 (Adriano 7.2): "Validar cadastro" desabilitado sem modalidade, data do contrato ou KM (a API recusa).
@@ -377,6 +378,8 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         if(sit){const s=selo(sit.rotulo,sit.classe);s.dataset.opSituacaoLiberacao=String(sit.id);liberacao.append(s);if(c.agendamentoLiberadoEm)liberacao.append(el('small','Em '+dataHoraCurta(c.agendamentoLiberadoEm)+(c.agendamentoLiberadoPor?' por '+c.agendamentoLiberadoPor:'')));else if(c.liberacaoSolicitadaEm)liberacao.append(el('small','Pediu em '+dataHoraCurta(c.liberacaoSolicitadaEm)));}
         else{liberacao.append(c.agendamentoLiberadoEm?'✓ Liberado em '+dataHoraCurta(c.agendamentoLiberadoEm):c.liberacaoSolicitadaEm?'O aluno pediu a liberação em '+dataHoraCurta(c.liberacaoSolicitadaEm):'Ainda não liberado');if(c.agendamentoLiberadoEm&&c.agendamentoLiberadoPor)liberacao.append(el('small','por '+c.agendamentoLiberadoPor));}
         if(pendencias.length){const p=el('small','Falta: '+pendencias.join(', ')+'.');p.dataset.opPendencias='';liberacao.append(p);}
+        // 14/12/2026 (rodada da agIA, jornada): o detalhe da liberação fica na aba Jornada.
+        if(Array.isArray(a.jornada)&&a.jornada.length){const ver=botao('Ver na Jornada',()=>{abaFicha='jornada';renderizarFicha(false).catch(e=>informar(e.message,true));},'op-link');ver.dataset.opVerJornada='';liberacao.append(ver);}
         if(podeAlterar&&podeHabilitarAgendamento(a))acoes.append(botaoHabilitarAgendamento(a,renderizarFicha));
         if(podeCorrigir&&c.agendamentoLiberadoEm&&servico.revogarLiberacaoDoAluno){const b=botao('Revogar liberação',()=>corrigirLiberacao(a,false));b.dataset.opRevogarLiberacao='';acoes.append(b);}
         if(podeAlterar){const b=botao('Editar contrato',()=>editarContrato(a));b.dataset.opEditarContrato='';acoes.append(b);const anexo=botao(c.temArquivo?'Trocar arquivo':'Anexar contrato',()=>anexarContrato(a));anexo.dataset.opAnexarContrato='';acoes.append(anexo);}
@@ -415,7 +418,8 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         f.onsubmit=async e=>{e.preventDefault();if(!f.reportValidity())return;salvar.disabled=true;try{await servico.anexarContrato(a.id,arquivo.files[0]);d.close();await executar(async()=>{},'Contrato anexado.',renderizarFicha);}catch(x){erro.textContent=x.message;}finally{salvar.disabled=false;}};
         d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
     }
-    async function abrirFicha(id,aba='cadastro',{editar=false}={}) {alunoAtual=id;abaFicha=aba;editarAoAbrir=editar;ficha.dataset.opAlunoAtual=id;try{await renderizarFicha();if(!ficha.open)ficha.showModal();}catch(e){informar(e.message,true);}finally{editarAoAbrir=false;}}
+    // 14/12/2026 (rodada da agIA, jornada): sem aba pedida, a ficha abre na Jornada (com a jornada da API; sem ela, no Cadastro).
+    async function abrirFicha(id,aba='jornada',{editar=false}={}) {alunoAtual=id;abaFicha=aba;editarAoAbrir=editar;ficha.dataset.opAlunoAtual=id;try{await renderizarFicha();if(!ficha.open)ficha.showModal();}catch(e){informar(e.message,true);}finally{editarAoAbrir=false;}}
     // Trocar de aba reaproveita a última consulta do mesmo aluno; abrir a ficha ou salvar algo (reabrir) consulta de novo.
     let fichaEmCache=null;
     async function renderizarFicha(recarregar=true){
@@ -425,14 +429,23 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         try{resposta=await servico.ficha(alunoAtual);fichaEmCache={id:alunoAtual,resposta};}catch(erro){if(consulta===consultaFicha){fichaConteudo.replaceChildren(el('p','Não foi possível consultar os registros. Feche e reabra a ficha para tentar novamente.','op-help'));}throw erro;}finally{carregando.remove();if(consulta===consultaFicha)fichaConteudo.removeAttribute('aria-busy');}}
         if(consulta!==consultaFicha)return;
         if(abaFicha==='senha')abaFicha='acesso';
-        ficha.dataset.opAba=abaFicha;
-        const {aluno:a,resumoAulas,resumoLiberacao,aulas,linhaTempo}=resposta;ficha.querySelector('.op-dialog-heading h2').textContent=a.nome;
+        const {aluno:a,resumoAulas,resumoLiberacao,aulas,linhaTempo}=resposta;
+        // 14/12/2026 (rodada da agIA, jornada): a aba Jornada (a primeira) só com a jornada da API; no modo local, o stepper
+        // de antes continua no Cadastro.
+        const temJornada=temJornadaNaFicha(a);abaFicha=abaDaFicha(abaFicha,a);
+        ficha.dataset.opAba=abaFicha;ficha.querySelector('.op-dialog-heading h2').textContent=a.nome;
         const subtitulo=el('p',undefined,'op-ficha-subtitulo');subtitulo.append(`${formatarCpf(a.cpf)} · Categoria ${textoCategorias(a)||'não informada'} · `,badge(situacaoCadastro(a)));fichaConteudo.replaceChildren(subtitulo);
         const abas=el('div',undefined,'op-local-tabs');abas.setAttribute('aria-label','Seções da ficha');
-        for(const [id,titulo] of [['cadastro','Cadastro'],['etapas','Exames médicos'],['provas','Provas'],['creditos','Aulas'],...(servico.atestadosDoAluno?[['atestados','Atestados']]:[]),['historico','Histórico'],['acesso','Acesso']]){const b=botao(titulo,()=>{abaFicha=id;renderizarFicha(false).catch(e=>informar(e.message,true));});b.dataset.opFichaAba=id;b.setAttribute('aria-pressed',String(abaFicha===id));b.className='op-ficha-aba';abas.append(b);}fichaConteudo.append(abas);
+        for(const [id,titulo] of [...(temJornada?[['jornada','Jornada']]:[]),['cadastro','Cadastro'],['etapas','Exames médicos'],['provas','Provas'],['creditos','Aulas'],...(servico.atestadosDoAluno?[['atestados','Atestados']]:[]),['historico','Histórico'],['acesso','Acesso']]){const b=botao(titulo,()=>{abaFicha=id;renderizarFicha(false).catch(e=>informar(e.message,true));});b.dataset.opFichaAba=id;b.setAttribute('aria-pressed',String(abaFicha===id));b.className='op-ficha-aba';abas.append(b);}fichaConteudo.append(abas);
         // 17/11/2026 (pedido do usuário): "Enviar arquivo para o aluno" em todas as abas da ficha.
         if(permissoes.includes('anotar')&&servico.anexarDocumentoAluno){const enviarArq=botao('Enviar arquivo para o aluno',()=>abrirEnvioArquivo(raiz,servico,a,categoriasDoAluno(a),{informar,aoConcluir:()=>renderizarFicha().catch(()=>{})}),'op-button op-button-primary op-ficha-enviar-arquivo');enviarArq.dataset.opEnviarArquivo='';abas.append(enviarArq);}
         const contextoFicha={raiz,servico,permissoes,executar,reabrir:renderizarFicha};
+        if(abaFicha==='jornada'){
+            const podeAlterar=permissoes.includes('anotar'),acoes=[];
+            if(podeAlterar&&podeHabilitarAgendamento(a))acoes.push(botaoHabilitarAgendamento(a,renderizarFicha));
+            if(permissoes.includes('corrigir-registro')&&a.contrato?.agendamentoLiberadoEm&&servico.revogarLiberacaoDoAluno){const b=botao('Revogar liberação',()=>corrigirLiberacao(a,false));b.dataset.opRevogarLiberacao='';acoes.push(b);}
+            const area=el('section');area.dataset.opFichaJornada='';fichaConteudo.append(area);montarAbaJornada(area,a,{acoes,podeRevogar:permissoes.includes('corrigir-registro')});
+        }
         if(abaFicha==='cadastro'){
             const cadastroArea=el('section');fichaConteudo.append(cadastroArea);
             let aulasDeCarro=carro(a)?nomeUnidade(carro(a)):'Não se aplica';
@@ -448,7 +461,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
             const acoesNotas=el('div',undefined,'op-ficha-acoes-notas');acoesNotas.append(salvar);cadastroArea.append(blocoFicha('Observações administrativas',notas,acoesNotas));notas.setAttribute('aria-label','Observações administrativas');
             // Editar cadastro e correções (Gerência e Master) ficam numa barra no topo; a edição troca a aba pelo formulário.
             const antes=cadastroArea.childElementCount;montarEdicaoCadastro(cadastroArea,a,contextoFicha,{aberto:editarAoAbrir&&abaFicha==='cadastro'});const extras=[...cadastroArea.children].slice(antes);if(podeEnviarMensagem()){const enviar=botao('Enviar mensagem',()=>pedirMensagem(a));enviar.dataset.opEnviarMensagem='';extras.push(enviar);}if(extras.length){const barra=el('div',undefined,'op-ficha-barra');barra.append(...extras);cadastroArea.prepend(barra);}
-            if(!cadastroArea.querySelector('[data-op-editar-cadastro]'))montarJornada(cadastroArea,a);
+            if(!temJornada&&!cadastroArea.querySelector('[data-op-editar-cadastro]'))montarJornada(cadastroArea,a);
             if(servico.identidade.nivel===3&&permissoes.includes('excluir-cadastro')&&servico.excluirCadastro)cadastroArea.append(botao('Excluir',()=>confirmarExclusao(raiz,servico,'aluno',a,()=>location.reload())));
 
         }
@@ -457,11 +470,12 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         if(abaFicha==='creditos'){
             // Aba Aulas enxuta: uma faixa com a liberação (bloqueio em destaque) e, por categoria, o progresso das aulas
             // realizadas sobre as adquiridas e os números que importam para agendar.
-            const semLiberacao=!!(a.contrato&&!a.contrato.agendamentoLiberadoEm);
-            const bloqueio=resumoLiberacao.motivoBloqueio||(semLiberacao?(pedidoDeLiberacao(a)?'O aluno pediu a liberação para agendar em '+dataHoraCurta(a.contrato.liberacaoSolicitadaEm)+'. Enquanto não for habilitado, ele não agenda sozinho (o balcão continua marcando).':'O aluno ainda não foi habilitado para agendar sozinho. O balcão continua marcando as aulas.'):''),semSaldo=!bloqueio&&Object.values(resumoLiberacao.categorias||{}).every(s=>!(s?.disponiveis>0));
-            const faixa=el('div',undefined,'op-aulas-liberacao'+(resumoLiberacao.motivoBloqueio?' op-aulas-bloqueada':semLiberacao?' op-aulas-aguardando':semSaldo?' op-aulas-sem-saldo':''));faixa.setAttribute('role',resumoLiberacao.motivoBloqueio?'alert':'status');
-            faixa.append(el('strong',resumoLiberacao.motivoBloqueio?'Agendamento bloqueado':semLiberacao?'Aguardando liberação para agendar':semSaldo?'Sem aulas disponíveis':'Liberado para agendar'),el('span',bloqueio?bloqueio:semSaldo?'Todas as aulas já estão reservadas ou realizadas. Contrate um pacote ou adicione aulas avulsas abaixo.':'Há aulas disponíveis para agendar.'));
-            if(!resumoLiberacao.motivoBloqueio&&semLiberacao&&podeHabilitarAgendamento(a))faixa.append(botaoHabilitarAgendamento(a,renderizarFicha));fichaConteudo.append(faixa);
+            // 14/12/2026 (revisão, prévia "Jornada do aluno"): a faixa da liberação na voz da agIA (faixaDaLiberacao); o
+            // balcão também exige a liberação (chave TodosOsCaminhos), então a frase antiga sobre o balcão saiu.
+            const lib=faixaDaLiberacao(a,{motivoBloqueio:resumoLiberacao.motivoBloqueio}),semSaldo=!lib&&Object.values(resumoLiberacao.categorias||{}).every(s=>!(s?.disponiveis>0));
+            const faixa=el('div',undefined,'op-aulas-liberacao'+(lib?' op-aulas-'+lib.tipo:semSaldo?' op-aulas-sem-saldo':''));faixa.setAttribute('role',lib?.tipo==='bloqueada'?'alert':'status');faixa.dataset.opFaixaLiberacao=lib?.tipo||'liberado';
+            faixa.append(el('strong',lib?lib.titulo:semSaldo?'Sem aulas disponíveis':'Liberado para agendar'),el('span',lib?lib.texto:semSaldo?'Todas as aulas já estão reservadas ou realizadas. Contrate um pacote ou adicione aulas avulsas abaixo.':'Há aulas disponíveis para agendar.'));
+            if(lib?.habilitar&&podeHabilitarAgendamento(a))faixa.append(botaoHabilitarAgendamento(a,renderizarFicha));fichaConteudo.append(faixa);
             const grade=el('div',undefined,'op-resumo-aulas'),numero=(chave,v)=>{const n=el('strong',v===null||v===undefined?'—':String(v));n.dataset.opTotal=chave;return n;};
             for(const [c,resumo] of Object.entries(resumoAulas)){
                 const saldos=resumoLiberacao.categorias[c],item=el('section',undefined,'op-resumo-aulas-card');item.dataset.opResumoCategoria=c;
@@ -627,7 +641,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         const ha=d=>{const n=Math.round((new Date(hojeBrasil()+'T12:00:00')-new Date(diaBr(d)+'T12:00:00'))/864e5);return n<=0?'Hoje':n===1?'Ontem':'Há '+n+' dias';};
         const pessoa=a=>{const c=el('div',undefined,'op-lib-aluno');c.append(el('strong',a.nome),el('span',a.cpf?'CPF '+formatarCpf(a.cpf):'CPF não informado'));return c;};
         const quando=(d,extra)=>{const c=el('div',undefined,'op-lib-quando');c.append(el('span',dataHoraCurta(d)),el('small',extra));return c;};
-        const linhas=pedidos.map(a=>{const acoes=el('div',undefined,'op-linha-acoes op-lib-acoes');acoes.append(botao('Abrir ficha',()=>abrirFicha(a.id,'cadastro')));if(podeHabilitarAgendamento(a))acoes.append(botaoHabilitarAgendamento(a,dadosAtualizados));
+        const linhas=pedidos.map(a=>{const acoes=el('div',undefined,'op-linha-acoes op-lib-acoes');acoes.append(botao('Abrir ficha',()=>abrirFicha(a.id)));if(podeHabilitarAgendamento(a))acoes.append(botaoHabilitarAgendamento(a,dadosAtualizados));
             return [pessoa(a),textoCategorias(a)||'—',quando(a.contrato.liberacaoSolicitadaEm,ha(a.contrato.liberacaoSolicitadaEm)),acoes];});
         const vazio=el('div',undefined,'op-dias-prova-vazio');vazio.append(el('strong','Nenhum pedido pendente'),el('span','Quando um aluno aprovado na teórica pedir para agendar, ele aparece aqui.'));
         const cartao=card('Pedidos para agendar',el('p','Alunos aprovados na teórica que pediram para agendar as próprias aulas práticas. Confira a ficha e habilite o agendamento; a '+MARCA+' avisa o aluno na hora.','op-help'),pedidos.length?tabela(['Aluno','Categoria','Pedido em',''],linhas):vazio);
