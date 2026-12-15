@@ -2626,6 +2626,8 @@ html[data-theme=dark] .lessons-summary .summary-card>div>strong{color:#e3edf6}
 .lesson-hire-dialog footer{display:flex;justify-content:flex-end;margin-top:16px}
 .lesson-hire-dialog .lesson-hire-fechar{min-height:40px;padding:0 20px;border:1px solid #c9d9e6;border-radius:9px;background:transparent;color:#365a78;font:inherit;font-weight:600;cursor:pointer}
 .lesson-hire-dialog .lesson-hire-fechar:hover{background:#f1f6fb}
+/* 14/12/2026 (rodada da agIA, seção 7): o "Ver oportunidades" do "Quero adiantar" é link com o desenho do botão. */
+.lesson-hire-dialog a.lesson-hire-fechar{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 html[data-theme=dark] .lesson-hire-dialog .lesson-hire-opcao{background:#172b40;border-color:#36506a;color:#eef4fa}
 html[data-theme=dark] .lesson-hire-dialog .lesson-hire-opcao:hover{background:#1d3550;border-color:#82c4fa}
 html[data-theme=dark] .lesson-hire-dialog .lesson-hire-opcao.lesson-hire-opcao-ok{background:#163a2a;border-color:#3cc27a}

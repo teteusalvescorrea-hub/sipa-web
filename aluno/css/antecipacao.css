@@ -1,0 +1,184 @@
+/* 14/12/2026 (rodada da agIA, seção 7): página Antecipar aulas do aluno, pela prévia aprovada pelo João
+   (agia-rodada-2026-12/previas/aluno). Só as peças novas. Cabeçalho, cartões, diálogos, escolha de dias e horários e
+   preferências reaproveitam as classes de Minhas aulas, do "Quero adiantar" e do agendamento automático. */
+:root{--ap-azul:#1769aa;--ap-azul-texto:#12578f;--ap-azul-fundo:#e8f1fa;--ap-cartao:#fff;--ap-linha:#d9e5ef;--ap-linha-suave:#e6eef6;--ap-fundo-item:#f7fafd;--ap-suave:#4b5b6b;--ap-verde:#1f7a45;--ap-verde-fundo:#e3f4e9;--ap-ambar:#7a4d00;--ap-ambar-fundo:#fff4d6;--ap-cinza:#44546a;--ap-cinza-fundo:#eef1f5;--ap-esqueleto:#e3ecf5;--ap-esqueleto-brilho:#f3f7fb}
+html[data-sipa-theme=aluno][data-theme=dark]{--ap-azul:#82c4fa;--ap-azul-texto:#82c4fa;--ap-azul-fundo:#1d3a57;--ap-cartao:var(--sipa-card);--ap-linha:#3a5470;--ap-linha-suave:#2b4560;--ap-fundo-item:#22364d;--ap-suave:#c3d3e3;--ap-verde:#7fd6a2;--ap-verde-fundo:#173826;--ap-ambar:#f1d79a;--ap-ambar-fundo:#3a3323;--ap-cinza:#d3dde8;--ap-cinza-fundo:#2e3b4a;--ap-esqueleto:#22364d;--ap-esqueleto-brilho:#2d4561}
+
+/* Como funciona: três passos, sem cartão. */
+.antecipar-como{margin:0 0 18px}
+html body[data-sipa-aluno] .antecipar-main .antecipar-como h2{margin:0 0 10px;font-size:12px;font-weight:800;line-height:1.4;letter-spacing:.08em;text-transform:uppercase;color:var(--ap-azul-texto)}
+.antecipar-passos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px;margin:0;padding:0;list-style:none}
+.antecipar-passos li{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.antecipar-passos li>div{min-width:0}
+.antecipar-passos strong{display:block;font-size:14px;font-weight:700;line-height:1.4}
+.antecipar-passos li div>span{display:block;margin-top:2px;font-size:13px;line-height:1.5}
+@media(max-width:900px){.antecipar-passos{grid-template-columns:minmax(0,1fr);gap:10px}}
+
+/* Grade: oportunidades (ação) e, ao lado, disponibilidade e acompanhamento. */
+.antecipar-grade{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+.antecipar-grade[data-largura=cheia]{grid-template-columns:minmax(0,1fr)}
+.antecipar-lateral{display:grid;gap:16px;min-width:0}
+@media(max-width:1180px){.antecipar-grade{grid-template-columns:minmax(0,1fr)}}
+.antecipar-main .lessons-card{min-width:0}
+.antecipar-main .lessons-card-header{flex-wrap:wrap;gap:8px 16px}
+.antecipar-main .lessons-card-header>div{min-width:0}
+html[data-sipa-theme=aluno][data-theme=dark] .antecipar-main .lessons-count{background:#22364d;color:#f1f6fc}
+
+/* Títulos pequenos dentro dos cartões. */
+.antecipar-main .antecipar-mini-titulo{margin:0;font-size:11.5px;font-weight:800;line-height:1.4;letter-spacing:.06em;text-transform:uppercase;color:var(--ap-azul-texto)}
+html[data-sipa-theme=aluno][data-theme=dark] body .antecipar-main :is(.antecipar-como h2,.antecipar-mini-titulo){color:var(--sipa-accent)!important}
+
+/* Texto de apoio e retorno das ações. */
+.antecipar-main .antecipar-intro{margin:12px 0 0;font-size:13.2px;line-height:1.55}
+.antecipar-retorno{margin:12px 0 0;padding:9px 12px;border-left:3px solid var(--ap-verde);border-radius:8px;background:var(--ap-verde-fundo);color:var(--ap-verde);font-size:13.2px;font-weight:600;line-height:1.5}
+.antecipar-retorno[data-tom=info]{border-left-color:var(--ap-azul);background:var(--ap-azul-fundo);color:var(--ap-azul-texto)}
+.antecipar-retorno:empty{display:none}
+.antecipar-retorno:focus{outline:none}
+
+/* Oportunidades: lista simples, por data e hora. Cada linha diz qual aula ela antecipa. */
+.antecipar-main .antecipar-opcoes{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none}
+.antecipar-main .antecipar-opcao{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;min-width:0;padding:12px 14px;border:1px solid var(--ap-linha);border-radius:10px;background:var(--ap-fundo-item)}
+.antecipar-opcao-info{display:grid;gap:2px;min-width:0}
+.antecipar-main .antecipar-opcao-quando{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0}
+.antecipar-opcao-quando b{font-size:15px;font-weight:700;line-height:1.4}
+.antecipar-ganho{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:var(--ap-verde-fundo);color:var(--ap-verde);font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap}
+.antecipar-main .antecipar-opcao-quem{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.antecipar-muda{display:inline-flex;padding:1px 8px;border-radius:999px;background:var(--ap-ambar-fundo);color:var(--ap-ambar);font-size:11.5px;font-weight:700;line-height:1.5;white-space:nowrap}
+.antecipar-main .antecipar-opcao-aula{margin:0;font-size:12.5px;line-height:1.5;color:var(--ap-suave);overflow-wrap:anywhere}
+.antecipar-opcao-acoes{display:flex;gap:8px}
+@media(max-width:600px){
+ .antecipar-main .antecipar-opcao{grid-template-columns:minmax(0,1fr)}
+ .antecipar-opcao-acoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Botões da página (mesmo desenho do "Reagendar aula" e do botão azul do sistema). */
+.antecipar-botao{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 16px;border:1px solid var(--ap-azul);border-radius:8px;background:var(--ap-cartao);color:var(--ap-azul-texto);font:inherit;font-size:13.2px;font-weight:700;line-height:1.2;text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer}
+.antecipar-botao:hover{background:var(--ap-azul-fundo)}
+.antecipar-botao:focus-visible{outline:3px solid #2388d9;outline-offset:2px}
+.antecipar-botao:disabled{opacity:.6;cursor:default}
+.antecipar-botao-primario{border-color:#1769aa;background:#1769aa;color:#fff}
+.antecipar-botao-primario:hover{border-color:#12578f;background:#12578f}
+.antecipar-botao-discreto{border-color:#c8d9e8;color:#365a78}
+.antecipar-botao-discreto:hover{border-color:#8fb2d1;background:#f1f6fb}
+html[data-sipa-theme=aluno][data-theme=dark] .antecipar-botao{border-color:#7cc0ff;background:transparent;color:#7cc0ff}
+html[data-sipa-theme=aluno][data-theme=dark] .antecipar-botao:hover{background:#13304a}
+html[data-sipa-theme=aluno][data-theme=dark] .antecipar-botao-primario{border-color:#5aa2e6;background:#1769aa;color:#fff}
+html[data-sipa-theme=aluno][data-theme=dark] .antecipar-botao-primario:hover{background:#1f78c1}
+html[data-sipa-theme=aluno][data-theme=dark] .antecipar-botao-discreto{border-color:#516c86;color:#dbe7f2}
+html[data-sipa-theme=aluno][data-theme=dark] .antecipar-botao-discreto:hover{background:#22364d}
+.antecipar-link{min-height:38px;padding:0 4px;border:0;background:none;color:var(--ap-azul-texto);font:inherit;font-size:13.2px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.antecipar-link:focus-visible{outline:3px solid #2388d9;outline-offset:2px;border-radius:4px}
+.antecipar-main a.antecipar-link-texto{color:var(--ap-azul-texto);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+/* Link no meio do texto: a área de toque cresce sem mexer no alinhamento (como o "Ver localização"). */
+@media(max-width:1024px),(pointer:coarse){html body[data-sipa-escala=aluno][data-sipa-aluno] main.antecipar-main a.antecipar-link-texto{display:inline-block;box-sizing:border-box;min-height:var(--al-alvo);padding-block:12px;margin-block:-12px}}
+
+/* Aulas sem antecipação agora (fora do prazo) e aulas que podem ser antecipadas. */
+.antecipar-main .antecipar-sem-prazo{margin-top:14px;padding:12px 14px;border:1px dashed var(--ap-linha);border-radius:10px}
+.antecipar-main .antecipar-sem-prazo h3{margin:0 0 6px;font-size:11.5px;font-weight:800;line-height:1.4;letter-spacing:.06em;text-transform:uppercase;color:var(--ap-cinza)}
+.antecipar-sem-prazo ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.antecipar-sem-prazo li{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.antecipar-main .antecipar-alvos{margin:14px 0 0;font-size:13px;line-height:1.5;text-align:center;overflow-wrap:anywhere}
+
+/* Estados sem lista: sem disponibilidade, sem oportunidades, sem antecipação e erro. */
+.antecipar-vazio{display:grid;justify-items:center;gap:8px;padding:26px 8px 8px;text-align:center}
+.antecipar-vazio-icone{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--ap-azul-fundo);color:var(--ap-azul)}
+.antecipar-vazio-icone svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.antecipar-vazio[data-tom=erro] .antecipar-vazio-icone{background:#fdecea;color:#b42318}
+html[data-theme=dark] .antecipar-vazio[data-tom=erro] .antecipar-vazio-icone{background:#4a2222;color:#ffc2bb}
+.antecipar-main .antecipar-vazio h3{margin:4px 0 0;font-size:16.5px;line-height:1.35}
+.antecipar-main .antecipar-vazio p{max-width:460px;margin:0;font-size:13.2px;line-height:1.55}
+.antecipar-vazio .antecipar-botao{margin-top:6px}
+
+/* Disponibilidade e preferências. */
+.antecipar-busca{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:var(--ap-verde-fundo);color:var(--ap-verde);font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap}
+.antecipar-busca::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.antecipar-main .antecipar-disp-lista{display:grid;gap:8px;margin:14px 0 0}
+.antecipar-disp-lista>div{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 10px;align-items:baseline}
+.antecipar-main .antecipar-disp-lista dt{font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.antecipar-main .antecipar-disp-lista dd{margin:0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.antecipar-main .antecipar-dica{margin:10px 0 0;font-size:12.5px;line-height:1.55;color:var(--ap-suave)}
+.antecipar-disp-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:14px}
+.antecipar-pref{margin-top:16px;padding-top:14px;border-top:1px solid var(--ap-linha-suave)}
+.antecipar-main .antecipar-pref-resumo{margin:6px 0 0;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.antecipar-pref .antecipar-link{margin:6px 0 0 -4px}
+
+/* Acompanhe: fila de espera, ofertas e as antecipações feitas pela agIA. */
+.antecipar-main .antecipar-contagens{margin:10px 0 0;padding:0;list-style:none}
+.antecipar-contagens li+li{border-top:1px solid var(--ap-linha-suave)}
+html body[data-sipa-escala=aluno][data-sipa-aluno] main.antecipar-main a.antecipar-contagem{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:4px 2px;color:inherit;text-decoration:none}
+.antecipar-contagem span{font-size:13.2px}
+.antecipar-contagem b{font-size:13.2px;font-weight:700;white-space:nowrap;color:var(--ap-azul-texto)}
+.antecipar-contagem b::after{content:"›";margin-left:8px;font-size:16px}
+.antecipar-contagem:hover span{text-decoration:underline}
+.antecipar-contagem:focus-visible{outline:3px solid #2388d9;outline-offset:2px;border-radius:6px}
+.antecipar-main .antecipar-feitas-titulo{margin-top:16px}
+.antecipar-main .antecipar-historico{display:grid;gap:12px;margin:12px 0 0 5px;padding:0 0 0 16px;border-left:2px solid var(--ap-linha);list-style:none}
+.antecipar-historico li{position:relative;min-width:0}
+.antecipar-historico li::before{content:"";position:absolute;left:-23px;top:4px;width:12px;height:12px;border:2px solid var(--ap-azul);border-radius:50%;background:var(--ap-cartao)}
+.antecipar-historico li[data-novo]::before{background:var(--ap-azul)}
+.antecipar-historico time{display:block;font-size:12px;font-weight:700;line-height:1.4;color:var(--ap-suave)}
+.antecipar-main .antecipar-historico p{margin:1px 0 0;font-size:13.2px;line-height:1.5;overflow-wrap:anywhere}
+
+/* Carregando. */
+.antecipar-esqueleto{display:grid;gap:10px;margin-top:14px}
+.antecipar-esqueleto i{display:block;height:58px;border-radius:10px;background:linear-gradient(90deg,var(--ap-esqueleto) 25%,var(--ap-esqueleto-brilho) 50%,var(--ap-esqueleto) 75%);background-size:200% 100%;animation:ap-brilho 1.3s ease-in-out infinite}
+.antecipar-esqueleto i.curta{width:60%;height:14px}
+.antecipar-esqueleto i.media{width:85%;height:14px}
+@keyframes ap-brilho{from{background-position:100% 0}to{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){.antecipar-esqueleto i{animation:none}}
+
+/* Diálogos: aula atual e novo horário lado a lado; qual aula antecipar; o que muda. */
+.antecipar-dialog .antecipar-troca{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:8px;margin:14px 0}
+.antecipar-troca-item{display:grid;align-content:start;gap:2px;min-width:0;padding:10px 12px;border:1px solid #d8e5f0;border-radius:10px;background:#f7fafd}
+.antecipar-troca-item>span{font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#4b5b6b}
+.antecipar-troca-item strong{font-size:15.5px;line-height:1.35;overflow-wrap:anywhere}
+.antecipar-troca-item small{font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.antecipar-troca-item.antecipar-troca-nova{border:2px solid #1769aa;background:#e8f1fa}
+.antecipar-troca-nova>span{color:#12578f}
+.antecipar-troca-seta{align-self:center;justify-self:center;font-size:20px;font-weight:700;color:#1769aa}
+.antecipar-dialog .antecipar-escolha{display:grid;gap:8px;min-width:0;margin:0;padding:0;border:0}
+.antecipar-dialog .antecipar-escolha legend{margin-bottom:8px;padding:0;font-size:14px;font-weight:700}
+.antecipar-escolha-aula{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border:1px solid #c8d9e8;border-radius:10px;font-size:13.5px;line-height:1.4;cursor:pointer}
+.antecipar-escolha-aula:hover{background:#edf5fc}
+.antecipar-escolha-aula:has(input:checked){border-color:#1769ab;background:#edf5fc}
+.antecipar-escolha-aula input{flex:none;width:18px;height:18px;margin:0;accent-color:#1769ab}
+.antecipar-escolha-aula>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.antecipar-sugerida{flex:none;padding:1px 8px;border-radius:999px;background:#e8f1fa;color:#12578f;font-size:11.5px;font-style:normal;font-weight:700;line-height:1.5}
+.antecipar-dialog .antecipar-muda-lista{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.antecipar-muda-lista li{display:flex;align-items:flex-start;gap:8px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+.antecipar-muda-lista li::before{content:"✓";flex:none;width:16px;font-weight:800;text-align:center;color:#1f7a45}
+.antecipar-muda-lista li[data-tom=alerta]::before{content:"!";color:#9a6700}
+.antecipar-dialog .antecipar-dlg-nota{margin:12px 0 0;font-size:13.5px}
+.antecipar-dialog [aria-disabled=true]{opacity:.6;cursor:default}
+.antecipar-dialog footer a{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #c8d9e8;border-radius:8px;background:#fff;color:#12578f;font-weight:600;text-decoration:none}
+@media(max-width:480px){.antecipar-dialog .antecipar-troca{grid-template-columns:minmax(0,1fr)}.antecipar-troca-seta{transform:rotate(90deg)}}
+html[data-theme=dark] .antecipar-troca-item{border-color:#2b4157;background:#0f1d2b}
+html[data-theme=dark] .antecipar-troca-item>span{color:#c3d3e3}
+html[data-theme=dark] .antecipar-troca-item.antecipar-troca-nova{border-color:#7cc0ff;background:#13304a}
+html[data-theme=dark] :is(.antecipar-troca-nova>span,.antecipar-troca-seta){color:#82c4fa}
+html[data-theme=dark] .antecipar-escolha-aula{border-color:#667c93}
+html[data-theme=dark] .antecipar-escolha-aula:hover{background:#20384f}
+html[data-theme=dark] .antecipar-escolha-aula:has(input:checked){border-color:#7dbbf0;background:#1d344b}
+html[data-theme=dark] .antecipar-sugerida{background:#1d3a57;color:#cfe6fb}
+html[data-theme=dark] .antecipar-muda-lista li::before{color:#7fd6a2}
+html[data-theme=dark] .antecipar-muda-lista li[data-tom=alerta]::before{color:#f1d79a}
+html[data-sipa-theme=aluno][data-theme=dark] .antecipar-dialog footer a{border-color:var(--sipa-border);background:var(--sipa-secondary);color:var(--sipa-accent)}
+/* Tema escuro: a regra geral dos botões de diálogo (tema-aluno.css) apagava o dia/horário marcado e o "Salvar". */
+html[data-sipa-theme=aluno][data-theme=dark] .lesson-adiantar-escolha button.lesson-adiantar-chip[aria-pressed=true],
+html[data-sipa-theme=aluno][data-theme=dark] .lesson-adiantar-escolha button.lesson-adiantar-enviar:not(:disabled){border-color:#5aa2e6!important;background:#1769aa!important;color:#fff!important}
+/* Preferências: os mesmos campos do agendamento automático (preferenciasAluno.js), dentro do diálogo. */
+.antecipar-dialog .student-preferences{display:grid;gap:14px;margin:0;padding:0;border:0;background:none}
+.antecipar-dialog .student-preferences>p{margin:0}
+html body .antecipar-dialog .student-preferences fieldset{padding:12px 14px 14px}
+/* Tema escuro: com "Qualquer …" ligado, a regra clara (tema-aluno.css:195) vencia a escura e o texto sumia. */
+html[data-theme=dark] body .antecipar-dialog .student-preferences fieldset.preference-com-qualquer .preference-qualquer{border-color:#4ea3e6;background:linear-gradient(120deg,#16314a,#132638)}
+
+/* Agendamento bloqueado: o mesmo aviso do Agendar aula (bloqueioAgendamento.js, que traz o CSS do cartão). A barra do
+   topo (menu) fica de fora do esfumaçado. */
+.antecipar-main.booking-bloqueado>:not(.booking-bloqueio-camada,.sipa-aluno-topbar){filter:blur(5px);opacity:.55;pointer-events:none;user-select:none}
+.antecipar-main.booking-bloqueado .antecipar-esqueleto i{animation:none}
+.antecipar-main .booking-bloqueio-motivo{margin:-8px 0 18px;padding:9px 12px;border-left:3px solid #9a5b0f;border-radius:8px;background:#fff7ec;color:#6b3f06;font-size:13.2px;font-weight:600;line-height:1.5}
+html[data-theme=dark] .antecipar-main .booking-bloqueio-motivo{border-left-color:#f0c27a;background:#33261a;color:#f6d9a8}
+
+/* Modo de desenvolvimento: a página funciona só com a API. */
+.antecipar-main .antecipar-so-api{margin:0;font-size:14px}

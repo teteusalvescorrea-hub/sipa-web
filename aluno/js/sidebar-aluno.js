@@ -2,7 +2,7 @@
 (() => {
     const itens = [
         ['dashboard.html','home'], ['agendamento.html','calendarPlus'],
-        ['minhas-aulas.html','wheel'], ['meu-progresso.html','progress'],
+        ['minhas-aulas.html','wheel'], ['antecipacao.html','antecipar'], ['meu-progresso.html','progress'],
         ['pacotes.html','package'], ['mensagens.html','message'], ['meus-documentos.html','docs'], ['meu-perfil.html','user']
     ];
     const pagina = location.pathname.split('/').pop();
@@ -14,6 +14,8 @@
         // 10/11/2026: os mesmos ícones dos outros perfis; Agendar aula, Minhas aulas (volante) e Meu progresso ganharam os seus.
         calendarPlus:'<path d="M12 21H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5"/><path d="M7 2v6m10-6v6M3 11h18M18 15v6m-3-3h6"/>',
         wheel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 14v7M10 12 3.3 10M14 12l6.7-2"/>',
+        // 14/12/2026 (rodada da agIA, seção 7): Antecipar aulas, com o ícone do "Quero adiantar minhas aulas".
+        antecipar:'<circle cx="12" cy="14" r="7.5"/><path d="M9.5 2.5h5M12 2.5v4M12 14l3.2-3.2M18.6 6.6 20 5.2"/>',
         progress:'<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/><path d="M15 8h5v5"/>',
         lessons:'<path d="M4 3h16v18H4zM8 7h8M8 11h8m-8 4h5"/>',
         chart:'<path d="M4 3v18h17M8 17v-5m5 5V8m5 9V4"/>',
@@ -35,6 +37,8 @@
         if(menu&&!menu.querySelector('a[href="mensagens.html"]')){const a=document.createElement('a');a.href='mensagens.html';a.className='sipa-sidebar-link';const i=document.createElement('span');i.className='sipa-sidebar-icon';a.append(i,document.createTextNode('Mensagens'));menu.insertBefore(a,conta||null);}
         // 09/11/2026: Meus documentos (o que a Recepção anexa para o aluno).
         if(menu&&!menu.querySelector('a[href="meus-documentos.html"]')){const a=document.createElement('a');a.href='meus-documentos.html';a.className='sipa-sidebar-link';const i=document.createElement('span');i.className='sipa-sidebar-icon';a.append(i,document.createTextNode('Meus documentos'));menu.insertBefore(a,conta||null);}
+        // 14/12/2026 (rodada da agIA, seção 7): Antecipar aulas, logo depois de Minhas aulas (a ordem vem de itens).
+        if(menu&&!menu.querySelector('a[href="antecipacao.html"]')){const a=document.createElement('a');a.href='antecipacao.html';a.className='sipa-sidebar-link';const i=document.createElement('span');i.className='sipa-sidebar-icon';const t=document.createElement('span');t.textContent='Antecipar aulas';a.append(i,t);menu.insertBefore(a,conta||null);}
         if(menu&&conta){for(const [rota] of itens.slice(0,-1)){const a=menu.querySelector('a[href="'+rota+'"]');if(a)menu.insertBefore(a,conta);}const perfil=menu.querySelector('a[href="meu-perfil.html"]');if(perfil)menu.append(perfil);}
         for(const [rota,nome] of itens){
             const a=sidebar.querySelector('.sipa-sidebar-menu a[href="'+rota+'"]');if(!a)continue;
