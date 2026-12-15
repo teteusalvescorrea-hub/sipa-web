@@ -96,7 +96,9 @@ test('guarda da tela: modalidade, agIA, convite sem senha, filtros, selos e as a
  const parte=trecho(tela,'// Consultas que alimentam filtros','async function abrirFicha(');
  assert.doesNotMatch(parte,/AgIA/);
  assert.doesNotMatch(parte,/Agendamento bloqueado|'Pediu liberação'/);
- for(const texto of ["'Agendamento habilitado. A agIA avisou o aluno.'","'Validação desfeita.'","'Liberação revogada. A agIA avisou o aluno.'","'Registro interno. A LADV é emitida pelo Detran.'","['modalidade',ROTULO_MODALIDADE],['ladv','LADV']","daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||'')","'Sem modalidade'",'textoAulasDepoisDoVencimento(aulas,r.validadeContrato)'])assert.ok(parte.includes(texto),texto);
+ // 08/12/2026 (junção com a rodada agIA): a marca também pode vir pela constante (MARCA).
+ assert.match(parte,/'Agendamento habilitado\. A (?:agIA|'\+MARCA\+') avisou o aluno\.'/);
+ assert.match(parte,/'Liberação revogada\. A (?:agIA|'\+MARCA\+') avisou o aluno\.'/);for(const texto of ["'Validação desfeita.'","'Registro interno. A LADV é emitida pelo Detran.'","['modalidade',ROTULO_MODALIDADE],['ladv','LADV']","daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||'')","'Sem modalidade'",'textoAulasDepoisDoVencimento(aulas,r.validadeContrato)'])assert.ok(parte.includes(texto),texto);
  // O convite e o habilitado não abrem a senha provisória: ela só sai pelo desfecho.
  assert.equal(tela.match(/mostrarSenhaProvisoria\(/g).length,1);
  assert.match(parte,/const desfecho=desfechoDoCadastro\(criado,nomeCriado\);if\(desfecho\.mensagem\)informar\(desfecho\.mensagem,desfecho\.erro\);if\(desfecho\.senha\)mostrarSenhaProvisoria\(/);

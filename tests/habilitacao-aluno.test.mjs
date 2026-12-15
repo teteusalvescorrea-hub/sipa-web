@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {situacaoExame,resumoExames,situacaoProva,etapasHabilitacao,diaMes} from '../aluno/js/domain/habilitacaoAluno.js';
+import {situacaoExame,resumoExames,situacaoProva,etapasHabilitacao,diaMes,EXAMES_MEDICOS} from '../aluno/js/domain/habilitacaoAluno.js';
 import {LINK_CONTRATAR_AULAS,ROTA_CONTRATAR_AULAS} from '../aluno/js/domain/contatoRecepcao.js';
 
 const hoje='2026-11-04';
@@ -20,10 +20,14 @@ test('exames: aprovado, pendente no lugar de "Não informado", vencido e "Vence 
  assert.equal(situacaoExame(exame('Não se aplica'),hoje).emDia,true);
 });
 
-test('exames: resumo "N de 4 exames em dia" conta aprovados (inclusive vencendo) e não conta vencido nem pendente',()=>{
+// 07/12/2026 (rodada da agIA, B1, #11 e #12): o resumo conta só os exames médicos (oftalmológico e médico); o toxicológico
+// é informativo e a avaliação psicológica é uma etapa à parte.
+test('exames: resumo "N de 2 exames médicos em dia" conta aprovados (inclusive vencendo) e não conta vencido nem pendente',()=>{
  const lista=[exame('Aprovado','2027-01-01','toxicologico'),exame('Aprovado','2026-11-20','oftalmologico'),exame('Vencido','2026-10-01','psicologico'),exame('Não informado','','medico')];
- assert.deepEqual(resumoExames(lista,hoje),{emDia:2,total:4,texto:'2 de 4 exames em dia'});
- assert.equal(resumoExames([],hoje).texto,'0 de 0 exames em dia');
+ assert.deepEqual(resumoExames(lista,hoje),{emDia:1,total:2,texto:'1 de 2 exames médicos em dia'});
+ assert.deepEqual(resumoExames([exame('Aprovado','2027-01-01','oftalmologico'),exame('Não se aplica','','medico'),exame('Não informado','','toxicologico'),exame('Reprovado','','psicologico')],hoje),{emDia:2,total:2,texto:'2 de 2 exames médicos em dia'},'toxicológico e psicológica fora da conta');
+ assert.equal(resumoExames([],hoje).texto,'0 de 0 exames médicos em dia');
+ assert.deepEqual(EXAMES_MEDICOS,['oftalmologico','medico']);
 });
 
 test('provas: aguardando agendamento, agendada com data/hora/local, aprovada e reprovada com a próxima data',()=>{
@@ -45,20 +49,29 @@ test('provas: aguardando agendamento, agendada com data/hora/local, aprovada e r
  assert.equal(diaMes('2026-01-05'),'05/01');assert.equal(diaMes(''),'');
 });
 
-test('etapas: Exames, teórica e prática de cada categoria; a primeira não concluída fica como atual',()=>{
+test('etapas: Exames médicos, Avaliação psicológica, teórica e prática de cada categoria; a primeira não concluída fica como atual',()=>{
  const exames=['toxicologico','oftalmologico','psicologico','medico'].map(tipo=>exame('Aprovado','2027-10-01',tipo));
  const provas=[{tipo:'teorica',nome:'Prova teórica',tentativas:[]},{tipo:'praticaCarro',nome:'Prova prática de carro — Categoria B',tentativas:[]},{tipo:'praticaOnibus',nome:'Prova prática de ônibus — Categoria D',tentativas:[]}];
  let e=etapasHabilitacao({exames,provas},hoje);
- assert.deepEqual(e.map(x=>x.titulo),['Exames médicos','Prova teórica','Prática · Carro B','Prática · Ônibus D']);
- assert.deepEqual(e.map(x=>x.estado),['feito','atual','pendente','pendente']);
- assert.equal(e[0].situacao,'Em dia');assert.equal(e[1].situacao,'Aguardando agendamento');
+ assert.deepEqual(e.map(x=>x.titulo),['Exames médicos','Avaliação psicológica','Prova teórica','Prática · Carro B','Prática · Ônibus D']);
+ assert.deepEqual(e.map(x=>x.tipo),['exames','psicologica','teorica','praticaCarro','praticaOnibus']);
+ assert.deepEqual(e.map(x=>x.estado),['feito','feito','atual','pendente','pendente']);
+ assert.equal(e[0].situacao,'Em dia');assert.equal(e[1].situacao,'Em dia');assert.equal(e[2].situacao,'Aguardando agendamento');
  e=etapasHabilitacao({exames:[...exames.slice(0,3),exame('Não informado')],provas},hoje);
- assert.deepEqual([e[0].estado,e[0].situacao],['atual','2 de 3 em dia']);assert.equal(e[1].estado,'pendente');
+ assert.deepEqual([e[0].estado,e[0].situacao],['atual','1 de 2 em dia']);assert.equal(e[1].estado,'feito');assert.equal(e[2].estado,'pendente');
  // 25/11/2026: o toxicológico pendente não segura os exames (pode ser feito por último) e aparece como aviso.
  e=etapasHabilitacao({exames:[exame('Não informado','','toxicologico'),...exames.slice(1)],provas},hoje);
- assert.deepEqual([e[0].estado,e[0].situacao,e[0].detalhe],['feito','Em dia','O toxicológico pode ser feito depois.']);assert.equal(e[1].estado,'atual');
+ assert.deepEqual([e[0].estado,e[0].situacao,e[0].detalhe],['feito','Em dia','O toxicológico pode ser feito depois.']);assert.equal(e[2].estado,'atual');
  e=etapasHabilitacao({exames:[...exames.slice(0,3),exame('Vencido','2026-01-01')],provas},hoje);
  assert.equal(e[0].estado,'falhou');
+ // 07/12/2026 (rodada da agIA, B1): a avaliação psicológica não segura nem derruba a etapa dos exames médicos; tem a sua.
+ e=etapasHabilitacao({exames:[exames[0],exames[1],exame('Vencido','2026-01-01','psicologico'),exames[3]],provas},hoje);
+ assert.deepEqual(e.slice(0,2).map(x=>[x.tipo,x.estado,x.situacao]),[['exames','feito','Em dia'],['psicologica','falhou','Vencido']]);
+ e=etapasHabilitacao({exames:[exames[0],exames[1],exame('Não informado','','psicologico'),exames[3]],provas},hoje);
+ assert.deepEqual(e.slice(0,3).map(x=>[x.estado,x.situacao]),[['feito','Em dia'],['atual','Pendente'],['pendente','Aguardando agendamento']]);
+ e=etapasHabilitacao({exames:[exames[0],exames[1],exame('Reprovado','','psicologico'),exames[3]],provas},hoje);
+ assert.deepEqual([e[1].estado,e[1].situacao],['falhou','Reprovado']);
+ assert.deepEqual(etapasHabilitacao({exames:[exames[1],exames[3]],provas},hoje).map(x=>x.tipo).slice(0,2),['exames','teorica'],'sem a avaliação psicológica no acompanhamento, sem a etapa');
  assert.deepEqual(etapasHabilitacao({exames:[],provas:[{tipo:'praticaMoto',tentativas:[]}]},hoje).map(x=>x.titulo),['Exames médicos','Prática · Moto A']);
  assert.deepEqual(etapasHabilitacao(null,hoje).map(x=>x.tipo),['exames']);
 });

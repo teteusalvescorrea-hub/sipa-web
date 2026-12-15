@@ -5,6 +5,7 @@
 import {dataDe} from '../components/chatWhats.js';
 import {nomeUnidadeInstitucional} from './catalogoUnidades.js';
 import {formatarTelefone} from './formatacao.js';
+import {MARCA} from './marca.js';
 
 const porData=(a,b)=>(dataDe(b.ultimaEm)||0)-(dataDe(a.ultimaEm)||0);
 // 10/11/2026: o grupo geral da autoescola (equipe de todas as unidades e instrutores) fica fixo no topo da lista.
@@ -179,8 +180,9 @@ export function fonteAluno(servico,{unidade=''}={}){
   async mensagens(item){
    if(item.tipo==='pessoa')return (await servico.chatConversa(item.id)).map(interna);
    // 18/11/2026 (pedido do usuário): a mensagem automática sobre uma aula (a "Mensagem da diretoria") leva ao
-   // reagendamento dela em Minhas aulas.
-   return (await servico.mensagensConversa(item.id)).map(m=>({id:m.id,em:m.em,autor:m.remetente,texto:m.texto,minha:!m.daEquipe,lida:m.lida,
+   // reagendamento dela em Minhas aulas. 07/12/2026 (rodada da agIA, I1): só ela leva a aula e é automática, então o
+   // aluno a vê em nome da agIA (e não da "Diretoria"); a mensagem digitada pela equipe continua com o setor.
+   return (await servico.mensagensConversa(item.id)).map(m=>({id:m.id,em:m.em,autor:m.daEquipe&&m.agendamentoId?MARCA:m.remetente,texto:m.texto,minha:!m.daEquipe,lida:m.lida,
     link:m.daEquipe&&m.agendamentoId?linkReagendar(m.agendamentoId):null}));
   },
   async enviar(item,texto){

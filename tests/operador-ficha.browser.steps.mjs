@@ -9,7 +9,11 @@ export async function validarFicha({evaluate,waitFor,check,send,screenshot}){
  await check("!document.querySelector('[data-op-tentativa]')&&!document.querySelector('.op-tentativas-anteriores')&&![...document.querySelectorAll('[data-op-ficha] h4')].some(h=>h.textContent==='Provas agendadas')",'Exames sem listagem de provas agendadas ou tentativas anteriores');
  await check("document.querySelectorAll('[data-op-exames-ficha] select').length===4&&document.querySelectorAll('[data-op-prova]').length===3&&!document.querySelector('[data-op-exames-ficha] [name=teorica]')",'Quatro exames e teoria unica em provas');
  await check("[...document.querySelectorAll('[data-op-prova] select')].every(s=>JSON.stringify([...s.options].map(o=>o.value))===JSON.stringify(['Não solicitado','Solicitado','Agendado','Aprovado','Reprovado','Cancelado']))",'Somente as seis situacoes autorizadas nos seletores');
- await evaluate("var f=document.querySelector('[data-op-exames-ficha]');for(const s of f.querySelectorAll('select'))s.value=s.name==='medico'?'Reprovado':'Aprovado';f.requestSubmit()");
+ // 07/12/2026 (rodada da agIA, B1): "Exames médicos" e "Avaliação psicológica" em dois blocos, cada um com o seu botão.
+ await check("JSON.stringify([...document.querySelectorAll('[data-op-exames-ficha]')].map(f=>[f.dataset.opExamesFicha,f.querySelectorAll('select').length,f.querySelector('button[type=submit]').textContent]))===JSON.stringify([['exames',3,'Salvar exames médicos'],['psicologica',1,'Salvar avaliação psicológica']])",'Exames médicos e Avaliação psicológica separados');
+ await evaluate("var f=document.querySelector('[data-op-exames-ficha=exames]');for(const s of f.querySelectorAll('select'))s.value=s.name==='medico'?'Reprovado':'Aprovado';f.requestSubmit()");
+ await waitFor(()=>evaluate("Object.keys(JSON.parse(localStorage.getItem('sipa.operador.demo.v2')).alunos[0].examesAdministrativos||{}).length===3"),'Exames médicos persistidos');await livre();
+ await aba(1);await evaluate("var f=document.querySelector('[data-op-exames-ficha=psicologica]');f.elements.psicologico.value='Aprovado';f.requestSubmit()");
  await waitFor(()=>evaluate("Object.keys(JSON.parse(localStorage.getItem('sipa.operador.demo.v2')).alunos[0].examesAdministrativos||{}).length===4"),'Exames persistidos');await livre();
  async function salvar(tipo,status,dia=''){
   await aba(1);

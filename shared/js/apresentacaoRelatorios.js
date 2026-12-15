@@ -8,8 +8,10 @@ export function dataRelatorio(valor){
 }
 // 06/12/2026: + os totais da ocupação por hora (aulas, frota e capacidade com instrutor).
 // 06/12/2026 (junção com o Matheus): + os totais do relatório de frequência (remuneráveis, A.T. e faltas abonadas).
+// 07/12/2026 (rodada da agIA, 4.2): + o total de aulas, que o PDF e o Excel mostravam pela chave ("aulas").
+// 07/12/2026 (rodada da agIA, decisão #5): a reposição de aula por atestado com o selo "REP".
 // 07/12/2026 (Adriano 7.7): + os totais da lista de pendências dos alunos (pendências e alunos distintos).
-export const ROTULOS_RESUMO={excecoes:'Operações excepcionais',agendadas:'Aulas agendadas',realizadas:'Aulas realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Aulas canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução',aulasQueOcupam:'Aulas que ocupam o veículo',frotaOperacional:'Frota operacional (veículo × hora)',capacidadeInstrutor:'Capacidade com instrutor',remuneraveis:'Aulas remuneráveis',reposicoesDeAtestado:'Reposições de atestado (A.T.)',faltasAbonadas:'Faltas com atestado aprovado',pendencias:'Pendências',alunos:'Alunos'};
+export const ROTULOS_RESUMO={aulas:'Total de aulas',excecoes:'Operações excepcionais',agendadas:'Aulas agendadas',realizadas:'Aulas realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Aulas canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução',aulasQueOcupam:'Aulas que ocupam o veículo',frotaOperacional:'Frota operacional (veículo × hora)',capacidadeInstrutor:'Capacidade com instrutor',remuneraveis:'Aulas remuneráveis',reposicoesDeAtestado:'Reposições de aula por atestado (REP)',faltasAbonadas:'Faltas com atestado aprovado',pendencias:'Pendências',alunos:'Alunos'};
 // 06/12/2026 (ocupação por hora): coluna com "(%)" no fim guarda a taxa em número; aparece com vírgula e "%" ("—" sem frota).
 const TAXA_COLUNA=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
 export const colunaDeTaxa=c=>/\(%\)$/.test(String(c??''));
@@ -35,6 +37,12 @@ export function ordenarRelatorio(r,{coluna=null,direcao=1}={}){
 export function metadadosRelatorio(form,titulo,unidadePadrao){
  const selecionado=n=>{const e=form.elements[n];return e?.selectedOptions?.[0]?.textContent||e?.value||'';};
  // 07/12/2026 (Adriano 7.2): o filtro do contrato sai como "Modalidade de ingresso".
- const filtros=[['categoria','Categoria'],['alunoId','Aluno'],['tipoCnh','Modalidade de ingresso'],['instrutorId','Instrutor'],['veiculoId','Veículo'],['statusVeiculo','Situação do veículo'],['horaInicio','Horário inicial'],['horaFim','Horário final'],['status','Situação']].filter(([n])=>form.elements[n]?.value).map(([n,l])=>[l,selecionado(n)]);
+ const filtros=[['categoria','Categoria'],['tipoAula','Tipo da aula'],['alunoId','Aluno'],['tipoCnh','Modalidade de ingresso'],['instrutorId','Instrutor'],['veiculoId','Veículo'],['statusVeiculo','Situação do veículo'],['horaInicio','Horário inicial'],['horaFim','Horário final'],['status','Situação']].filter(([n])=>form.elements[n]?.value).map(([n,l])=>[l,selecionado(n)]);
  return {titulo,unidade:form.elements.unidade.value?selecionado('unidade'):unidadePadrao,filtros};
+}
+// 07/12/2026 (rodada da agIA, 4.2): o filtro "Tipo da aula" da agenda geral e dos relatórios, logo depois de "Categoria"
+// (sem ela, no fim). As opções ([valor, nome]) vêm de quem chama, montadas com tiposAula.js.
+export function comFiltroTipoAula(campos,opcoes){
+ const filtro=['tipoAula','Tipo da aula','select','',[['','Todos'],...opcoes.map(([valor,nome])=>[String(valor),nome])]],i=campos.findIndex(([id])=>id==='categoria');
+ return i<0?[...campos,filtro]:[...campos.slice(0,i+1),filtro,...campos.slice(i+1)];
 }

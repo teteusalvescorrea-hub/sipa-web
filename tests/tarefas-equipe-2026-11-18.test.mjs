@@ -5,14 +5,14 @@ import fs from 'node:fs';
 const ler=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 globalThis.window??={location:{hostname:'localhost',href:'http://localhost/nivel-3-master/html/master.html'}};
 
-// Tarefa 8: o instrutor não vê mais as próprias avaliações (só Gerência e Master; a API responde 403).
-test('tarefa 8: o painel e o serviço do instrutor não pedem mais as avaliações',()=>{
- assert.equal(fs.existsSync(new URL('../instrutor/js/avaliacoesInstrutor.js',import.meta.url)),false);
- const painel=ler('instrutor/js/painel.js'),servico=ler('instrutor/js/services/instrutorIntegrado.js');
- assert.doesNotMatch(painel,/avaliacoesInstrutor|cartaoAvaliacoes|minhasAvaliacoes/);
- assert.doesNotMatch(servico,/motoristas\/me\/avaliacoes|minhasAvaliacoes/);
- assert.match(painel,/cartao\('Aulas por semana'/);
- // A Gerência e o Master continuam vendo (nível 2 ou mais).
+// Tarefa 8 (18/11): o instrutor deixou de ver as próprias avaliações. Rodada da agIA (#25 b): elas voltam, por ciclo
+// fechado e sem o nome do aluno, abaixo de "Aulas por semana" (que fica). A Gerência e o Master continuam vendo (nível 2
+// ou mais). O quadro em si é testado em avaliacoes-ciclo.test.mjs.
+test('tarefa 8 revista pela #25 b: o painel do instrutor monta as avaliações por ciclo e mantém "Aulas por semana"',()=>{
+ assert.equal(fs.existsSync(new URL('../instrutor/js/avaliacoesInstrutor.js',import.meta.url)),true);
+ const painel=ler('instrutor/js/painel.js');
+ assert.match(painel,/import \{cartaoAvaliacoes\} from '\.\/avaliacoesInstrutor\.js'/);
+ assert.match(painel,/cartao\('Aulas por semana'[^\n]*\n\s*graficos\.append\(cartaoAvaliacoes\(servico\)\)/);
  assert.match(ler('nivel-1-operador/js/components/unidadeOperador.js'),/verAvaliacoes=identidade\.nivel>=2/);
 });
 

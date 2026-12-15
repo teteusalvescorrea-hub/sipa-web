@@ -3,12 +3,16 @@
 // Recepção vê o pedido em Antecipação de aulas e entra em contato quando tiver horário mais cedo. Depois de enviado (e ao
 // voltar à tela, enquanto o pedido estiver aberto), o botão fica "✓ Pedido de antecipação enviado"; com o "Contato feito"
 // da Recepção, ele volta ao normal.
+// 07/12/2026 (rodada da agIA, decisão #24 a): os textos falam em nome da agIA (MARCA) e não prometem aviso quando abrir
+// um horário; o aviso só sai quando a aula é antecipada.
+import {MARCA} from '../../../shared/js/marca.js';
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!==undefined)n.textContent=texto;if(classe)n.className=classe;return n;};
 const ICONE='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7.5"/><path d="M9.5 2.5h5M12 2.5v4M12 14l3.2-3.2M18.6 6.6 20 5.2"/></svg>';
 const quando=iso=>{const s=String(iso||'');return s?s.slice(8,10)+'/'+s.slice(5,7)+' às '+s.slice(11,16):'';};
 const ICONE_OK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const ROTULO='Quero adiantar minhas aulas',ROTULO_ENVIADO='Pedido de antecipação enviado';
-const JA_ENVIADO=pedidoEm=>({titulo:'Seu pedido já está com a AgIA',texto:'Você pediu para adiantar suas aulas em '+quando(pedidoEm)+'. A AgIA já está com o pedido e avisa você quando houver um horário mais cedo.'});
+const USA_DISPONIBILIDADE='A '+MARCA+' utiliza sua disponibilidade para identificar oportunidades de antecipar suas aulas.';
+const JA_ENVIADO=pedidoEm=>({titulo:'Seu pedido já está com a '+MARCA,texto:'Você pediu para adiantar suas aulas em '+quando(pedidoEm)+'. '+USA_DISPONIBILIDADE});
 
 // O botão no estado "enviado" (verde, com o visto) ou de volta ao normal.
 function mostrarEstado(botao,pedidoEm){
@@ -17,7 +21,7 @@ function mostrarEstado(botao,pedidoEm){
  if(enviado)botao.dataset.pedidoEm=pedidoEm;else delete botao.dataset.pedidoEm;
  botao.querySelector('i').innerHTML=enviado?ICONE_OK:ICONE;
  botao.querySelector('span').textContent=enviado?ROTULO_ENVIADO:ROTULO;
- botao.title=enviado?'Enviado em '+quando(pedidoEm)+'. A AgIA avisa você quando houver um horário mais cedo.':'';
+ botao.title=enviado?'Enviado em '+quando(pedidoEm)+'.':'';
  botao.setAttribute('aria-label',enviado?ROTULO_ENVIADO+' em '+quando(pedidoEm):ROTULO);
 }
 
@@ -54,7 +58,7 @@ function escolherDisponibilidade(botao,{alterar=false}={}){
  const cabecalho=el('header');cabecalho.innerHTML=ICONE;
  const h=el('h2',alterar?'Alterar dias e horários':'Quando você pode fazer aula?');h.id='lesson-adiantar-title';h.tabIndex=-1;cabecalho.append(h);
  const corpo=el('div',undefined,'lesson-adiantar-form');
- corpo.append(el('p','Marque os dias e os horários em que você tem disponibilidade. A AgIA usa essas informações para oferecer horários e antecipar suas aulas sempre que abrir uma vaga.','lesson-adiantar-intro'));
+ corpo.append(el('p','Marque os dias e os horários em que você tem disponibilidade. '+USA_DISPONIBILIDADE,'lesson-adiantar-intro'));
  const chip=(texto,ativo,aoMudar,titulo)=>{const b=el('button',texto,'lesson-adiantar-chip');b.type='button';b.setAttribute('aria-pressed',String(ativo));if(titulo)b.setAttribute('aria-label',titulo);
   b.onclick=()=>{const v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',String(v));aoMudar(v);validar();};return b;};
  const grupo=(titulo,...filhos)=>{const s=el('fieldset',undefined,'lesson-adiantar-grupo');s.append(el('legend',titulo),...filhos);return s;};
@@ -92,7 +96,7 @@ async function enviarPedido(botao,disponibilidade,alterar){
   const r=await api.Post('alunos/me/pedido-adiantamento',disponibilidade);
   guardarDisponibilidade(botao,r);mostrarEstado(botao,r?.pedidoEm||new Date().toISOString());
   const resumo=resumoDisponibilidade(r?.diasDaSemana||disponibilidade.diasDaSemana,r?.horarios||disponibilidade.horarios);
-  confirmacao(botao,{titulo:alterar?'Dias e horários atualizados':'Pedido enviado à AgIA',texto:(alterar?'A AgIA já considera os novos dias e horários':'A AgIA recebeu seu pedido para adiantar as aulas e avisa você quando houver um horário mais cedo')+(resumo?'. Você pode: '+resumo+'.':'.')});
+  confirmacao(botao,{titulo:alterar?'Dias e horários atualizados':'Pedido enviado à '+MARCA,texto:(alterar?'A '+MARCA+' já considera os novos dias e horários':'A '+MARCA+' recebeu seu pedido para adiantar as aulas')+(resumo?'. Você pode: '+resumo+'.':'.')});
  }catch(e){if(!alterar)mostrarEstado(botao,null);else mostrarEstado(botao,botao.dataset.pedidoEm);confirmacao(botao,{titulo:'Não foi possível enviar',texto:e?.message||'Tente de novo em instantes ou fale com a equipe em Mensagens.',erro:true});}
  finally{delete botao.dataset.enviando;botao.removeAttribute('aria-busy');}
 }

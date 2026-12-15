@@ -186,6 +186,9 @@ html[data-theme=dark] .operador-page .op-unidade :is(.op-prova-form,[data-op-aca
 @media(max-width:760px){.op-acompanhamento[data-op-exames-ficha]{grid-template-columns:1fr}}
 /* Autorizações (LADV e liberação): um bloco por autorização, com os quatro campos lado a lado. */
 .op-acompanhamento[data-op-exames-ficha]+h4{margin:22px 0 0}
+/* 08/12/2026 (rodada da agIA, B2): o bloco do curso teórico ("Processo de formação") entre os exames e as autorizações, com o mesmo respiro. */
+.op-acompanhamento[data-op-curso-teorico]{margin-top:22px}
+.op-acompanhamento[data-op-curso-teorico]+h4{margin:22px 0 0}
 .op-acompanhamento[data-op-autorizacao]{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;align-items:end;margin-top:10px;padding:14px 16px;border:1px solid var(--op-line);border-radius:10px;background:var(--op-soft)}
 .op-acompanhamento[data-op-autorizacao]>h4{grid-column:1/-1;margin:0}
 .op-unidade .op-dialog .op-acompanhamento[data-op-autorizacao]>label{display:grid;gap:6px;margin:0;min-width:0}
@@ -454,6 +457,11 @@ html[data-theme=dark] .op-ficha-validado.ok{color:#8fe0ad}
 html[data-theme=dark] .op-ficha-validado:not(.ok){color:#f3c46b}
 html[data-theme=dark] .op-ficha-validado small{color:#a9bccd}
 html[data-theme=dark] .operador-page .op-badge.op-aluno-pendencias{background:#3d3016;border-color:#6b5525;color:#f3d38b}
+/* 07/12/2026 (rodada da agIA, B1): o selo da Etapa na lista de alunos com contraste de 7:1 no tema claro (era 4,34:1);
+   no escuro, 9,8:1. E o espaço entre os blocos "Exames médicos" e "Avaliação psicológica" da ficha. */
+.op-aluno-etapa>.op-badge:first-child{color:#3d5266}
+html[data-theme=dark] .operador-page .op-aluno-etapa>.op-badge:first-child{background:#20364d;color:#d6e7f6}
+.op-acompanhamento[data-op-exames-ficha]+.op-acompanhamento[data-op-exames-ficha]{margin-top:22px}
 /* 07/12/2026 (Adriano 6.1, 7.2 e 7.6): os selos do status do agendamento (Não elegível, Pendente, Pedido, Liberado), da LADV e
    da modalidade na lista e na ficha; o bloco da LADV no cadastro; as ações do contrato quebram linha no celular. */
 .op-badge.op-selo-ok{background:#e6f1ed;color:#326750;border-color:#bfd7cd}

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Recepção | AgIA</title>
+    <title>Recepção | agIA</title>
 <!-- precarga:inicio (gerado por dev/modulepreload.mjs) -->
 <script type="module" async>import {preCarregarEquipe} from '../../shared/js/preCargaEquipe.js';preCarregarEquipe();</script>
 <link rel="modulepreload" href="../../shared/js/config-api.js">
@@ -47,11 +47,13 @@
 <link rel="modulepreload" href="../js/exames.js">
 <link rel="modulepreload" href="../../aluno/js/domain/dominioAluno.js">
 <link rel="modulepreload" href="../../aluno/js/domain/creditosRecepcao.js">
+<link rel="modulepreload" href="../../shared/js/marca.js">
 <link rel="modulepreload" href="../../shared/js/elegibilidadeAluno.js">
 <link rel="modulepreload" href="../js/dominioOperador.js">
 <link rel="modulepreload" href="../js/solicitacoesOperador.js">
 <link rel="modulepreload" href="../js/fichaOperador.js">
 <link rel="modulepreload" href="../js/servicoOperador.js">
+<link rel="modulepreload" href="../../shared/js/tiposAula.js">
 <link rel="modulepreload" href="../../shared/js/relatoriosAdministrativos.js">
 <link rel="modulepreload" href="../../shared/js/administracao.js">
 <link rel="modulepreload" href="../../aluno/js/domain/primeiraAula.js">
@@ -94,10 +96,10 @@
 <link rel="modulepreload" href="../../shared/components/menuAcoes.js">
 <link rel="modulepreload" href="../js/consultasOperador.js">
 <link rel="modulepreload" href="../../aluno/js/components/solicitacaoMedica.js">
-<link rel="modulepreload" href="../../shared/js/tiposAula.js">
 <link rel="modulepreload" href="../js/components/aulaOperador.js">
 <link rel="modulepreload" href="../../shared/components/selectComBusca.js">
 <link rel="modulepreload" href="../js/components/agendaOperador.js">
+<link rel="modulepreload" href="../js/components/alterarTipoAula.js">
 <link rel="modulepreload" href="../js/components/atestadosAluno.js">
 <link rel="modulepreload" href="../../shared/js/pendenciasAlunos.js">
 <link rel="modulepreload" href="../js/components/pendenciasAlunos.js">
@@ -130,7 +132,7 @@
     <!-- Fail closed: o contrato atual não identifica operador nem unidade.
          O template não é montado para nenhum dos perfis existentes. -->
     <main id="operador-acesso" class="op-access">
-        <a class="op-access-brand" href="../../index.html" aria-label="AgIA, início">AgIA<span>GESTÃO INTELIGENTE DE AGENDA</span></a>
+        <a class="op-access-brand" href="../../index.html" aria-label="agIA, início">agIA<span>GESTÃO INTELIGENTE DE AGENDA</span></a>
         <section class="op-access-card" aria-labelledby="acesso-titulo">
             <span class="op-icon op-icon-large"><svg aria-hidden="true"><use href="#op-lock"/></svg></span>
             <p class="op-eyebrow">OPERADOR DE CFC · NÍVEL 1</p>
@@ -151,7 +153,7 @@
         <aside class="sipa-sidebar op-sidebar" aria-label="Menu do operador">
             <a href="./operador-cfc.html" class="sipa-sidebar-logo">
                 <div class="sipa-sidebar-logo-symbol"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M44 5h11L31 64H13Z" fill="currentColor" stroke="none"/><path d="M55 5l37 90H75L49 30Z" fill="#1fb6e8" stroke="none"/><path d="M6 95C14 72 34 56 70 50l1 8C42 63 26 76 22 95Z" fill="currentColor" stroke="none"/><path d="M15 91C22 76 36 65 60 58" fill="none" stroke="#1fb6e8" stroke-width="2.6" stroke-dasharray="6 5" stroke-linecap="round"/><path d="M40 71l10 11L86 38" fill="none" stroke="#1fb6e8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-                <div class="sipa-sidebar-logo-text"><strong>Ag<em style="color:#1fb6e8;font-style:normal">IA</em></strong><span>GESTÃO INTELIGENTE<br>DE AGENDA</span></div>
+                <div class="sipa-sidebar-logo-text"><strong>ag<em style="color:#1fb6e8;font-style:normal">IA</em></strong><span>GESTÃO INTELIGENTE<br>DE AGENDA</span></div>
             </a>
             <div class="op-operator-label"><span class="op-avatar">CFC</span><div><strong>Operador de CFC</strong><small>Nível 1 · Atendimento</small></div></div>
             <nav class="sipa-sidebar-menu" aria-label="Atendimento da unidade">
@@ -229,7 +231,7 @@
             <section data-op-panel="cadastro" aria-label="Cadastrar aluno" hidden></section>
             <section data-op-panel="instrutores" aria-label="Instrutores" hidden></section>
             <section data-op-panel="perfil" aria-label="Meu perfil" hidden></section>
-            <footer class="op-footer"><span>AgIA · Atendimento da unidade</span><span>Operador de CFC — nível 1</span></footer>
+            <footer class="op-footer"><span>agIA · Atendimento da unidade</span><span>Operador de CFC — nível 1</span></footer>
         </main>
 
         <dialog class="op-dialog" data-op-dialog aria-labelledby="cadastro-titulo" aria-describedby="cadastro-pendente">

@@ -1,6 +1,9 @@
 // Acompanhamento administrativo. Ausência, pendência ou resultado destes campos
 // não condicionam a consulta/reserva de horários. Não representa consulta ao DETRAN.
-export const ETAPAS = Object.freeze({medico:'Exame médico',psicologico:'Avaliação psicológica',teorica:'Prova teórica',pratica:'Liberação para aulas práticas',ladv:'LADV'});
+// 08/12/2026 (rodada da agIA, B2): sai a 'pratica' (a liberação para agendar é o status único; a API recusa a chave).
+export const ETAPAS = Object.freeze({medico:'Exame médico',psicologico:'Avaliação psicológica',teorica:'Prova teórica',ladv:'LADV'});
+// 08/12/2026 (rodada da agIA, B2, #10): etapas informativas (o curso teórico), fora de pendenciasAgendamento e do "Verificado".
+export const ETAPAS_INFORMATIVAS = Object.freeze({curso_teorico:'Curso teórico'});
 
 export function etapaParaAgendamento(aluno,tipo){
  if(['medico','psicologico'].includes(tipo)){

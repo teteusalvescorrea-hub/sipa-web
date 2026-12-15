@@ -30,7 +30,7 @@ test('xlsx do relatório de cancelamentos: pacote completo, cabeçalho, todas as
  const e={alunos:[{id:'s',nome:'Aluno Teste'}],recursos:[{id:'i',nome:'Instrutor'},{id:'v',nome:'Veículo'}],responsaveis:[{id:'g',nome:'Gerente'}],aulas:Array.from({length:60},(_,i)=>aula(i,2))};
  const r=gerarRelatorio(e,op,{tipo:'cancelamentos',inicio:'2026-10-19',fim:'2026-10-28'});assert.equal(r.linhas.length,60);
  const {bytes,nome,tipo}=criarExcelRelatorio(r,{titulo:'Cancelamentos',unidade:'Centro de Vila Velha',filtros:[['Categoria','Carro']]},new Date('2026-11-04T15:00:00Z'));
- assert.equal(nome,'AgIA_Relatorio_Cancelamentos_19-10-2026_a_28-10-2026.xlsx');assert.equal(tipo,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ assert.equal(nome,'agIA_Relatorio_Cancelamentos_19-10-2026_a_28-10-2026.xlsx');assert.equal(tipo,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
  const z=abrirZip(bytes);
  assert.deepEqual(Object.keys(z).sort(),['[Content_Types].xml','_rels/.rels','docProps/core.xml','xl/_rels/workbook.xml.rels','xl/styles.xml','xl/workbook.xml','xl/worksheets/sheet1.xml']);
  assert.match(z['[Content_Types].xml'],/PartName="\/xl\/worksheets\/sheet1.xml" ContentType="application\/vnd.openxmlformats-officedocument.spreadsheetml.worksheet\+xml"/);
@@ -38,7 +38,7 @@ test('xlsx do relatório de cancelamentos: pacote completo, cabeçalho, todas as
  assert.match(z['xl/workbook.xml'],/<sheet name="Relatório" sheetId="1" r:id="rId1"\/>/);
  assert.match(z['xl/styles.xml'],/formatCode="dd\/mm\/yyyy"/);assert.match(z['xl/styles.xml'],/formatCode="dd\/mm\/yyyy hh:mm"/);assert.match(z['xl/styles.xml'],/<cellXfs count="9">/);
  const s=z['xl/worksheets/sheet1.xml'];
- for(const t of ['AgIA - Gestão Inteligente de Agenda','Relatório de Cancelamentos','Unidade: Centro de Vila Velha','Período: 19/10/2026 a 28/10/2026','Filtros da consulta','Resumo do período','Chuva &amp; frio &lt;forte&gt;'])assert.ok(s.includes(t),t);
+ for(const t of ['agIA - Gestão Inteligente de Agenda','Relatório de Cancelamentos','Unidade: Centro de Vila Velha','Período: 19/10/2026 a 28/10/2026','Filtros da consulta','Resumo do período','Chuva &amp; frio &lt;forte&gt;'])assert.ok(s.includes(t),t);
  assert.ok(!s.includes('<forte>'));
  const cab=celulas(s,10);assert.deepEqual(cab.map(c=>c.t),r.colunas);assert.ok(cab.every(c=>c.s===ESTILO.cabecalho));
  const linhas=s.match(/<row /g).length,primeira=celulas(s,11);
@@ -50,7 +50,8 @@ test('xlsx do relatório de cancelamentos: pacote completo, cabeçalho, todas as
 });
 test('xlsx de agrupamentos grava quantidades como número; relatório vazio mantém o aviso',()=>{
  const e={alunos:[],recursos:[],aulas:[aula(0,5),aula(1,6),aula(5,5)]},r=gerarRelatorio(e,op,{tipo:'dias',inicio:'2026-10-19',fim:'2026-10-28'}),s=abrirZip(criarExcelRelatorio(r,{titulo:'Distribuição por dia'}).bytes)['xl/worksheets/sheet1.xml'];
- const l=celulas(s,8);assert.equal(l[0].s,ESTILO.data);assert.equal(l[0].v,'46314');assert.deepEqual(l.slice(1).map(c=>[c.s,c.v]),[[7,'2'],[7,'0'],[7,'2'],[7,'2'],[7,'0'],[7,'0']]);
+ // 07/12/2026 (rodada da agIA, 4.2): + as 6 contagens por tipo da aula, também como número (as aulas daqui não têm tipo).
+ const l=celulas(s,8);assert.equal(l[0].s,ESTILO.data);assert.equal(l[0].v,'46314');assert.deepEqual(l.slice(1).map(c=>[c.s,c.v]),[[7,'2'],[7,'0'],[7,'2'],[7,'2'],[7,'0'],[7,'0'],...Array(6).fill([7,'0'])]);
  const vazio=abrirZip(criarExcelRelatorio({...r,linhas:[]},{}).bytes)['xl/worksheets/sheet1.xml'];assert.ok(vazio.includes('Nenhum registro encontrado para os filtros selecionados.'));
  // Observação e aviso de vazio transbordam: não deixam a coluna A na largura máxima.
  const larguraA=x=>Number(x.match(/<col min="1" max="1" width="([0-9]+)"/)[1]);assert.ok(larguraA(s)<30,'coluna A '+larguraA(s));assert.ok(larguraA(vazio)<30,'coluna A vazia '+larguraA(vazio));

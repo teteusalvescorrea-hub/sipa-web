@@ -2,6 +2,7 @@
 // o crédito); a Recepção pede a substituição à Gerência e marca a falta com ônus (o horário fica livre).
 import {el,botao,campo,select,modal} from './uiOperador.js';
 import {formatarData} from '../../../shared/js/calendario.js';
+import {MARCA} from '../../../shared/js/marca.js';
 
 const CREDITOS=[['devolvido','Devolver o crédito ao aluno'],['retido','Reter o crédito']];
 
@@ -27,11 +28,11 @@ export function acoesDeCancelamento(raiz,servico,aula,estado,{executar,aoConclui
  if(nivel===1&&servico.solicitarSubstituicao){
   const c=botao('Solicitar cancelamento',()=>{const motivo=motivoCampo();
    dialogo(raiz,'Solicitar cancelamento à Gerência · '+quando,[['Motivo',motivo]],
-    async()=>{await servico.solicitarSubstituicao(aula.id,{novoAlunoId:'',motivo:motivo.value});await executar(async()=>{},'A AgIA enviou o pedido de cancelamento à Gerência.',aoConcluir);});});
+    async()=>{await servico.solicitarSubstituicao(aula.id,{novoAlunoId:'',motivo:motivo.value});await executar(async()=>{},'A '+MARCA+' enviou o pedido de cancelamento à Gerência.',aoConcluir);});});
   c.dataset.opSolicitarCancelamento='';botoes.push(c);
   const b=botao('Solicitar substituição',()=>{const novo=select(alunos(estado,aula,'Selecione o aluno substituto')),motivo=motivoCampo();novo.required=true;novo.dataset.opNovoAluno='';
    dialogo(raiz,'Solicitar substituição à Gerência · '+quando,[['Aluno substituto',novo],['Motivo',motivo]],
-    async()=>{await servico.solicitarSubstituicao(aula.id,{novoAlunoId:novo.value,motivo:motivo.value});await executar(async()=>{},'A AgIA enviou a solicitação à Gerência.',aoConcluir);});});
+    async()=>{await servico.solicitarSubstituicao(aula.id,{novoAlunoId:novo.value,motivo:motivo.value});await executar(async()=>{},'A '+MARCA+' enviou a solicitação à Gerência.',aoConcluir);});});
   b.dataset.opSolicitarSubstituicao='';botoes.push(b);
  }
  if(servico.faltaComOnus){

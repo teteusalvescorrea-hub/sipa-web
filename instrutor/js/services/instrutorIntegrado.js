@@ -128,7 +128,8 @@ export function criarServicoInstrutor(){
  const provas=async({de,ate}={})=>{const q=new URLSearchParams();if(de)q.set('de',de);if(ate)q.set('ate',ate);const s=q.toString();try{return (await api.Get('motoristas/me/provas'+(s?'?'+s:'')))||[];}catch(e){throw comoErro(e);}};
  // 24/11/2026: o resultado da prova (3 aprovado, 4 reprovado, 6 faltou).
  const registrarResultadoProva=async(tentativaId,statusProvaId)=>{try{return await api.Post('motoristas/me/provas/'+tentativaId+'/resultado',{statusProvaId});}catch(e){throw comoErro(e);}};
- // 18/11/2026 (tarefa 8): o instrutor não vê mais as próprias avaliações (só Gerência e Master; a API responde 403).
- // 06/12/2026 (junção com o Matheus): vale a tarefa 8; o quadro quinzenal do Matheus (24/11) fica de fora até o João decidir.
- return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,registrarResultadoProva,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
+ // Rodada da agIA (#25 b): as avaliações que os alunos deram ao instrutor voltam (a tarefa 8 tinha tirado), até o último
+ // ciclo fechado e sem identificar o aluno; um quadro por autoescola (Quadros).
+ const minhasAvaliacoes=async()=>{try{return await api.Get('motoristas/me/avaliacoes');}catch(e){throw comoErro(e);}};
+ return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,registrarResultadoProva,minhasAvaliacoes,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
 }

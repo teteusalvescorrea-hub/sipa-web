@@ -41,7 +41,9 @@ test('quantidades contratadas independentes: A, B e AB; obrigatoriedade e catego
  for(const chave of ['quantidadeCarro','quantidadeMoto'])for(const valor of ['',0,-1,1.5,'texto','1e2','Infinity','9007199254740992']){
   assert.throws(()=>r.cadastrarAluno(e,identidade(),{...base,[chave]:valor},'invalido',agora),/quantidade/);
  }
- for(const chave of ['nome','cpf','nascimento','telefone','email','categoria','unidadeCarro','observacoes']){
+ // 07/12/2026 (rodada da agIA, B1, #23): o e-mail do aluno é opcional; vazio não dá erro (inválido continua dando).
+ assert.equal(r.validarCadastroAluno({...base,email:''},identidade(),e.alunos,agora).email,undefined);
+ for(const chave of ['nome','cpf','nascimento','telefone','categoria','unidadeCarro','observacoes']){
   const erros=r.validarCadastroAluno({...base,[chave]:''},identidade(),e.alunos,agora);assert.ok(erros[chave],chave);
  }
  assert.ok(r.validarCadastroAluno({...base,observacoes:'   '},identidade(),[],agora).observacoes);

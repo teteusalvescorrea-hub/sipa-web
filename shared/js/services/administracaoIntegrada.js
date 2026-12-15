@@ -31,7 +31,9 @@ const CAMBIO=Object.freeze({1:'manual',2:'automatico'}),CAMBIO_ID=Object.freeze(
 const ORIGEM=Object.freeze({1:'aluno',2:'recepcao',3:'gerencia',4:'master',5:'sistema'});
 const SITUACAO_ALUNO_ID=Object.freeze({Pendente:1,Regular:2,Inativo:3});
 const FINANCEIRO_ID=Object.freeze({Pendente:1,Regular:2,'Em atraso':3});
-const EXAME_ID=Object.freeze({toxicologico:1,oftalmologico:2,psicologico:3,medico:4,ladv:5,pratica:6});
+// 08/12/2026 (rodada da agIA, B2): sem a 'pratica' (6): a API recusa a chave, o verificar também, e a linha antiga tipo 6
+// é pulada na leitura (EXAME_CHAVE); o curso teórico é o 7 (#10).
+const EXAME_ID=Object.freeze({toxicologico:1,oftalmologico:2,psicologico:3,medico:4,ladv:5,curso_teorico:7});
 // Fase 1: tipo de CNH do contrato (Cortesia e Permuta só o Master cadastra).
 export const TIPOS_CNH=Object.freeze([['1','CNH Brasil'],['2','CNH Social'],['3','Cortesia'],['4','Permuta']].map(Object.freeze));
 // 07/12/2026 (Adriano 7.2): o tipo de CNH do contrato aparece na tela como "Modalidade de ingresso".
@@ -164,6 +166,10 @@ const guidDaUnidade=(u,unidade)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 // 16/11/2026: todas as categorias do aluno, em ordem (o "AB" de categoriaMatricula deixava o ônibus de fora).
 function todasAsCategorias(lista){const c=new Set(lista.map(categoria).filter(Boolean));return ['A','B','D'].filter(x=>c.has(x));}
 function categoriaMatricula(lista){const c=new Set(lista.map(categoria).filter(Boolean));return c.has('A')&&c.has('B')?'AB':c.has('A')&&c.has('D')?'AD':['B','A','D'].find(x=>c.has(x))||'';}
+// 08/12/2026 (rodada da agIA, B2): a jornada do GET alunos/{id} (EtapaDaJornadaReadDto), só dados: a aba "Jornada" usa depois
+// da prévia; até lá, o stepper da ficha só lê o "Não se aplica" (o já habilitado). Estado desconhecido vira 'pendente'.
+const ESTADO_DA_ETAPA=Object.freeze({1:'concluida',2:'atual',3:'pendente',4:'alerta',5:'nao-se-aplica'});
+const etapaDaJornada=e=>({chave:String(e?.chave||''),titulo:e?.titulo||'',estado:ESTADO_DA_ETAPA[numero(e?.estado)]||'pendente',estadoTexto:descricao(e?.estado)||'',situacao:e?.situacao||'',data:e?.data||'',detalhe:e?.detalhe||''});
 export function adaptarAlunoEquipe(a,u){
  const m=a.matricula||a.matriculas?.[0]||{},saldos=a.saldos||[];
  const cat=categoriaMatricula([...(a.categorias||[]),...(m.categorias||[]),...(a.categoriasPretendidas||[]),...(a.categorias?.length||a.categoriasPretendidas?.length?[]:saldos.map(s=>s.categoria))]);
@@ -186,13 +192,19 @@ export function adaptarAlunoEquipe(a,u){
   // 06/12/2026 (Adriano 6.1): o que falta para agendar, como o back calcula (só exibição). 07/12/2026: agora vem também sem
   // matrícula (["Sem matrícula nesta autoescola"]); continua só quando vier lista.
   ...(Array.isArray(a.pendencias)?{pendencias:a.pendencias.map(String)}:{}),
+  // 07/12/2026 (rodada da agIA, B1, #12): as situações calculadas pela API (Status, Exames médicos, Avaliação psicológica,
+  // Aulas e Agendamento), na lista e no detalhe; a busca nova vai usar (só exibição).
+  ...(a.situacoes&&typeof a.situacoes==='object'?{situacoes:{status:a.situacoes.status||'',examesMedicos:a.situacoes.examesMedicos||'',avaliacaoPsicologica:a.situacoes.avaliacaoPsicologica||'',aulas:a.situacoes.aulas||'',agendamento:a.situacoes.agendamento||''}}:{}),
   // 07/12/2026 (Adriano 6.1): o status único do agendamento (Não elegível, Pendente, Pedido, Liberado) e a LADV, como o back
   // calcula. Sem matrícula, a LADV vem nula.
   situacaoLiberacao:descricao(a.situacaoLiberacao)||'',situacaoLiberacaoId:Number(numero(a.situacaoLiberacao))||0,
   ladv:a.ladv?{situacao:descricao(a.ladv.situacao)||'',situacaoId:Number(numero(a.ladv.situacao))||0,validade:a.ladv.validade||'',regular:a.ladv.regular===true,arquivoId:a.ladv.arquivoId||null,arquivoEnviadoEm:a.ladv.arquivoEnviadoEm||null}:null,
+  // 08/12/2026 (rodada da agIA, B2): a jornada desta matrícula (só no detalhe; nula sem matrícula, e aí não entra).
+  ...(Array.isArray(a.jornada)?{jornada:a.jornada.map(etapaDaJornada)}:{}),
   acesso:acesso.possuiConta===false?'Sem conta de acesso':(acesso.deveTrocarSenha??a.deveTrocarSenha)?'Conta criada · primeiro acesso pendente':'Ativo',contaId:acesso.possuiConta===false?null:a.id,ultimoAcessoEm:acesso.ultimoAcessoEm||null,
   // Contratações da ficha (GET alunos/{id}): pacote (ou avulsa), aulas, categorias e situação da aprovação.
-  ...(Array.isArray(a.contratacoes)?{contratacoes:a.contratacoes.map(c=>({id:c.id,pacote:c.pacoteNome||'',quantidade:c.quantidadeAulas,categorias:(c.categorias||[]).map(categoria).filter(Boolean),status:descricao(c.status),tipoAula:descricao(c.tipoAula)||''}))}:{}),
+  // 07/12/2026 (rodada da agIA, #15 a): o tipo das aulas em número e se a Gerência ou o Master pode trocá-lo.
+  ...(Array.isArray(a.contratacoes)?{contratacoes:a.contratacoes.map(c=>({id:c.id,pacote:c.pacoteNome||'',quantidade:c.quantidadeAulas,categorias:(c.categorias||[]).map(categoria).filter(Boolean),status:descricao(c.status),tipoAula:descricao(c.tipoAula)||'',tipoAulaId:Number(c.tipoAula?.valor)||0,podeAlterarTipo:c.podeAlterarTipo===true}))}:{}),
   historico:[],criadoEm:a.criadoEm,origem:'api',api:a};
 }
 function adaptarCancelamento(a,st){
@@ -264,7 +276,7 @@ function adaptarExames(itens,a){
   const s=x.situacao??x.situacaoId,status=typeof s==='string'?s:SITUACAO_EXAME[numero(s)]||'Não informado';
   const item={status,data:x.data||'',validade:x.validade||'',fonte:x.fonte||'',origem:descricao(x.origem)==='Oficial'?'oficial':'manual',responsavel:x.responsavel?.id??x.responsavel,em:x.atualizadoEm||x.em};
   if(['toxicologico','oftalmologico','psicologico','medico'].includes(chave))exames[chave]=item;
-  if(['medico','psicologico','pratica','ladv'].includes(chave))etapas[chave]=item;
+  if(['medico','psicologico','ladv','curso_teorico'].includes(chave))etapas[chave]=item;
  }
  return {...a,examesAdministrativos:exames,etapas};
 }
@@ -279,7 +291,7 @@ function adaptarProvas(itens,a){
 }
 const adaptarHistoricoAluno=itens=>lista(itens).map(h=>({id:h.id,tipo:h.grupo,titulo:h.titulo,em:h.em,responsavel:h.responsavel?.nome??h.responsavel,depois:h.descricao||'',dados:h.dados||[],referencia:h.referencia}));
 function adaptarAuditoria(itens){
- return lista(itens).map(x=>({id:x.id,em:comFusoBrasil(x.quando??x.em),usuario:x.usuario?.id??x.usuario,responsavel:x.usuario?.id,responsavelNome:x.usuario?.nome,...(x.usuario?.id&&x.usuario.id===x.registroId?{contaNome:x.usuario.nome}:{}),tipo:[descricao(x.acao),x.tabela].filter(Boolean).join(' · ').toLowerCase()||'registro',unidade:x.unidade||'',referencia:x.registroId,justificativa:x.justificativa||''}));
+ return lista(itens).map(x=>({id:x.id,em:comFusoBrasil(x.quando??x.em),usuario:x.usuario?.id??x.usuario,responsavel:x.usuario?.id,responsavelNome:x.usuario?.nome,...(x.usuario?.id&&x.usuario.id===x.registroId?{contaNome:x.usuario.nome}:{}),tipo:[descricao(x.acao),x.tabela].filter(Boolean).join(' · ').toLowerCase()||'registro',unidade:x.unidade||'',responsavelPerfil:x.perfil||'',responsavelUnidade:x.unidade||'',referencia:x.registroId,justificativa:x.justificativa||''}));
 }
 // As janelas de agendamentos da leitura (o "ate" da API é exclusivo) ficam em rotasDaLeitura (preCargaEquipe.js).
 const dataHora=(data,inicio)=>data+'T'+inicio+':00';
@@ -440,7 +452,7 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   }
   if(!['operador','gerencia','master','frota'].includes(perfil))throw new Error('Perfil ou unidade não autorizados.');
   const unidade=dados.unidade||original?.unidade;if(!escopoPermitido(op,unidade))throw new Error('Perfil ou unidade não autorizados.');
-  const corpo={nome:String(dados.nome||original?.nome||'').trim(),cpf:digitos(dados.cpf??original?.cpf)||null,email:dados.email||original?.email||null,telefone:dados.telefone||original?.telefone||null,papelId:perfil===original?.perfil?original.papelId:await papelDoPerfil(perfil),unidadeIds:(original?.unidades?.length>1&&unidade===original.unidade?original.unidades:[unidade]).map(u.guid),justificativa};
+  const corpo={nome:String(dados.nome||original?.nome||'').trim(),cpf:digitos(dados.cpf??original?.cpf)||null,email:dados.email??original?.email??null,telefone:dados.telefone||original?.telefone||null,papelId:perfil===original?.perfil?original.papelId:await papelDoPerfil(perfil),unidadeIds:(original?.unidades?.length>1&&unidade===original.unidade?original.unidades:[unidade]).map(u.guid),justificativa};
   if(!original)return respostaSenha(await chamar(Post('equipe',corpo,comChave())));
   if(dados.acao==='redefinir')return respostaSenha(await chamar(Post(`equipe/${original.id}/redefinir-acesso`,{justificativa})));
   if(dados.ativa===false&&original.ativa){await chamar(Delete(`equipe/${original.id}`,{justificativa}));return {};}
@@ -455,7 +467,7 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   aoMudarDados(f){ouvintesMudanca.add(f);return ()=>ouvintesMudanca.delete(f);},
   // 13/11/2026: o "Meu perfil" editável (o Master): os dados de quem está logado, o CPF de acesso e a foto de identificação.
   async meuPerfil(){const me=await chamar(Get('equipe/me'));return {nome:me.nome||'',email:me.email||'',telefone:me.telefone||'',cpf:digitos(me.cpf)||'',temFoto:!!me.temFoto,emailConfirmado:me.emailConfirmado!==false};},
-  async salvarMeuPerfil(d){await chamar(Put('equipe/me',{nome:String(d.nome||'').trim(),telefone:digitos(d.telefone)||'',email:String(d.email||'').trim()||null,senhaAtual:d.senhaAtual||null,cpf:d.cpf==null?null:(digitos(d.cpf)||'')}));},
+  async salvarMeuPerfil(d){await chamar(Put('equipe/me',{nome:String(d.nome||'').trim(),telefone:digitos(d.telefone)||'',email:d.email==null?null:String(d.email).trim(),senhaAtual:d.senhaAtual||null,cpf:d.cpf==null?null:(digitos(d.cpf)||'')}));},
   async minhaFoto(){return chamar(Get('equipe/me/foto',{binario:true}));},
   async definirMinhaFoto(arquivo){if(!arquivo?.size||!/^image\/(jpeg|png)$/.test(arquivo.type))throw new Error('Escolha uma foto JPG ou PNG.');if(arquivo.size>5*1024*1024)throw new Error('A foto deve ter até 5 MB.');const corpo=new FormData();corpo.append('arquivo',arquivo,arquivo.name||'foto');await chamar(Post('equipe/me/foto',corpo));},
   async removerMinhaFoto(){await chamar(Post('equipe/me/foto/remover',{}));},
@@ -505,6 +517,9 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async contratarPacote(alunoId,pacoteId,tipoAula){return chamar(Post('contratacoes',{pacoteId,alunoId,...(Number(tipoAula)?{tipoAula:Number(tipoAula)}:{})}));},
   // Aulas extras avulsas no balcão: já aprovadas, como as do cadastro.
   async adicionarAulasAvulsas(alunoId,categoria,quantidade,tipoAula){return chamar(Post('contratacoes',{alunoId,categoria:NUMERO[categoria],quantidadeAulas:Number(quantidade),...(Number(tipoAula)?{tipoAula:Number(tipoAula)}:{})}));},
+  // 07/12/2026 (rodada da agIA, #15 a): a troca do tipo das aulas da contratação (Gerência e Master). Devolve a resposta da
+  // API ({tipoAnterior, tipoAula, aulasAtualizadas, aulasAtestadoMantidas, mensagem}).
+  async alterarTipoAulaContratacao(id,tipoAula,justificativa){return chamar(Post(`contratacoes/${id}/tipo-aula`,{tipoAula:Number(tipoAula),justificativa:String(justificativa??'').trim()}));},
   async alunosAgendaveis(data,inicio,par){
    const r=await opcional(Get(ComParams('disponibilidade/alunos',{data,inicio,motoristaId:par.instrutorId,veiculoId:par.veiculoId,categoria:NUMERO[par.categoria]})));
    if(!r)return base.alunosAgendaveis(data,inicio,par);
@@ -531,7 +546,7 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
      .map(x=>[formatarData(String(x.dataHoraInicio).slice(0,10))+' '+String(x.dataHoraInicio).slice(11,16),x.aluno||x.alunoNome||'Aluno não informado',categoria(x.categoria)||'',nome(x.motoristaId),nome(x.veiculoId),descricao(x.situacao)||'',x.bloqueio||'—',x.justificativa||'']);
     return {nomes:{},filtros:{...f},totais:{excecoes:linhas.length},colunas:['Aula','Aluno','Categoria','Instrutor','Veículo','Situação','Bloqueio','Justificativa'],linhas,criterio:'Inclusões e ajustes excepcionais registrados pelo Master, pela data da aula, de '+formatarData(f.inicio)+' a '+formatarData(f.fim)+'.'};
    }
-   const r=await opcional(Get(ComParams('relatorios',{tipo:f.tipo,unidadeId:f.unidade?u.guid(f.unidade):undefined,categoria:NUMERO[f.categoria],alunoId:f.alunoId,motoristaId:f.instrutorId,veiculoId:f.veiculoId,de:f.inicio,ate:f.fim,horaInicial:f.horaInicio,horaFinal:f.horaFim,status:f.status,statusVeiculo:f.statusVeiculo,tipoCnh:f.tipoCnh})));
+   const r=await opcional(Get(ComParams('relatorios',{tipo:f.tipo,unidadeId:f.unidade?u.guid(f.unidade):undefined,categoria:NUMERO[f.categoria],alunoId:f.alunoId,motoristaId:f.instrutorId,veiculoId:f.veiculoId,de:f.inicio,ate:f.fim,horaInicial:f.horaInicio,horaFinal:f.horaFim,status:f.status,statusVeiculo:f.statusVeiculo,tipoCnh:f.tipoCnh,tipoAula:Number(f.tipoAula)||undefined})));
    if(!r)return gerarRelatorio(permitido(await ler()),op,f);
    // A API ainda não calcula a ocupação por par elegível: usa a regra do front sobre os dados lidos da API.
    const totais={...(r.totais||{})};
@@ -853,8 +868,12 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async liberarDia(data,justificativa){exigirCapacidade(op,'configurar',3);await chamar(Delete('agenda/dias-bloqueados/'+data,{justificativa:String(justificativa||'').trim()}));},
   // Fase 4: os checklists dos veículos (histórico e alertas) e as fotos.
   // 17/11/2026 (pedido do usuário): as avaliações dos instrutores (só Gerência e Master; a API recusa os outros painéis).
-  async mediasInstrutores(){return new Map(lista(await chamar(Get('equipe/avaliacoes/instrutores'))).map(m=>[m.motoristaId,{media:m.media,total:m.total}]));},
+  async mediasInstrutores(){return new Map(lista(await chamar(Get('equipe/avaliacoes/instrutores'))).map(m=>[m.motoristaId,{media:m.media,total:m.total,atualizadoEm:m.atualizadoEm}]));},
   async avaliacoesInstrutor(id){return chamar(Get('equipe/avaliacoes/instrutores/'+id));},
+  // Rodada da agIA (área H): o ciclo de avaliação (Gerência e Master) e a periodicidade (só o Master, com justificativa; vale
+  // a partir do próximo ciclo). periodicidade: 1 semanal, 2 quinzenal.
+  async cicloAvaliacoes(){return chamar(Get('equipe/avaliacoes/ciclo'));},
+  async alterarPeriodicidadeAvaliacoes(periodicidade,justificativa){return chamar(Put('equipe/avaliacoes/periodicidade',{periodicidade:Number(periodicidade),justificativa:String(justificativa||'').trim()}));},
   async checklists(filtro={}){return lista(await chamar(Get(ComParams('veiculos/checklists',Object.fromEntries(Object.entries(filtro).filter(([,v])=>v!==''&&v!=null))))));},
   async fotoChecklist(id,documentoId){return chamar(Get(`veiculos/checklists/${id}/fotos/${documentoId}`,{binario:true}));},
   // Fase 3: só a Gerência cancela; a Recepção pede a substituição e marca a falta com ônus.

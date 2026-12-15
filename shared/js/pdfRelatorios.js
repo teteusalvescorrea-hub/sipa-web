@@ -1,4 +1,5 @@
 import {apresentarRelatorio,dataRelatorio,ROTULOS_RESUMO,valorIndicador} from './apresentacaoRelatorios.js';
+import {MARCA} from './marca.js';
 let carregamento;
 async function bibliotecas(){
  carregamento??=(async()=>{await import('../vendor/jspdf.umd.min.js');await import('../vendor/jspdf.plugin.autotable.min.js');})();
@@ -10,9 +11,9 @@ export async function criarPdfRelatorio(relatorio,meta={},agora=new Date()){
  const JsPDF=await bibliotecas(),r=apresentarRelatorio(relatorio),doc=new JsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
  const titulo='Relatório de '+(meta.titulo||'Aulas'),largura=doc.internal.pageSize.getWidth(),altura=doc.internal.pageSize.getHeight(),m=12;
  const periodo=dataRelatorio(r.filtros.inicio)+' a '+dataRelatorio(r.filtros.fim);
- doc.setProperties({title:'AgIA - '+titulo,author:'AgIA',subject:periodo});
+ doc.setProperties({title:MARCA+' - '+titulo,author:MARCA,subject:periodo});
  const desenhadas=new Set();
- function cabecalho(){const pagina=doc.internal.getCurrentPageInfo().pageNumber;if(desenhadas.has(pagina))return;desenhadas.add(pagina);doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('AgIA - Gestão Inteligente de Agenda',m,15);doc.setFontSize(12);doc.text(texto(titulo),m,23);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(texto('Unidade: '+(meta.unidade||r.filtros.unidade||'Todas as unidades autorizadas')),m,30);doc.text('Período: '+periodo,m,36);doc.text('Emitido em: '+dataRelatorio(agora.toISOString()),largura-m,30,{align:'right'});doc.setDrawColor(55,101,160);doc.line(m,40,largura-m,40);}
+ function cabecalho(){const pagina=doc.internal.getCurrentPageInfo().pageNumber;if(desenhadas.has(pagina))return;desenhadas.add(pagina);doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(MARCA+' - Gestão Inteligente de Agenda',m,15);doc.setFontSize(12);doc.text(texto(titulo),m,23);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(texto('Unidade: '+(meta.unidade||r.filtros.unidade||'Todas as unidades autorizadas')),m,30);doc.text('Período: '+periodo,m,36);doc.text('Emitido em: '+dataRelatorio(agora.toISOString()),largura-m,30,{align:'right'});doc.setDrawColor(55,101,160);doc.line(m,40,largura-m,40);}
  const comum={theme:'grid',margin:{left:m,right:m,top:46,bottom:16},styles:{font:'helvetica',fontSize:9,textColor:0,lineColor:[199,207,216],lineWidth:.15,cellPadding:2,overflow:'linebreak',valign:'middle'},headStyles:{fillColor:[231,239,249],textColor:0,fontStyle:'bold'},rowPageBreak:'avoid',showHead:'everyPage',didDrawPage:cabecalho};
  let y=46;
  if(meta.filtros?.length){doc.autoTable({...comum,startY:y,head:[['Filtros da consulta','Seleção']],body:meta.filtros.map(l=>l.map(texto))});y=doc.lastAutoTable.finalY+6;}
@@ -29,8 +30,8 @@ export async function criarPdfRelatorio(relatorio,meta={},agora=new Date()){
  const observacao=meta.observacao||'Ocupação calculada pela configuração atual de jornada e calendário. O filtro de situação afeta os horários ocupados. Configurações históricas não são reconstruídas.';
  if(y>altura-28){doc.addPage();cabecalho();y=46;}
  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text(doc.splitTextToSize('Observação: '+observacao,largura-2*m),m,y);
- const paginas=doc.getNumberOfPages();for(let n=1;n<=paginas;n++){doc.setPage(n);doc.setFontSize(8);doc.setTextColor(0);doc.text(texto('AgIA - '+titulo+' | Página '+n+' de '+paginas),largura-m,altura-7,{align:'right'});}
- const nome='AgIA_Relatorio_'+(meta.titulo||'Aulas').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'_')+'_'+dataRelatorio(r.filtros.inicio).replaceAll('/','-')+'_a_'+dataRelatorio(r.filtros.fim).replaceAll('/','-')+'.pdf';
+ const paginas=doc.getNumberOfPages();for(let n=1;n<=paginas;n++){doc.setPage(n);doc.setFontSize(8);doc.setTextColor(0);doc.text(texto(MARCA+' - '+titulo+' | Página '+n+' de '+paginas),largura-m,altura-7,{align:'right'});}
+ const nome=MARCA+'_Relatorio_'+(meta.titulo||'Aulas').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'_')+'_'+dataRelatorio(r.filtros.inicio).replaceAll('/','-')+'_a_'+dataRelatorio(r.filtros.fim).replaceAll('/','-')+'.pdf';
  return {doc,nome};
 }
 export async function exportarPdfRelatorio(r,meta){const {doc,nome}=await criarPdfRelatorio(r,meta);await doc.save(nome,{returnPromise:true});return {nome,paginas:doc.getNumberOfPages()};}

@@ -19,8 +19,9 @@ test('ficha: o form da LADV sem "Vencido" e "Não se aplica", com a validade na 
  const exames=trecho(ficha,'export function montarExamesProvas','// Aba Provas');
  const opcoes=/SITUACOES_LADV=(\[[^\]]*\])/.exec(exames)?.[1];
  assert.equal(opcoes,"['Não informado','Pendente','Aprovado','Reprovado']");
- assert.match(exames,/select\(ladv\?SITUACOES_LADV:/);
- assert.match(exames,/validade\.required=ladv&&status\.value==='Aprovado'/);
+ // 08/12/2026 (junção com a rodada da agIA): o formulário é só da LADV, sem os ramos dos outros tipos.
+ assert.match(exames,/select\(SITUACOES_LADV,legado\[atual\?\.status\]/);
+ assert.match(exames,/validade\.required=status\.value==='Aprovado'/);
  assert.match(exames,/'Informe a validade da LADV\.'/);
  assert.match(exames,/el\('p','Registro interno\. A LADV é emitida pelo Detran\.','op-help'\)/);
  // Os botões do arquivo só com as funções no serviço (o modo local não tem a rota).

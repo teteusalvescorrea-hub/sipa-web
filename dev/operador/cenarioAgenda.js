@@ -23,7 +23,8 @@ export function prepararCenarioAgenda(estado,identidade){
   while(e.alunos.some(a=>a.cpf===cpf))cpf=String(Number(cpf)+1000);
   if(e.alunos.some(a=>a.id===id))throw new Error('Aluno de cenário já existente. Nenhum registro foi substituído.');
   const a=criarAluno({nome:'Aluno Fictício Agenda '+String(n).padStart(2,'0'),cpf,categoria:'B',nascimento:'2000-01-01',email:'agenda'+n+'@example.invalid',telefone:'27000000000'},id);
-  Object.assign(a,{unidade:u,unidadePrincipal:u,unidadeCarro:u,tipoCambio:'manual',financeiro:'Regular',aulas:0,aulasAdquiridas:{B:10},creditos:{B:{contratadas:10,disponiveis:10}},origem:'cenario-agenda-local',etapas:Object.fromEntries(Object.keys(ETAPAS).map(k=>[k,{status:'Aprovado',origem:'ficticia-local'}]))});
+  // 08/12/2026 (rodada da agIA, B2): sem a 'pratica' em ETAPAS, a liberação para agendar vem do status único (4 = Liberado).
+  Object.assign(a,{unidade:u,unidadePrincipal:u,unidadeCarro:u,tipoCambio:'manual',financeiro:'Regular',aulas:0,aulasAdquiridas:{B:10},creditos:{B:{contratadas:10,disponiveis:10}},origem:'cenario-agenda-local',etapas:Object.fromEntries(Object.keys(ETAPAS).map(k=>[k,{status:'Aprovado',origem:'ficticia-local'}])),situacaoLiberacaoId:4});
   e.alunos.push(a);ids.push(id);
  }
  let data=somarDias(hojeBrasil(),1),n=0;

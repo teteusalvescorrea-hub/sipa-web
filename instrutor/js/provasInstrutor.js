@@ -1,5 +1,6 @@
 // 09/11/2026: os alunos de prova nos dias em que o veículo do instrutor foi reservado para a prova (a Recepção registra a
 // prova no painel dela e aparece aqui sozinho). A agenda mostra o dia; o Histórico mostra o dia, o mês ou todos.
+import {MARCA} from '../../shared/js/marca.js';
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!==undefined&&texto!==null)n.textContent=texto;if(classe)n.className=classe;return n;};
 const dataLonga=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'UTC',weekday:'long',day:'2-digit',month:'long',year:'numeric'});
 const CLASSE_SITUACAO={Aprovado:'in-prova-ok',Reprovado:'in-prova-ruim',Faltou:'in-prova-ruim',Agendado:'in-prova-agendado',Solicitado:'in-prova-agendado'};
@@ -18,7 +19,7 @@ function botoesResultado(a,data,servico,aoMudar){
 }
 
 function listaAlunos(alunos,data,servico){
- if(!alunos.length)return el('p','Nenhum aluno colocado nesta prova ainda. A AgIA mostra aqui assim que entrarem.','in-prova-vazio');
+ if(!alunos.length)return el('p','Nenhum aluno colocado nesta prova ainda. A '+MARCA+' mostra aqui assim que entrarem.','in-prova-vazio');
  const ul=el('ul',undefined,'in-prova-alunos');
  for(const a of alunos){const li=el('li'),info=el('div');info.append(el('strong',a.nome),el('span',[a.tipo,a.horario?'às '+a.horario:a.periodo].filter(Boolean).join(' · ')));const selo=el('span',a.situacao||'—','in-prova-situacao '+(CLASSE_SITUACAO[a.situacao]||''));li.append(el('span',(a.nome||'?').trim().charAt(0).toUpperCase(),'in-prova-avatar'),info,selo);
   const pintar=()=>{selo.textContent=a.situacao||'—';selo.className='in-prova-situacao '+(CLASSE_SITUACAO[a.situacao]||'');li.querySelector('.in-prova-resultado')?.remove();const b=botoesResultado(a,data,servico,pintar);if(b)li.append(b);};
@@ -40,7 +41,7 @@ export function secaoProvasDoDia(servico,dia){
  servico.provas({de:dia,ate:dia}).then(lista=>{
   if(!lista?.length)return;
   const cab=el('div',undefined,'in-prova-cabecalho');cab.append(el('span','Dia de prova','in-prova-selo'),el('h3','Alunos que vão para a prova'));
-  s.append(cab,el('p','A AgIA coloca os alunos na prova. No dia, marque se cada um passou, reprovou ou faltou.','in-prova-ajuda'),...lista.map(p=>blocoDoDia(p,{comData:false,servico})));s.hidden=false;
+  s.append(cab,el('p','A '+MARCA+' coloca os alunos na prova. No dia, marque se cada um passou, reprovou ou faltou.','in-prova-ajuda'),...lista.map(p=>blocoDoDia(p,{comData:false,servico})));s.hidden=false;
  }).catch(()=>{});
  return s;
 }

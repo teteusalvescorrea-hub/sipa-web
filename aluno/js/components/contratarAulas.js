@@ -2,8 +2,9 @@
 // a mensagem do pedido, ou o WhatsApp). Não mostra preços.
 // Abre pelo botão do topo ou pelo endereço #contratar (atalhos de outras telas e o antigo pacotes.html).
 import {LINK_CONTRATAR_AULAS} from '../domain/contatoRecepcao.js';
+import {MARCA} from '../../../shared/js/marca.js';
 const ANCORA='#contratar';
-const PASSOS=['Peça pelo chat ou pelo WhatsApp da autoescola.','A AgIA registra o pacote ou as aulas avulsas.','As aulas entram no seu saldo e você já pode agendar.'];
+const PASSOS=['Peça pelo chat ou pelo WhatsApp da autoescola.','A '+MARCA+' registra o pacote ou as aulas avulsas.','As aulas entram no seu saldo e você já pode agendar.'];
 // 06/12/2026 (Adriano 7.5): um pedido por vez, mesmo com o pop-up fechado e aberto de novo durante o envio. O back também
 // confere (o pedido e a mensagem do chat dentro da trava da conversa).
 let pedidoEmAndamento=null;

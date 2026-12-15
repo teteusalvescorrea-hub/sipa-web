@@ -10,7 +10,7 @@
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>AgIA | Acesso</title>
+    <title>agIA | Acesso</title>
 
 
     <!-- =========================================
@@ -95,7 +95,7 @@
             <div>
 
                 <strong>
-                    Ag<em style="color:#1fb6e8;font-style:normal">IA</em>
+                    ag<em style="color:#1fb6e8;font-style:normal">IA</em>
                 </strong>
 
                 <span>
@@ -275,7 +275,7 @@
 
 
                     <p>
-                        Informe seu CPF e sua senha para continuar.
+                        Informe seu CPF ou e-mail e sua senha para continuar.
                     </p>
 
                 </div>
@@ -302,12 +302,12 @@
                 >
 
 
-                    <!-- CPF -->
+                    <!-- CPF OU E-MAIL (todos os perfis; a conta sem e-mail entra pelo CPF) -->
 
                     <div class="form-field">
 
                         <label for="login-cpf">
-                            CPF
+                            CPF ou e-mail
                         </label>
 
 
@@ -318,9 +318,9 @@
                             <input
                                 type="text"
                                 id="login-cpf"
-                                placeholder="000.000.000-00"
-                                maxlength="14"
-                                inputmode="numeric"
+                                placeholder="CPF ou e-mail"
+                                maxlength="254"
+                                inputmode="email"
                                 spellcheck="false"
                                 required
                                 aria-describedby="login-message"
@@ -415,9 +415,9 @@
                 <section class="login-support" aria-label="Suporte de acesso">
                     <strong>Precisa de ajuda para acessar?</strong>
                     <p>Fale com a equipe da autoescola.</p>
-                    <a id="contato-recepcao" class="login-support-link" href="https://wa.me/55227998713181" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar com a recepção</a>
+                    <a id="contato-recepcao" class="login-support-link" href="https://wa.me/55227998713181" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar com a autoescola</a>
                 </section>
-                <noscript><p class="login-help">Ative o JavaScript para entrar. Para orientações, utilize o contato da recepção.</p></noscript>
+                <noscript><p class="login-help">Ative o JavaScript para entrar. Para orientações, utilize o contato da autoescola.</p></noscript>
 
 
             </div>
@@ -897,7 +897,7 @@
     <div class="recovery-options" aria-label="Alternativas de recuperação">
         <button type="button" class="recovery-option" data-recuperacao="email" aria-pressed="false"><i class="fa-regular fa-envelope" aria-hidden="true"></i><span><strong>Receber recuperação por e-mail</strong><small>Receba instruções para redefinir sua senha no e-mail cadastrado.</small></span></button>
         <button type="button" class="recovery-option" data-recuperacao="celular" aria-pressed="false"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i><span><strong>Recuperar pelo celular</strong><small>Receba instruções de recuperação no número de celular cadastrado.</small></span></button>
-        <button type="button" class="recovery-option" data-recuperacao="presencial" aria-pressed="false"><i class="fa-solid fa-building" aria-hidden="true"></i><span><strong>Solicitar na autoescola</strong><small>Compareça à recepção de uma de nossas unidades para solicitar a redefinição da senha.</small></span></button>
+        <button type="button" class="recovery-option" data-recuperacao="presencial" aria-pressed="false"><i class="fa-solid fa-building" aria-hidden="true"></i><span><strong>Solicitar na autoescola</strong><small>Compareça a uma de nossas unidades para solicitar a redefinição da senha.</small></span></button>
     </div>
     <section id="recuperacao-digital" class="recovery-panel" aria-labelledby="recuperacao-metodo" hidden>
         <h3 id="recuperacao-metodo"></h3>
@@ -906,10 +906,10 @@
         <button type="button" class="primary-button" disabled aria-describedby="recuperacao-pendente">Envio indisponível</button>
     </section>
     <section id="recuperacao-presencial" class="recovery-panel" aria-labelledby="presencial-titulo" hidden>
-        <h3 id="presencial-titulo">Atendimento na recepção</h3>
+        <h3 id="presencial-titulo">Atendimento na autoescola</h3>
         <p>A identidade de quem pede é conferida antes da redefinição da senha.</p>
         <ul class="recovery-units"><li>Unidade Cobilândia</li><li>Unidade Santa Rita</li><li>Unidade Vila Velha</li><li>Unidade Itaparica</li><li>Unidade Terra Vermelha</li><li>Unidade Novo Milênio</li></ul>
-        <a class="login-support-link" data-contato-copia target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar com a recepção pelo WhatsApp</a>
+        <a class="login-support-link" data-contato-copia target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar com a autoescola pelo WhatsApp</a>
         <p class="login-help">O contato serve para orientação. A redefinição não é automática pelo WhatsApp.</p>
     </section>
 </dialog>

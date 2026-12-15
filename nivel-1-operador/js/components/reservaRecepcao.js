@@ -7,6 +7,7 @@ import {formatarData} from '../../../shared/js/calendario.js';
 import {fimDaAula,ocupaRecurso} from '../../../shared/js/disponibilidade.js';
 import {localCategoriaD,NOMES_CATEGORIA} from '../../../shared/js/categorias.js';
 import {obterUnidadeInstitucional,nomeUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
+import {TIPOS_AULA,REPOSICAO_ATESTADO} from '../../../shared/js/tiposAula.js';
 import {pendenciasDeAptidao} from '../dominioOperador.js';
 
 // Por que um aluno encontrado na busca não pode agendar neste par. A API é quem decide a elegibilidade; isto só explica
@@ -56,8 +57,9 @@ export function montarReservaRecepcao(raiz,servico,executar){
     // 17/11/2026 (pedido do usuário): as reposições por atestado do aluno; com uma aberta na categoria, esta aula vira a
     // reposição (a API liga a próxima aula agendada) e a agenda mostra "Reposição".
     if(servico.reposicoesDoAluno){const pedido=a.id;servico.reposicoesDoAluno(a.id).then(lista=>{if(selecionado?.id!==pedido)return;const abertas=lista.filter(r=>!r.aulaReposicaoId),daCategoria=abertas.filter(r=>r.categoria===p.categoria).length;if(!abertas.length)return;
-     const chip=el('span',`Reposição por atestado: ${abertas.length}`,'op-reserva-chip-reposicao');chips.append(chip);
-     if(daCategoria)saldo.append(el('p',`Esta aula vai ficar marcada como reposição por atestado (${daCategoria} ${daCategoria===1?'reposição autorizada':'reposições autorizadas'} na categoria ${p.categoria}).`,'op-reserva-aviso-reposicao'));}).catch(()=>{});}
+     // 07/12/2026 (rodada da agIA, decisão #5 a): o nome do tipo 6, "Reposição de aula por atestado" (selo REP).
+     const rep=TIPOS_AULA[REPOSICAO_ATESTADO],chip=el('span',`${rep.nome}: ${abertas.length}`,'op-reserva-chip-reposicao');chip.title=rep.sigla+' · '+rep.nome;chips.append(chip);
+     if(daCategoria)saldo.append(el('p',`Esta aula vai ficar marcada como ${rep.nome.toLocaleLowerCase('pt-BR')} (${rep.sigla}): ${daCategoria} ${daCategoria===1?'reposição autorizada':'reposições autorizadas'} na categoria ${p.categoria}.`,'op-reserva-aviso-reposicao'));}).catch(()=>{});}
    };
    mostrarSaldo(null);
    let selecionado=null,buscando=0,ocupado=false;

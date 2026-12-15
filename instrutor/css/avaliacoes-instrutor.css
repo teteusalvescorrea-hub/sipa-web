@@ -1,0 +1,51 @@
+/* 17/11/2026 (pedido do usuário): "Minhas avaliações" do instrutor (média em estrelas, contas, barras, tags e comentários),
+   como nos aplicativos de transporte. Rodada da agIA (#25 b): volta do commit 201cfd2 do Matheus (as regras eram do
+   instrutor.css), com a situação do ciclo e a escolha da autoescola. Carregado por instrutor/js/avaliacoesInstrutor.js. */
+.in-aval{display:grid;gap:14px;align-content:start}
+.in-aval[hidden]{display:none}
+.in-aval h2{margin:0}
+.in-aval h3{margin:0 0 8px;font-size:13px}
+.in-aval-ciclo{margin:0;font-size:13px;line-height:1.45;color:var(--sipa-texto-neutro);overflow-wrap:anywhere}
+.in-aval-escolas{flex-wrap:wrap}
+.in-aval-escolas button{max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.in-aval-topo{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px}
+.in-aval-nota{display:grid;justify-items:center;gap:4px;min-width:120px;padding:12px 18px;border-radius:12px;background:#fff7e6}
+.in-aval-media{font-size:38px;line-height:1;font-weight:800;color:#7a5200}
+.in-aval-estrelas{position:relative;display:inline-block;font-size:20px;line-height:1;letter-spacing:2px}
+.in-aval-estrelas-vazias{color:#e2d3b3}
+.in-aval-estrelas-cheias{position:absolute;inset:0 auto 0 0;overflow:hidden;white-space:nowrap;color:#f5a524}
+.in-aval-contas{display:flex;flex-wrap:wrap;gap:10px}
+.in-aval-conta{display:grid;gap:2px;min-width:110px;padding:10px 14px;border:1px solid var(--in-line);border-radius:10px;background:var(--in-soft)}
+.in-aval-conta strong{font-size:20px;line-height:1.1}
+.in-aval-conta span{font-size:12px;color:var(--sipa-texto-neutro)}
+.in-aval-barras{display:grid;gap:5px}
+.in-aval-barra{display:grid;grid-template-columns:38px minmax(0,1fr) 32px;align-items:center;gap:8px;font-size:12.5px}
+.in-aval-barra-rotulo{font-weight:700;color:#7a5200}
+.in-aval-trilho{position:relative;height:8px;border-radius:999px;background:#eef2f6;overflow:hidden}
+.in-aval-trilho-cheio{position:absolute;inset:0 auto 0 0;border-radius:999px;background:#f5a524}
+.in-aval-barra-qtd{text-align:right;color:var(--sipa-texto-neutro)}
+.in-aval-outras{display:flex;flex-wrap:wrap;gap:4px 6px;margin:0;font-size:13px}
+.in-aval-sep{color:#9aa9b8}
+.in-aval-chips{display:flex;flex-wrap:wrap;gap:6px}
+.in-aval-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:0 10px;border:1px solid #c9dbeb;border-radius:999px;background:#f3f8fc;font-size:12.5px;font-weight:600;color:#12578f}
+.in-aval-chip strong{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#1769aa;color:#fff;font-size:11px}
+.in-aval-comentarios{display:grid;gap:8px}
+.in-aval-comentarios h3{margin-bottom:0}
+.in-aval-comentario{margin:0;padding:10px 12px;border-left:3px solid #f5a524;border-radius:8px;background:var(--in-soft)}
+.in-aval-comentario figcaption{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sipa-texto-neutro)}
+.in-aval-comentario-estrelas{color:#f5a524;letter-spacing:1px}
+.in-aval-comentario blockquote{margin:4px 0 0;font-size:13.5px;line-height:1.5;font-style:italic;overflow-wrap:anywhere}
+.in-aval-vazio{margin:0;font-size:13px;color:var(--sipa-texto-neutro)}
+.in-aval .in-profile-note{margin-top:0}
+html[data-theme=dark] .in-aval-nota{background:#3a2f16}
+html[data-theme=dark] .in-aval-media,html[data-theme=dark] .in-aval-barra-rotulo{color:#ffd58a}
+html[data-theme=dark] .in-aval-estrelas-vazias{color:#5b4a28}
+html[data-theme=dark] .in-aval-trilho{background:#24384d}
+html[data-theme=dark] .in-aval-chip{border-color:#2f5677;background:#1b3248;color:#bfe0fb}
+/* No Início (junto de "Aulas por semana") e em "Meu perfil" (a linha toda da grade, como no do Matheus): em tela larga,
+   as barras ficam ao lado da nota; o resto ocupa a largura toda. */
+:is(.in-charts,.in-profile-layout)>.in-aval{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px}
+:is(.in-charts,.in-profile-layout)>.in-aval>:not(.in-aval-topo):not(.in-aval-barras){grid-column:1/-1}
+:is(.in-charts,.in-profile-layout)>.in-aval>.in-aval-barras{align-self:center}
+:is(.in-charts,.in-profile-layout)>.in-aval.in-aval-sem-barras>.in-aval-topo{grid-column:1/-1}
+@media(max-width:760px){:is(.in-charts,.in-profile-layout)>.in-aval{grid-template-columns:minmax(0,1fr)}.in-aval-nota{min-width:0;flex:1 1 120px}.in-aval-conta{min-width:0;flex:1 1 96px}}

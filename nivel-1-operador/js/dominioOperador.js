@@ -9,11 +9,12 @@ import { calcularPrazoCancelamento, criarCancelamento,identificarMotivo,POLITICA
 import { TIPOS_EXAME } from './exames.js';
 import {resumirCreditosRecepcao,motivoBloqueioCreditos} from '../../aluno/js/domain/creditosRecepcao.js';
 import {motivoAlmoco,localCategoriaD,motivoCatalogoOnibus,recursoCategoriaD,recursosOperacionaisD,onibusTemporario,ALMOCOS,INTERVALOS_ALMOCO} from '../../shared/js/categorias.js';
+import {MARCA} from '../../shared/js/marca.js';
 
 export const unidade = valor => valor === 'Centro' ? 'Vila Velha' : normalizarChaveUnidade(valor);
 export const UNIDADES = UNIDADES_INSTITUCIONAIS.map(u => [u.id, u.nome]);
-export {ETAPAS} from '../../shared/js/elegibilidadeAluno.js';
-import {ETAPAS} from '../../shared/js/elegibilidadeAluno.js';
+export {ETAPAS,ETAPAS_INFORMATIVAS} from '../../shared/js/elegibilidadeAluno.js';
+import {ETAPAS,ETAPAS_INFORMATIVAS} from '../../shared/js/elegibilidadeAluno.js';
 export const SITUACOES = ['Não informado', 'Pendente', 'Aprovado', 'Reprovado', 'Vencido'];
 const statusExames=['Não informado','Pendente','Aprovado','Reprovado'];
 const statusPraticas=['Não solicitado','Solicitado','Agendado','Aprovado','Reprovado','Cancelado'];
@@ -130,7 +131,8 @@ export function validarCadastroAluno(dados, identidade, alunos = [], instante = 
     else if (alunos.some(a=>a.cpf===cpf)) erros.cpf='CPF já cadastrado. Solicite a consulta do vínculo existente.';
     if (!dataValida(dados.nascimento) || dados.nascimento >= agoraBrasil(instante).slice(0,10)) erros.nascimento='Informe uma data de nascimento válida anterior a hoje.';
     if (!/^[1-9]{2}\d{8,9}$/.test(telefone)) erros.telefone='Informe um telefone com DDD (10 ou 11 dígitos).';
-    if (email.length>200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) erros.email='Informe um e-mail válido.';
+    // 07/12/2026 (rodada da agIA, B1, #23): como a API (ValidarEmailOpcional), o aluno com CPF não precisa de e-mail; se vier, tem de ser válido.
+    if (email && (email.length>200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) erros.email='Informe um e-mail válido.';
     if (!['A','B','D','AB','AD'].includes(categoria)) erros.categoria='Selecione a categoria.';
     // Fase 1: tipo de CNH e data do contrato (até hoje) são obrigatórios; Cortesia e Permuta só o Master. O KM saiu do
     // cadastro: sem ele, vale a unidade principal.
@@ -190,7 +192,7 @@ export function seloLadv(ladv){
 // nesta unidade (200) não têm senha provisória para mostrar; os avisos dos anexos (contrato e LADV) vão juntos, como erro.
 export function desfechoDoCadastro(criado,nome=''){
     const aviso=[criado?.avisoContrato,criado?.avisoLadv].filter(Boolean).join(' ');
-    const texto=criado?.conviteId?'Convite enviado. A modalidade entra na matrícula quando o aluno aceitar.':criado?.habilitado?'Aluno habilitado nesta unidade.':criado?.contaExistente?nome+' já tinha acesso à agIA e foi cadastrado como aluno. Ele entra com o mesmo CPF e a senha que já usa.':'';
+    const texto=criado?.conviteId?'Convite enviado. A modalidade entra na matrícula quando o aluno aceitar.':criado?.habilitado?'Aluno habilitado nesta unidade.':criado?.contaExistente?nome+' já tinha acesso à '+MARCA+' e foi cadastrado como aluno. Ele entra com o mesmo CPF e a senha que já usa.':'';
     return {mensagem:[texto,aviso].filter(Boolean).join(' '),erro:!!aviso,senha:!texto};
 }
 export function cadastrarRecurso(estado,identidade,dados,id){
@@ -308,13 +310,15 @@ export function cadastrarAluno(estado, identidade, dados, id, instante = new Dat
 }
 export function registrarEtapa(estado, identidade, id, tipo, dados, instante = new Date()) {
     autorizar(identidade, 'verificar'); const a = alunoAutorizado(estado, identidade, id);
-    if (!ETAPAS[tipo] || !SITUACOES.includes(dados.status)) throw new Error('Etapa ou situação inválida.');
+    // 08/12/2026 (rodada da agIA, B2, #10): aceita também o curso teórico (ETAPAS_INFORMATIVAS), que fica fora do "Verificado".
+    const nomeEtapa = ETAPAS[tipo] || ETAPAS_INFORMATIVAS[tipo];
+    if (!nomeEtapa || !SITUACOES.includes(dados.status)) throw new Error('Etapa ou situação inválida.');
     if (a.etapas?.[tipo]?.origem === 'oficial') throw new Error('Resultados oficiais só podem ser atualizados pela fonte autorizada.');
     if (!String(dados.fonte || '').trim() || !dataValida(dados.data) || dados.data > agoraBrasil(instante).slice(0,10)) throw new Error('Informe a fonte e uma data de verificação válida.');
     if (dados.validade && (!dataValida(dados.validade) || dados.validade < dados.data)) throw new Error('Validade inválida.');
     const item = {status:dados.status, fonte:String(dados.fonte).trim().slice(0,240), data:dados.data, validade:dados.validade || '', origem:'manual-local', responsavel:identidade.id, em:instante.toISOString()};
     const etapas={...a.etapas,[tipo]:item};
-    return substituir(estado, {...a, etapas, situacao:Object.keys(ETAPAS).every(t=>etapas[t]?.status==='Aprovado')?'Verificado':'Pendente', historico:[...a.historico, {tipo:'verificacao', em:item.em, responsavel:identidade.id, depois:`${ETAPAS[tipo]}: ${dados.status}; fonte: ${item.fonte} (manual local)`}]});
+    return substituir(estado, {...a, etapas, situacao:Object.keys(ETAPAS).every(t=>etapas[t]?.status==='Aprovado')?'Verificado':'Pendente', historico:[...a.historico, {tipo:'verificacao', etapa:tipo, em:item.em, responsavel:identidade.id, depois:`${nomeEtapa}: ${dados.status}; fonte: ${item.fonte} (manual local)`}]});
 }
 export const substituir = (estado, aluno) => ({...estado, alunos:estado.alunos.map(a => a.id === aluno.id ? aluno : a)});
 const recursosPolitica = estado => estado.recursos.map(r=>({...r,tipo:r.tipo==='Instrutores'?'instrutor':r.tipo==='Veículos'?'veiculo':r.tipo,unidade:unidade(r.unidade)}));

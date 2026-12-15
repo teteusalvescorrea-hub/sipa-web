@@ -1,9 +1,12 @@
 // Exportação do relatório em .xlsx gerado no próprio navegador, sem biblioteca: uma planilha (SpreadsheetML)
 // dentro de um ZIP sem compressão. Mesmas colunas e linhas do PDF; datas como data e quantidades como número.
 import {apresentarRelatorio,dataRelatorio,ROTULOS_RESUMO,colunaDeTaxa} from './apresentacaoRelatorios.js';
+import {TIPOS_AULA} from './tiposAula.js';
+import {MARCA} from './marca.js';
 export const TIPO_XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 // 06/12/2026: + a frota e a capacidade com instrutor da ocupação por hora (as taxas "(%)" saem como percentual).
-const COLUNAS_DATA=['Data','Cancelada em','Solicitação'],COLUNAS_NUMERO=['Aulas','Agendadas','Realizadas','Presenças','Faltas','Canceladas','Elegíveis','Ocupados','Disponíveis','Ocupação %','Frota','Capacidade com instrutor'];
+// 07/12/2026 (rodada da agIA, 4.2): + as contagens por tipo da aula dos agrupados (uma coluna com o nome de cada tipo).
+const COLUNAS_DATA=['Data','Cancelada em','Solicitação'],COLUNAS_NUMERO=['Aulas','Agendadas','Realizadas','Presenças','Faltas','Canceladas','Elegíveis','Ocupados','Disponíveis','Ocupação %','Frota','Capacidade com instrutor',...Object.values(TIPOS_AULA).map(t=>t.nome)];
 const OBSERVACAO='Observação: Ocupação calculada pela configuração atual de jornada e calendário. O filtro de situação afeta os horários ocupados. Configurações históricas não são reconstruídas.';
 // Índices de cellXfs em styles.xml.
 export const ESTILO={titulo:1,negrito:2,cabecalho:3,texto:4,data:5,dataHora:6,numero:7,percentual:8};
@@ -32,7 +35,7 @@ function celula(coluna,bruto,apresentado,tipo){
 // Cabeçalho como o do PDF, filtros, tabela com TODAS as linhas, resumo do período e observação.
 export function linhasPlanilha(relatorio,meta={},agora=new Date()){
  const r=apresentarRelatorio(relatorio),tipo=relatorio.filtros?.tipo,linhas=[];
- linhas.push([texto('AgIA - Gestão Inteligente de Agenda',ESTILO.titulo)],[texto('Relatório de '+(meta.titulo||'Aulas'),ESTILO.negrito)],[texto('Unidade: '+(meta.unidade||r.filtros.unidade||'Todas as unidades autorizadas'))],[texto('Período: '+dataRelatorio(r.filtros.inicio)+' a '+dataRelatorio(r.filtros.fim))],[texto('Emitido em: '+dataRelatorio(agora.toISOString()))],[]);
+ linhas.push([texto(MARCA+' - Gestão Inteligente de Agenda',ESTILO.titulo)],[texto('Relatório de '+(meta.titulo||'Aulas'),ESTILO.negrito)],[texto('Unidade: '+(meta.unidade||r.filtros.unidade||'Todas as unidades autorizadas'))],[texto('Período: '+dataRelatorio(r.filtros.inicio)+' a '+dataRelatorio(r.filtros.fim))],[texto('Emitido em: '+dataRelatorio(agora.toISOString()))],[]);
  if(meta.filtros?.length)linhas.push([texto('Filtros da consulta',ESTILO.cabecalho),texto('Seleção',ESTILO.cabecalho)],...meta.filtros.map(([a,b])=>[texto(a,ESTILO.texto),texto(b,ESTILO.texto)]),[]);
  const inicioTabela=linhas.length;
  linhas.push(r.colunas.map(c=>texto(c,ESTILO.cabecalho)));
@@ -81,14 +84,14 @@ export function criarZip(arquivos,agora=new Date()){
  const saida=new Uint8Array(todas.reduce((n,p)=>n+p.length,0));let i=0;for(const p of todas){saida.set(p,i);i+=p.length;}
  return saida;
 }
-export function nomeArquivoRelatorio(r,meta={},extensao='xlsx'){return 'AgIA_Relatorio_'+(meta.titulo||'Aulas').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'_')+'_'+dataRelatorio(r.filtros.inicio).replaceAll('/','-')+'_a_'+dataRelatorio(r.filtros.fim).replaceAll('/','-')+'.'+extensao;}
+export function nomeArquivoRelatorio(r,meta={},extensao='xlsx'){return MARCA+'_Relatorio_'+(meta.titulo||'Aulas').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'_')+'_'+dataRelatorio(r.filtros.inicio).replaceAll('/','-')+'_a_'+dataRelatorio(r.filtros.fim).replaceAll('/','-')+'.'+extensao;}
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 export function criarExcelRelatorio(relatorio,meta={},agora=new Date()){
- const titulo=xml('AgIA - Relatório de '+(meta.titulo||'Aulas'));
+ const titulo=xml(MARCA+' - Relatório de '+(meta.titulo||'Aulas'));
  const arquivos=[
   ['[Content_Types].xml',XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
   ['_rels/.rels',XML+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'],
-  ['docProps/core.xml',XML+'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+titulo+'</dc:title><dc:creator>AgIA</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'+agora.toISOString().slice(0,19)+'Z</dcterms:created></cp:coreProperties>'],
+  ['docProps/core.xml',XML+'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+titulo+'</dc:title><dc:creator>'+MARCA+'</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'+agora.toISOString().slice(0,19)+'Z</dcterms:created></cp:coreProperties>'],
   ['xl/workbook.xml',XML+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Relatório" sheetId="1" r:id="rId1"/></sheets></workbook>'],
   ['xl/_rels/workbook.xml.rels',XML+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
   ['xl/worksheets/sheet1.xml',planilhaXml(linhasPlanilha(relatorio,meta,agora))],

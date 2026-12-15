@@ -1,6 +1,7 @@
 import {validarAtestado,LIMITE_ATESTADO} from '../../../shared/js/solicitacoesMedicas.js';
 import {nomeLocalDaReserva} from '../../../shared/components/localAula.js';
 import {dataHoraBrasilia} from '../../../shared/js/calendario.js';
+import {MARCA} from '../../../shared/js/marca.js';
 const el=(t,v)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;return n;};
 export function abrirSolicitacaoMedica({aula,servico,origem,aoConcluir}){
  const d=el('dialog');d.className='lesson-cancel-dialog medical-request-dialog';d.setAttribute('aria-labelledby','medical-request-title');d.dataset.medicalRequest='';
@@ -24,5 +25,5 @@ export function abrirSolicitacaoMedica({aula,servico,origem,aoConcluir}){
   await aoConcluir();d.close();
  }catch(e){erro.textContent=e.message||'Não foi possível enviar a solicitação. Nenhuma devolução foi realizada.';}finally{ocupado=false;enviar.disabled=voltar.disabled=false;arq.disabled=obs.disabled=false;}};
  d.addEventListener('cancel',e=>{if(ocupado)e.preventDefault();});d.addEventListener('close',()=>{arq.value='';d.remove();if(origem.isConnected)origem.focus();},{once:true});
- form.append(label,labelObs,labelConsent,erro,footer);d.append(h,resumo,el('p','Anexe somente documentação relacionada a esta aula. A AgIA encaminha para análise.'),aviso,form);document.body.append(d);d.showModal();h.focus();
+ form.append(label,labelObs,labelConsent,erro,footer);d.append(h,resumo,el('p','Anexe somente documentação relacionada a esta aula. A '+MARCA+' encaminha para análise.'),aviso,form);document.body.append(d);d.showModal();h.focus();
 }

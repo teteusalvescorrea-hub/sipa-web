@@ -210,6 +210,28 @@ html[data-theme=dark] .av-eq-conta,html[data-theme=dark] .av-eq-comentario{backg
 html[data-theme=dark] .av-eq-conta span,html[data-theme=dark] .av-eq-barra-qtd,html[data-theme=dark] .av-eq-comentario figcaption{color:#a9bccd}
 html[data-theme=dark] .av-eq-trilho{background:#24384d}
 html[data-theme=dark] .av-eq-chip{border-color:#2f5677;background:#1b3248;color:#bfe0fb}
+/* Rodada da agIA (área H): o ciclo das avaliações (a faixa do relatório e a linha dos detalhes do instrutor) e a nota por ciclo. */
+.av-eq-ciclo{margin:0;font-size:12.5px;color:#5a6c7e;overflow-wrap:anywhere}
+.av-eq-ciclo-faixa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:4px 0 12px;padding:10px 14px;border:1px solid #d9e5ef;border-radius:10px;background:#f7fafd}
+.av-eq-ciclo-faixa[hidden]{display:none}
+.av-eq-ciclo-textos{display:grid;gap:2px;flex:1 1 260px;min-width:0}
+.av-eq-ciclo-textos p{margin:0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.av-eq-ciclo-ultima,.av-eq-ciclo-proximo{color:#5a6c7e}
+.av-eq-ciclo-troca{font-weight:600;color:#12578f}
+.av-eq-ciclo-aviso{font-weight:600;color:#14632f}
+.av-eq-ciclos summary{cursor:pointer;width:max-content;max-width:100%;font-size:12.5px;font-weight:600;color:#12578f}
+.av-eq-ciclos-rolagem{max-width:100%;overflow-x:auto;margin-top:6px}
+.av-eq-ciclos-tabela{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.av-eq-ciclos-tabela th,.av-eq-ciclos-tabela td{padding:5px 8px;border-bottom:1px solid #e3ebf3;text-align:left}
+.av-eq-ciclos-tabela th{font-size:11.5px;font-weight:600;color:#5a6c7e}
+.av-eq-ciclos-tabela th+th,.av-eq-ciclos-tabela td+td{text-align:right}
+.av-eq-ciclos-tabela td:first-child{white-space:nowrap}
+html[data-theme=dark] .av-eq-ciclo,html[data-theme=dark] .av-eq-ciclo-ultima,html[data-theme=dark] .av-eq-ciclo-proximo,html[data-theme=dark] .av-eq-ciclos-tabela th{color:#a9bccd}
+html[data-theme=dark] .av-eq-ciclo-faixa{background:#172b40;border-color:#2f4a64}
+html[data-theme=dark] .av-eq-ciclo-troca,html[data-theme=dark] .av-eq-ciclos summary{color:#bfe0fb}
+html[data-theme=dark] .av-eq-ciclo-aviso{color:#8fd9a8}
+html[data-theme=dark] .av-eq-ciclos-tabela th,html[data-theme=dark] .av-eq-ciclos-tabela td{border-color:#2f4a64}
+@media(max-width:480px){.av-eq-ciclo-faixa>.op-button{width:100%}.av-eq-ciclos-tabela th,.av-eq-ciclos-tabela td{padding:5px 6px}}
 /* 17/11/2026 (pedido do usuário): Meu perfil da equipe proporcional: "Dados do acesso" à esquerda nas duas linhas e, à
    direita, "Unidades que você acessa" em cima e "Segurança da conta" embaixo (antes as Unidades esticavam vazias ao
    lado dos dados e a Segurança ficava sozinha embaixo). */

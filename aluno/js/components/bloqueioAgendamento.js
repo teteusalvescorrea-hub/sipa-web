@@ -2,9 +2,12 @@
 // tela explica que faltam as primeiras etapas, com a linha do tempo: o que o aluno já fez, onde está e o que falta. As
 // pendências vêm da API (LiberacaoDoAlunoHelper.PendenciasDoAluno), sempre com estes nomes e nesta ordem.
 // 25/11/2026: o toxicológico não trava (pode ser feito por último); por isso não entra na lista dos exames exigidos.
-const EXAMES=[['Exame oftalmológico','Oftalmológico'],['Avaliação psicológica','Psicológica'],['Exame médico','Médico']];
-const VALIDACAO='Validação do cadastro pela recepção',TEORICA='Prova teórica aprovada',LADV='LADV',LIBERACAO='Liberação para agendamento';
-const CONHECIDAS=new Set([VALIDACAO,TEORICA,LADV,LIBERACAO,'Exame toxicológico',...EXAMES.map(([n])=>n)]);
+// 07/12/2026 (rodada da agIA, B1, #11 e #12): "Exames médicos" (oftalmológico e médico) e "Avaliação psicológica" em
+// etapas separadas. A validação do cadastro vale pelos dois nomes: o novo (D1) e o antigo, até a API trocar.
+import {MARCA} from '../../../shared/js/marca.js';
+const EXAMES=[['Exame oftalmológico','Oftalmológico'],['Exame médico','Médico']],PSICOLOGICA='Avaliação psicológica';
+const VALIDACAO=['Validação do cadastro','Validação do cadastro pela recepção'],TEORICA='Prova teórica aprovada',LADV='LADV',LIBERACAO='Liberação para agendamento';
+const CONHECIDAS=new Set([...VALIDACAO,PSICOLOGICA,TEORICA,LADV,LIBERACAO,'Exame toxicológico',...EXAMES.map(([n])=>n)]);
 
 const ESTILO=`
 .booking-main.booking-bloqueado>:not(.booking-bloqueio-camada){filter:blur(5px);opacity:.55;pointer-events:none;user-select:none}
@@ -63,12 +66,13 @@ export function etapasDoBloqueio(pendencias=[],liberacao=null){
  const falta=new Set(pendencias);
  const examesFeitos=EXAMES.filter(([n])=>!falta.has(n)).length;
  const etapas=[
-  {chave:'cadastro',titulo:'Cadastro validado pela autoescola',feito:!falta.has(VALIDACAO),feitoTexto:'Cadastro conferido',faltaTexto:'A AgIA confere os seus dados e documentos'},
-  {chave:'exames',titulo:'Exames',feito:examesFeitos===EXAMES.length,feitoTexto:'Todos os exames em dia',faltaTexto:examesFeitos+' de '+EXAMES.length+' concluídos',exames:EXAMES.map(([n,curto])=>({nome:curto,ok:!falta.has(n)}))},
+  {chave:'cadastro',titulo:'Cadastro validado pela autoescola',feito:!VALIDACAO.some(v=>falta.has(v)),feitoTexto:'Cadastro conferido',faltaTexto:'A '+MARCA+' está aguardando a validação do seu cadastro.'},
+  {chave:'exames',titulo:'Exames médicos',feito:examesFeitos===EXAMES.length,feitoTexto:'Todos os exames médicos em dia',faltaTexto:examesFeitos+' de '+EXAMES.length+' concluídos',exames:EXAMES.map(([n,curto])=>({nome:curto,ok:!falta.has(n)}))},
+  {chave:'psicologica',titulo:'Avaliação psicológica',feito:!falta.has(PSICOLOGICA),feitoTexto:'Concluída',faltaTexto:'Pendente'},
   {chave:'teorica',titulo:'Prova teórica',feito:!falta.has(TEORICA),feitoTexto:'Aprovado',faltaTexto:'Aguardando a aprovação na prova teórica'},
   {chave:'ladv',titulo:'LADV',feito:!falta.has(LADV),feitoTexto:'LADV emitida',faltaTexto:'Licença de Aprendizagem de Direção Veicular'},
   {chave:'liberacao',titulo:'Liberação para agendar',feito:!falta.has(LIBERACAO),feitoTexto:'Liberado',
-   faltaTexto:liberacao?.solicitadaEm?'Pedido enviado'+(diaMes(liberacao.solicitadaEm)?' em '+diaMes(liberacao.solicitadaEm):'')+'. A AgIA avisa quando liberar.':liberacao?.podeSolicitar?'Você já pode pedir a liberação':'Depois das etapas acima, a AgIA libera o agendamento'},
+   faltaTexto:liberacao?.solicitadaEm?'Pedido enviado'+(diaMes(liberacao.solicitadaEm)?' em '+diaMes(liberacao.solicitadaEm):'')+'. A '+MARCA+' avisa quando liberar.':liberacao?.podeSolicitar?'Você já pode pedir a liberação':'Depois das etapas acima, a '+MARCA+' libera o agendamento'},
   {chave:'aulas',titulo:'Agendar as aulas práticas',feito:false,faltaTexto:'Liberado assim que as etapas acima forem concluídas'},
  ];
  let achou=false;for(const e of etapas){e.estado=e.feito?'feito':!achou?(achou=true,'atual'):'pendente';}
@@ -85,7 +89,7 @@ export function mostrarBloqueioAgendamento({pendencias=[],liberacao=null,pedirLi
  const cartao=el('section',undefined,'booking-bloqueio-cartao');cartao.setAttribute('role','alertdialog');cartao.setAttribute('aria-modal','false');cartao.setAttribute('aria-labelledby','booking-bloqueio-titulo');
  const titulo=el('h2','Seu agendamento ainda está bloqueado');titulo.id='booking-bloqueio-titulo';
  cartao.append(el('span','Agendamento bloqueado','booking-bloqueio-selo'),titulo,
-  el('p','Para agendar as aulas práticas, primeiro é preciso concluir as etapas abaixo. Assim que todas estiverem concluídas, a AgIA libera o agendamento das suas aulas.'));
+  el('p','Para agendar as aulas práticas, primeiro é preciso concluir as etapas abaixo. Assim que todas estiverem concluídas, a '+MARCA+' libera o agendamento das suas aulas.'));
  const linha=el('ol',undefined,'booking-linha');
  etapas.forEach((e,i)=>{
   const li=el('li',undefined,'booking-etapa '+e.estado);li.dataset.etapa=e.chave;li.dataset.estado=e.estado;

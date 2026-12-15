@@ -1,6 +1,7 @@
 // 13/11/2026 (pedido do usuário): o Master edita o próprio perfil por inteiro no "Meu perfil": foto de identificação,
 // nome, e-mail de acesso, telefone e CPF de acesso. E-mail e CPF pedem a senha atual (a API confere e grava na hora para o
 // Master). A foto (JPG ou PNG, até 5 MB) aparece no perfil e no selo da barra lateral.
+// 06/12/2026 (rodada da agIA): o e-mail é opcional com o CPF; a conta precisa de um dos dois para entrar.
 import {el,botao,card,modal,mostrarToast} from '../../nivel-1-operador/js/components/uiOperador.js';
 import {formularioAdministrativo} from './formularioAdministrativo.js';
 import {formatarCpf,ativarMascaraCpf} from '../js/formatacao.js';
@@ -68,14 +69,15 @@ export async function montarPerfilEditavel(host,{raiz,servico,op,nomePerfil,unid
 
  // Dados: nome, e-mail, telefone e CPF; e-mail e CPF trocados pedem a senha atual.
  function abrirEdicao(){
-  formularioAdministrativo(raiz,'Editar perfil',[['nome','Nome completo','text',dados.nome],['email','E-mail de acesso','email',dados.email],['telefone','Telefone com DDD (opcional)','tel',telefoneLegivel(dados.telefone)],['cpf','CPF de acesso (opcional)','text',dados.cpf?formatarCpf(dados.cpf):''],['senhaAtual','Senha atual (só para trocar o e-mail ou o CPF)','password','']],async v=>{
+  formularioAdministrativo(raiz,'Editar perfil',[['nome','Nome completo','text',dados.nome],['email','E-mail de acesso','email',dados.email],['telefone','Telefone com DDD (opcional)','tel',telefoneLegivel(dados.telefone)],['cpf','CPF de acesso','text',dados.cpf?formatarCpf(dados.cpf):''],['senhaAtual','Senha atual (só para trocar o e-mail ou o CPF)','password','']],async v=>{
    const novoEmail=String(v.email||'').trim().toLowerCase(),novoCpf=digitos(v.cpf),trocaLogin=novoEmail!==String(dados.email||'').toLowerCase()||novoCpf!==digitos(dados.cpf);
+   if(!novoEmail&&!novoCpf)throw new Error('Informe o CPF ou o e-mail.');
    if(trocaLogin&&!v.senhaAtual)throw new Error('Para trocar o e-mail ou o CPF, digite a sua senha atual.');
    await servico.salvarMeuPerfil({nome:v.nome,email:novoEmail,telefone:v.telefone,cpf:novoCpf,senhaAtual:trocaLogin?v.senhaAtual:null});
    dados={...dados,...await servico.meuPerfil()};preencher();await mostrarFoto();mostrarToast('Perfil atualizado.');
-  },{confirmacao:false,descricao:'Mude o que precisar. O CPF e o e-mail são os seus logins: para trocar algum deles, confirme com a senha atual.'});
+  },{confirmacao:false,descricao:'Mude o que precisar. O CPF e o e-mail são os seus logins (informe pelo menos um): para trocar algum deles, confirme com a senha atual.'});
   const f=raiz.querySelector('[data-admin-formulario][open]');if(!f)return;
-  for(const n of ['telefone','cpf','senhaAtual']){const c=f.querySelector(`[name=${n}]`);if(c)c.required=false;}
+  for(const n of ['email','telefone','cpf','senhaAtual']){const c=f.querySelector(`[name=${n}]`);if(c)c.required=false;}
   const cpf=f.querySelector('[name=cpf]');if(cpf)ativarMascaraCpf(cpf);const senha=f.querySelector('[name=senhaAtual]');if(senha)senha.autocomplete='current-password';
  }
 }
