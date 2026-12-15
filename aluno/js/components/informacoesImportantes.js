@@ -4,6 +4,7 @@
 import {obterUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
 import {DESLOCAMENTOS_CARRO} from '../../../shared/js/operacaoCarro.js';
 import {LOCAIS_ONIBUS} from '../../../shared/js/categorias.js';
+import {MARCA} from '../../../shared/js/marca.js';
 
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!=null)n.textContent=texto;if(classe)n.className=classe;return n;};
 const DIAS=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
@@ -27,7 +28,7 @@ export function locaisDoAluno({unidade,unidadeCarro,categorias=[]}={}){
   if(origem==='Novo Milênio'){const c=local('Vila Velha');itens.push({texto:'Todas as aulas de carro são na '+c.nome+'.',endereco:c.endereco,referencia:c.referencia});}
   else if(origem){const base=local(origem);itens.push({texto:'Aulas de carro na '+base.nome+'.',endereco:base.endereco,referencia:base.referencia});
    for(const d of DESLOCAMENTOS_CARRO.filter(x=>x.origem===origem)){const destino=local(d.destino);itens.push({texto:DIAS[d.dia].charAt(0).toUpperCase()+DIAS[d.dia].slice(1)+': as aulas são na '+destino.nome+'.',endereco:destino.endereco,referencia:destino.referencia,destaque:true});}}
-  else itens.push({texto:'O local das aulas de carro segue a sua unidade (a AgIA mostra o endereço em cada aula).'});
+  else itens.push({texto:'O local das aulas de carro segue a sua unidade (a '+MARCA+' mostra o endereço em cada aula).'});
   blocos.push({categoria:'B',titulo:'Aulas de carro (4 rodas)',itens});
  }
  if(cats.includes('A')){const c=local('Vila Velha');blocos.push({categoria:'A',titulo:'Aulas de moto (2 rodas)',itens:[{texto:'Todas as aulas de moto são na '+c.nome+'.',endereco:c.endereco}]});}
@@ -72,7 +73,8 @@ function carregarCss(){
 }
 
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-// O PDF: uma página de impressão com o visual da AgIA; o navegador abre "Salvar como PDF".
+// O PDF: uma página de impressão com o visual da agIA; o navegador abre "Salvar como PDF".
+// 07/12/2026 (rodada da agIA, I1): a marca do topo e do rodapé vem da MARCA, e as dúvidas vão para a unidade pelo chat.
 export function htmlDoPdf(aluno={}){
  const hoje=new Date().toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});
  const locais=locaisDoAluno(aluno).map(b=>`<div class="local"><h4>${esc(b.titulo)}</h4>${b.itens.map(i=>`<p class="${i.destaque?'destaque':''}"><b>${esc(i.texto)}</b>${i.endereco?`<br><span>${esc(i.endereco)}</span>`:''}${i.referencia?`<br><i>Ponto de referência: ${esc(i.referencia)}</i>`:''}</p>`).join('')}</div>`).join('');
@@ -89,10 +91,10 @@ h3{margin:14px 0 6px;font-size:12pt;color:#0f3557;border-left:4px solid #1769aa;
 .local p{margin:4px 0;font-size:10pt}.local p span{color:#3d5268}.local p i{color:#53687d;font-size:9pt}.local p.destaque{padding:4px 6px;border-radius:6px;background:#fff7e6}
 ul{margin:0;padding-left:18px}li{margin:3px 0}section{break-inside:avoid}
 footer{margin-top:18px;padding-top:8px;border-top:1px solid #c9dbeb;font-size:8.5pt;color:#53687d;display:flex;justify-content:space-between}
-</style></head><body><header><div><div class="marca">Ag<span>IA</span></div><div class="sub">Gestão inteligente de agenda</div></div><div class="aluno">${aluno.nome?`<b>${esc(aluno.nome)}</b>`:''}${aluno.unidade?esc(String(aluno.unidade))+'<br>':''}Emitido em ${esc(hoje)}</div></header>
+</style></head><body><header><div><div class="marca">${esc(MARCA.slice(0,-2))}<span>${esc(MARCA.slice(-2))}</span></div><div class="sub">Gestão inteligente de agenda</div></div><div class="aluno">${aluno.nome?`<b>${esc(aluno.nome)}</b>`:''}${aluno.unidade?esc(String(aluno.unidade))+'<br>':''}Emitido em ${esc(hoje)}</div></header>
 <h1>Informações importantes</h1><p class="intro">Regras das aulas práticas e locais onde elas acontecem. Leia com atenção antes da primeira aula.</p>
 <h3>Onde são as suas aulas</h3><div class="locais">${locais}</div>${regras}
-<footer><span>AgIA · Auto Escola</span><span>Dúvidas: fale com a Recepção da sua unidade.</span></footer>
+<footer><span>${esc(MARCA)} · Auto Escola</span><span>Dúvidas: fale com a sua unidade pelo chat.</span></footer>
 <script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));<\/script></body></html>`;
 }
 function gerarPdf(aluno){

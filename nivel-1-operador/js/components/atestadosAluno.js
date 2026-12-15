@@ -18,7 +18,7 @@ export async function montarAtestadosAluno(host, aluno, servico) {
   catch (e) { secao.replaceChildren(el('h4', 'Atestados e reposições'), el('p', e?.message || 'Não foi possível carregar os atestados.', 'op-help')); return; }
 
   secao.replaceChildren(el('h4', 'Atestados e reposições'),
-    el('p', 'Períodos em que o aluno esteve afastado por atestado e as aulas que voltaram como reposição de atestado. A reposição de atestado não gera remuneração ao instrutor.', 'op-help'));
+    el('p', 'Períodos em que o aluno esteve afastado por atestado e as aulas que voltaram como reposição de aula por atestado. A reposição de aula por atestado não gera remuneração ao instrutor.', 'op-help'));
   if (!lista?.length) { secao.append(el('p', 'Nenhum atestado enviado por este aluno.', 'op-atestados-vazio')); return; }
 
   for (const a of lista) {
@@ -47,7 +47,7 @@ export async function montarAtestadosAluno(host, aluno, servico) {
 
     if (a.reposicoes?.length) {
       const bloco = el('div', undefined, 'op-atestado-bloco');
-      bloco.append(el('h5', 'Reposições de atestado'));
+      bloco.append(el('h5', 'Reposições de aula por atestado'));
       const ul = el('ul', undefined, 'op-atestado-lista');
       for (const r of a.reposicoes) {
         const li = el('li');

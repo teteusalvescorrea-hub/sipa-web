@@ -132,7 +132,8 @@ export function criarServicoInstrutor(){
  // null = rota ausente no servidor (o Início fica como antes). A satisfação vem sem valor (as notas ficam com a autoescola).
  let rotaIndicadores=true;
  const indicadores=async()=>{if(!rotaIndicadores)return null;try{return await api.Get('indicadores/instrutor/me');}catch(e){if(semRota(e)){rotaIndicadores=false;return null;}throw comoErro(e);}};
- // 18/11/2026 (tarefa 8): o instrutor não vê mais as próprias avaliações (só Gerência e Master; a API responde 403).
- // 06/12/2026 (junção com o Matheus): vale a tarefa 8; o quadro quinzenal do Matheus (24/11) fica de fora até o João decidir.
- return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,registrarResultadoProva,indicadores,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
+ // Rodada da agIA (#25 b): as avaliações que os alunos deram ao instrutor voltam (a tarefa 8 tinha tirado), até o último
+ // ciclo fechado e sem identificar o aluno; um quadro por autoescola (Quadros).
+ const minhasAvaliacoes=async()=>{try{return await api.Get('motoristas/me/avaliacoes');}catch(e){throw comoErro(e);}};
+ return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,registrarResultadoProva,minhasAvaliacoes,indicadores,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
 }

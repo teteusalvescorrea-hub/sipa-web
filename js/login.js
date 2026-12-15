@@ -3,6 +3,7 @@
 import {normalizarCpfEntrada,formatarCpfEntrada,ativarMascaraCpf} from '../shared/js/formatacao.js';
 import '../shared/js/selectsComBusca.js';
 import '../shared/js/errosDeCampo.js';
+import {MARCA} from '../shared/js/marca.js';
 export const normalizarCPF=normalizarCpfEntrada;
 export const formatarCPF=formatarCpfEntrada;
 // 25/11/2026 (pedido do usuário): qualquer CPF de 11 dígitos entra (sem o dígito verificador), como no cadastro e na API.
@@ -27,7 +28,7 @@ function informar(texto, tipo = "error", campo) {
     mensagem.textContent = texto; mensagem.className = `form-message ${texto ? `visible ${tipo}` : ""}`;
     if (campo) { campo.setAttribute("aria-invalid", "true"); campo.focus(); }
 }
-// Equipe (ADM 1, 2 e 3) entra com CPF ou e-mail no mesmo campo; aluno e instrutor, só CPF.
+// Todos os perfis (aluno, instrutor e equipe) entram com o CPF ou o e-mail no mesmo campo; a conta sem e-mail, pelo CPF.
 // A máscara só formata quando o texto é numérico, então o e-mail passa intacto.
 ativarMascaraCpf(cpf,{permitirNome:true});
 const tipoAcesso=document.getElementById('tipo-acesso'),rotuloLogin=document.querySelector('label[for="login-cpf"]');
@@ -56,12 +57,14 @@ const emailValido = valor => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor);
 
 // Senha provisória (deveTrocarSenha): o login não devolve token. No aluno, a troca é no primeiro acesso com o código
 // do e-mail (js/primeiroAcesso.js, 18/11/2026): POST /api/usuarios/trocar-senha-provisoria/codigo e depois a troca.
-// Uma conta, vários perfis (decisão do João em 03/11): o mesmo CPF pode ser aluno e instrutor. O login pergunta com qual entrar.
+// Sem e-mail na conta (#22, rodada da agIA), a troca é sem o código: a senha provisória foi entregue em mãos.
+// Uma conta, vários perfis (decisão do João em 03/11): a mesma conta pode ser aluno e instrutor, pelo CPF ou pelo e-mail.
+// O login pergunta com qual entrar.
 function escolherPerfil(perfis) {
     return new Promise(resolve => {
         const nomes = { 1: "Aluno", 2: "Instrutor" };
         const d = document.createElement("dialog"); d.className = "login-provisoria"; d.setAttribute("aria-labelledby", "perfil-titulo");
-        d.innerHTML = '<form method="dialog"><h2 id="perfil-titulo">Como deseja entrar?</h2><p>Este CPF tem mais de um acesso na AgIA.</p><div data-perfis style="display:grid;gap:8px"></div><footer><button type="button" data-perfil-cancelar>Cancelar</button></footer></form>';
+        d.innerHTML = '<form method="dialog"><h2 id="perfil-titulo">Como deseja entrar?</h2><p>Esta conta tem mais de um acesso na ' + MARCA + '.</p><div data-perfis style="display:grid;gap:8px"></div><footer><button type="button" data-perfil-cancelar>Cancelar</button></footer></form>';
         let escolhido = null;
         for (const p of perfis) {
             const valor = p?.valor ?? p, b = document.createElement("button");
@@ -99,19 +102,18 @@ form.addEventListener("submit", async event => {
             resposta = await login(identificacao, senha.value, perfilEscolhido);
         }
         if (resposta?.deveTrocarSenha && !resposta.token) {
-            // 18/11/2026: primeiro o código no e-mail; sem e-mail na conta, a Recepção resolve.
+            // 18/11/2026: primeiro o código no e-mail. Sem e-mail na conta (#22), a troca é sem o código.
             const primeiroAcesso = await import('./primeiroAcesso.js'), provisoria = senha.value;
             const pedirCodigo = () => pedirCodigoPrimeiroAcesso(identificacao, provisoria, perfilEscolhido);
-            let envio;
+            let envio = null;
             try { envio = await pedirCodigo(); }
             catch (falha) {
-                limparSessao();
-                if (primeiroAcesso.semEmail(falha)) { informar(primeiroAcesso.MENSAGEM_SEM_EMAIL, 'info'); return; }
-                throw falha;
+                if (!primeiroAcesso.semEmail(falha)) { limparSessao(); throw falha; }
             }
-            informar('Primeiro acesso: confirme o código enviado ao seu e-mail e crie sua senha.', 'info');
+            const semCodigo = !envio;
+            informar(semCodigo ? 'Primeiro acesso: crie sua senha.' : 'Primeiro acesso: confirme o código enviado ao seu e-mail e crie sua senha.', 'info');
             resposta = await primeiroAcesso.abrirPrimeiroAcesso({
-                envio, reenviar: pedirCodigo, minimo: 4, // 13/11/2026: mínimo de 4 caracteres para todos
+                envio, semCodigo, reenviar: pedirCodigo, minimo: 4, // 13/11/2026: mínimo de 4 caracteres para todos
                 trocar: (codigo, nova) => (novaSenhaCriada = nova, trocarSenhaProvisoria(identificacao, provisoria, nova, perfilEscolhido, codigo)),
             });
             // Conta com dois perfis: a senha já foi trocada; falta escolher com qual perfil entrar.
@@ -136,13 +138,15 @@ form.addEventListener("submit", async event => {
         }
         if(!Object.hasOwn(destinos, perfil)){
             limparSessao();
-            informar('Esta conta não tem um painel disponível na AgIA.','info');return;
+            informar('Esta conta não tem um painel disponível na ' + MARCA + '.','info');return;
         }
         redirecionando = true; informar("Login realizado. Abrindo seu painel…", "success");
         window.location.assign(destinos[perfil]);
     } catch (erro) {
         try { (await import('../shared/js/sessao.js')).limparSessao(); } catch {}
-        informar(erro.status === 401 ? (equipeSelecionada() ? "CPF, e-mail ou senha inválidos, ou conta indisponível." : "CPF ou senha inválidos, ou conta indisponível.") : erro.message || "Não foi possível concluir o acesso. Tente novamente.");
+        // 401: o texto da API (o mesmo com ou sem conta; no e-mail, sugere o CPF). Sem ele, o genérico daqui.
+        const daApi = erro.status === 401 && erro.titulo && erro.message !== erro.titulo ? erro.message : '';
+        informar(erro.status === 401 ? (daApi || (equipeSelecionada() ? "CPF, e-mail ou senha inválidos, ou conta indisponível." : "CPF ou senha inválidos, ou conta indisponível.")) : erro.message || "Não foi possível concluir o acesso. Tente novamente.");
     } finally {
         if (!redirecionando) { enviando = false; entrar.disabled = false; form.removeAttribute("aria-busy"); entrar.querySelector("span").textContent = "Entrar"; entrar.querySelector("i").className = "fa-solid fa-arrow-right"; }
     }
@@ -151,7 +155,7 @@ form.addEventListener("submit", async event => {
 // Única configuração do contato: o destino já informado no link principal.
 const contato = document.getElementById("contato-recepcao");
 const urlContato = new URL(contato.href);
-urlContato.searchParams.set("text", "Olá! Estou tentando acessar minha conta na AgIA e preciso de ajuda.");
+urlContato.searchParams.set("text", `Olá! Estou tentando acessar minha conta na ${MARCA} e preciso de ajuda.`);
 contato.href = urlContato.href;
 document.querySelectorAll("[data-contato-copia]").forEach(link => { link.href = contato.href; });
 const recuperacao = document.getElementById("recuperar-acesso");

@@ -15,6 +15,7 @@ import {formatarData,hojeBrasil} from '../../../shared/js/calendario.js';
 import {nomeDoVeiculo,formatarCpf} from '../../../shared/js/formatacao.js';
 import {NOMES_CATEGORIA} from '../../../shared/js/categorias.js';
 import {avisarErro,confirmarAcao} from '../../../shared/components/confirmarAcao.js';
+import {MARCA} from '../../../shared/js/marca.js';
 
 // As provas práticas de cada categoria e a situação de cada aluno no dia.
 const PRATICAS=Object.freeze([['A','praticaMoto','Prova prática · Moto'],['B','praticaCarro','Prova prática · Carro'],['D','praticaOnibus','Prova prática · Ônibus']]);
@@ -125,7 +126,7 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
  veiculo.addEventListener('change',pintarFicha);instrutor.addEventListener('change',()=>queueMicrotask(pintarFicha));
  // 25/11/2026 (pedido do usuário): o aviso do que acontece com as aulas marcadas com o instrutor ou o veículo da prova.
  const ajuda=el('div',undefined,'op-provas-aviso');ajuda.setAttribute('role','note');ajuda.dataset.opAvisoProva='';
- ajuda.append(el('strong','Aviso'),el('p','Se algum aluno tiver aula marcada com o instrutor ou o veículo da prova na manhã desse dia, a aula será cancelada e o aluno receberá o aviso automaticamente pelo chat da AgIA, informando que a aula voltou para o saldo dele.'+(gerencia?'':' Depois de marcada, só a Gerência troca a data, o instrutor ou o veículo.')));
+ ajuda.append(el('strong','Aviso'),el('p','Se algum aluno tiver aula marcada com o instrutor ou o veículo da prova na manhã desse dia, a aula será cancelada e o aluno receberá o aviso automaticamente pelo chat da '+MARCA+', informando que a aula voltou para o saldo dele.'+(gerencia?'':' Depois de marcada, só a Gerência troca a data, o instrutor ou o veículo.')));
  // 18/11/2026 (tarefa 11): todos os campos obrigatórios, com a mensagem embaixo de cada um (da tela ou da API).
  const obrigatorios=el('p','Todos os campos são obrigatórios. A prova é só de manhã, até 11:00, e o instrutor e o veículo ficam fora da agenda até 13:00.','op-help');
  const erros={},campoComErro=(rotulo,controle,chave,dica)=>{const c=campo(rotulo,controle),m=el('small','','op-dias-prova-erro');m.id='erro-prova-'+chave;m.hidden=true;m.setAttribute('role','alert');m.dataset.opErroProva=chave;controle.setAttribute('aria-describedby',m.id);if(dica)c.append(dica);c.append(m);erros[chave]={controle,m};return c;};

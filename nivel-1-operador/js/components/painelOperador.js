@@ -2,6 +2,7 @@
 // Em ambiente real só integrar após autorização do operador/unidade no servidor.
 // A demonstração local injeta callbacks próprios e nunca utiliza a sessão real.
 import { iconeSvg } from "./uiOperador.js";
+import { MARCA } from "../../../shared/js/marca.js";
 
 // 10/11/2026: o ícone de cada seção registrada depois (Recepção, Gerência e Master). Mensagens usa o balão, igual ao do
 // Instrutor e do Aluno; o grid genérico só fica para alguma seção nova sem ícone próprio.
@@ -20,7 +21,7 @@ const SECOES = Object.freeze({
     instrutores: ["Instrutores", "Instrutores da unidade", "Consulte os profissionais vinculados à sua unidade."],
     perfil: ["Meu perfil", "Meu perfil", "Identidade e permissões do atendimento atual."],
     agenda: ["Agenda da Unidade", "Agenda da Unidade", "Consulte as aulas e a disponibilidade dos recursos da unidade."],
-    verificacoes: ["Verificações", "Verificações", "Acompanhe os atestados dos alunos. A AgIA envia cada um direto para a decisão da Gerência."],
+    verificacoes: ["Verificações", "Verificações", "Acompanhe os atestados dos alunos. A " + MARCA + " envia cada um direto para a decisão da Gerência."],
     recursos: ["Recursos da unidade", "Recursos da unidade", "Veículos, instrutores e equipamentos vinculados à sua unidade."]
 });
 

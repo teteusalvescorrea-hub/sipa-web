@@ -38,12 +38,12 @@ test('a troca leva o código e guarda o token', async () => {
     assert.ok([...guardado.values()].includes('jwt-de-teste'));
 });
 
-test('sem e-mail na conta: o erro traz o código "sem-email" e a tela manda procurar a Recepção', async () => {
+test('sem e-mail na conta: o erro traz o código "sem-email" e a tela segue sem o código (#22), sem citar setor', async () => {
     respostas = [rota('POST', 'usuarios/trocar-senha-provisoria/codigo', { title: 'Erro de validação.', detail: 'Seu cadastro não tem e-mail.', codigo: 'sem-email', listErrors: ['Seu cadastro não tem e-mail.'] }, 400)];
     const erro = await pedirCodigoPrimeiroAcesso('66000189095', 'Prov-123').then(() => null, e => e);
     assert.equal(erro?.status, 400);
     assert.equal(primeiro.semEmail(erro), true);
-    assert.match(primeiro.MENSAGEM_SEM_EMAIL, /Recepção/);
+    assert.doesNotMatch(primeiro.MENSAGEM_SEM_EMAIL, /Recepção/);
 });
 
 test('código: 6 números; recusas da API voltam ao passo do código', () => {
@@ -58,14 +58,28 @@ test('código: 6 números; recusas da API voltam ao passo do código', () => {
     assert.equal(primeiro.textoDoErro({ erros: ['Código incorreto. Você ainda tem 4 tentativa(s).'] }, 'x'), 'Código incorreto. Você ainda tem 4 tentativa(s).');
 });
 
-test('o login pede o código antes da troca e não tem mais a troca sem código', async () => {
+test('o login pede o código antes da troca; sem e-mail na conta, abre a troca sem o código (#22)', async () => {
     const fonte = await readFile(new URL('../js/login.js', import.meta.url), 'utf8');
     assert.match(fonte, /pedirCodigoPrimeiroAcesso\(identificacao, provisoria, perfilEscolhido\)/);
     assert.match(fonte, /trocarSenhaProvisoria\(identificacao, provisoria, nova, perfilEscolhido, codigo\)/);
     assert.match(fonte, /semEmail\(falha\)/);
+    assert.match(fonte, /abrirPrimeiroAcesso\(\{\s*envio, semCodigo,/);
+    assert.doesNotMatch(fonte, /MENSAGEM_SEM_EMAIL/);
     assert.doesNotMatch(fonte, /pedirNovaSenha/);
     const dialogo = await readFile(new URL('../js/primeiroAcesso.js', import.meta.url), 'utf8');
     assert.match(dialogo, /autocomplete="one-time-code"/);
     assert.match(dialogo, /inputmode="numeric"/);
     assert.match(dialogo, /data-provisoria-reenviar/);
+    assert.match(dialogo, /semCodigo = false/);
+    assert.match(dialogo, /if \(semCodigo\) \{ d\.showModal\(\); irPara\('senha'\); return; \}/);
+    // O "Reenviar código" que volta "sem-email" (o e-mail saiu da conta no meio) segue sem o código.
+    assert.match(dialogo, /if \(semEmail\(falha\)\) \{ semCodigo = true; codigo\.value = ''; irPara\('senha'\); aviso\.textContent = MENSAGEM_SEM_EMAIL; \}/);
+});
+
+test('a troca sem código (#22) não manda o campo codigo', async () => {
+    chamadas.length = 0;
+    respostas = [rota('POST', 'usuarios/trocar-senha-provisoria', { token: 'jwt-sem-codigo', perfil: { valor: 1, descricao: 'Aluno' } })];
+    const r = await trocarSenhaProvisoria('66000189095', 'Prov-123', 'NovaSenha1', null, '');
+    assert.equal(r.token, 'jwt-sem-codigo');
+    assert.deepEqual(chamadas[0].corpo, { login: '66000189095', senhaProvisoria: 'Prov-123', novaSenha: 'NovaSenha1' });
 });

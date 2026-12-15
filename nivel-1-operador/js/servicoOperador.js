@@ -8,6 +8,7 @@ import * as regras from './dominioOperador.js';
 import {resumirCreditosRecepcao} from '../../aluno/js/domain/creditosRecepcao.js';
 import { atualizarExame } from './exames.js';
 import {editarCadastro,salvarExamesFicha,movimentarProva,linhaTempoAluno,provasDoAluno} from './fichaOperador.js';
+import {MARCA} from '../../shared/js/marca.js';
 // Porta de dados: ler() e alterar(transformacao) pertencem ao adaptador. Uma API
 // futura deve obter a identidade no servidor, filtrar consultas e autorizar cada
 // comando; nunca receber do navegador uma unidade arbitrária como autorização.
@@ -42,7 +43,7 @@ export function servicoOperador(adaptador, identidade, {prepararRedefinicao,prep
                 const aluno=regras.alunoAutorizado(e,identidade,a.alunoId);if(regras.principal(aluno)!==regras.unidade(identidade.unidade))throw new Error('Atestados devem ser enviados ? recep??o da unidade principal do aluno.');const meta=await validarAtestado(arquivo),nova=solicitarMedico(aluno,a,e.recursos.map(r=>({...r,tipo:r.tipo==='Instrutores'?'instrutor':'veiculo'})),{id:operacaoId,documento:{...meta,id:operacaoId},observacoes});
                 if(nova===a)return e;
                 nova.cancelamento={...nova.cancelamento,responsavel:a.cancelamento?.responsavel||identidade.id,origem:a.cancelamento?.origem||'recepcao'};
-                const evento=nova.solicitacaoMedica.eventos.at(-1);evento.responsavel=identidade.id;evento.acao='Atestado anexado; a AgIA retém o crédito até a decisão da Gerência.';nova.historico.at(-1).responsavel=identidade.id;
+                const evento=nova.solicitacaoMedica.eventos.at(-1);evento.responsavel=identidade.id;evento.acao='Atestado anexado; a '+MARCA+' retém o crédito até a decisão da Gerência.';nova.historico.at(-1).responsavel=identidade.id;
                 await guardarAtestado({id:operacaoId,alunoId:aluno.id,arquivo,hash:meta.hash});uploadNovo=true;
                 return {...e,aulas:e.aulas.map(x=>x.id===aulaId?nova:x)};
             });}catch(e){if(uploadNovo)await descartarUploadNaoSalvo(operacaoId);throw e;}

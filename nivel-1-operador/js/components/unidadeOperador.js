@@ -1,4 +1,5 @@
 import {guardarUnidadeEscolhida} from '../../../shared/js/permissoesAdministrativas.js';
+import {MARCA} from '../../../shared/js/marca.js';
 import {confirmarExclusao} from '../../../shared/components/excluirCadastro.js';
 import {confirmarAcao} from '../../../shared/components/confirmarAcao.js';
 import {montarAcessoAluno} from './redefinirSenhaAluno.js';
@@ -19,7 +20,7 @@ import {montarVerificacoesMedicas} from './verificacoesMedicas.js';
 import {CAMBIOS,nomeCambio,unidadeCarroPermitida} from '../../../shared/js/operacaoCarro.js';
 import {montarReservaRecepcao} from './reservaRecepcao.js';
 import {botaoCadastroRecurso,abrirFormularioInstrutor,abrirFormularioVeiculo} from './cadastroRecurso.js';
-import {AVISO_ONIBUS,NOMES_CATEGORIA,LOCAIS_ONIBUS} from '../../../shared/js/categorias.js';
+import {AVISO_ONIBUS,NOMES_CATEGORIA,LOCAIS_ONIBUS,rotuloCategoria,OPCOES_MATRICULA,textoDaPista} from '../../../shared/js/categorias.js';
 import {marcarErrosDoServidor} from '../../../shared/js/errosDeCampo.js';
 import {montarEdicaoCadastro,montarJornada,etapaAtual,montarExamesProvas,montarProvas,montarHistoricoProvas,montarLinhaTempo} from './fichaEvolucao.js';
 import {el,botao,campo,select,entrada,modal,card,iconeSvg,mostrarToast,campoArquivo,mostrarAviso} from './uiOperador.js';
@@ -35,6 +36,7 @@ import {hojeBrasil,formatarData,dataBrasilia,horaBrasilia,somarDias,comFusoBrasi
 import {formatarCpf,ativarMascaraCpf,formatarTelefone,nomeDoVeiculo} from '../../../shared/js/formatacao.js';
 import {nomeUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
 import {OPCOES_TIPO_AULA,TIPOS_AULA} from '../../../shared/js/tiposAula.js';
+import {botaoAlterarTipoAula,linhaAulasPorTipo} from './alterarTipoAula.js';
 import {montarAtestadosAluno,garantirCssAtestados} from './atestadosAluno.js';
 // 07/12/2026 (plano item 7): a visão "Pendências" das Liberações.
 import {montarPendenciasAlunos} from './pendenciasAlunos.js';
@@ -58,8 +60,11 @@ function colocarNoTopo(secao,botaoAcao){const ancora=document.querySelector('[da
     botaoAcao.className='op-button op-button-primary';botaoAcao.dataset.opAcaoTopo=secao;if(!botaoAcao.querySelector('svg'))botaoAcao.prepend(iconeSvg('plus'));ancora.after(botaoAcao);}
 // Status do aluno (decisão do João em 31/10): não existe mais o "Pendente". Inativo, Incompleto (faltam dados) ou a etapa
 // da jornada até a habilitação — calculada aqui quando a ficha já trouxe exames e provas, senão a que a API manda.
-const ETAPAS_ALUNO=['Incompleto','Exames médicos','Prova teórica','Aulas práticas','Prova prática','Habilitado','Inativo'];
-const situacaoCadastro=a=>a.situacao==='Inativo'?'Inativo':a.situacao==='Incompleto'||!a.nascimento||!a.email||!a.telefone?'Incompleto':(a.examesAdministrativos||a.tentativasProvas?etapaAtual(a):a.etapa)||'Exames médicos';
+// 08/12/2026 (rodada da agIA, B2): no modo API, a etapa vem sempre da API (etapaAtual devolve a da lista), que agora separa
+// a "Avaliação psicológica" dos exames médicos.
+const ETAPAS_ALUNO=['Incompleto','Exames médicos','Avaliação psicológica','Prova teórica','Aulas práticas','Prova prática','Habilitado','Inativo'];
+// 07/12/2026 (rodada da agIA, B1, #23): o e-mail é opcional para o aluno com CPF; sem ele, o cadastro não fica Incompleto.
+const situacaoCadastro=a=>a.situacao==='Inativo'?'Inativo':a.situacao==='Incompleto'||!a.nascimento||!a.telefone?'Incompleto':(a.examesAdministrativos||a.tentativasProvas?etapaAtual(a):a.etapa)||'Exames médicos';
 const etapaDoFiltro=a=>situacaoCadastro(a).startsWith('Prova prática')?'Prova prática':situacaoCadastro(a);
 function campos(itens) {const dl=el('dl',undefined,'op-fields');for(const [k,v] of itens){const item=el('div');item.append(el('dt',k),el('dd',v==null||v===''?'Não informado':String(v)));dl.append(item);}return dl;}
 function tabela(titulos,linhas,vazio='Nenhum registro disponível.',ordem) {
@@ -74,7 +79,8 @@ function tabela(titulos,linhas,vazio='Nenhum registro disponível.',ordem) {
 // 16/11/2026 (bug apontado pelo usuário): o aluno com moto, carro e ônibus aparecia como "AB". A lista, o filtro, a ficha
 // e as aulas extras usam todas as categorias do aluno (a.categorias, da API); sem ela, vale o campo antigo (a.categoria).
 const categoriasDoAluno=a=>a?.categorias?.length?a.categorias:['A','B','D'].filter(c=>String(a?.categoria||'').includes(c));
-const textoCategorias=a=>categoriasDoAluno(a).join('');
+// 07/12/2026 (rodada da agIA, B1, #13): o rótulo da combinação ("A+D"; as antigas pelas letras).
+const textoCategorias=a=>rotuloCategoria(categoriasDoAluno(a).join(''));
 const temCategoria=(a,filtro)=>[...String(filtro)].every(c=>categoriasDoAluno(a).includes(c));
 export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}) {
     const identidade=servico.identidade, propria=unidade(identidade.unidade), permissoes=identidade.permissoes;
@@ -173,7 +179,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     // 07/12/2026 (Adriano 7.2 e 7.6): a modalidade de ingresso e a LADV também filtram, na mesma contagem e no "Limpar
     // filtros". Só com o contrato da API (o modo local não tem esses dados).
     const comContrato=!!servico.salvarContrato;
-    const filtros={busca:entrada('search'),situacao:select([['','Todas'],...ETAPAS_ALUNO]),categoria:select([['','Todas'],'A','B','D','AB','AD']),principal:select([['','Todas'],...UNIDADES]),carro:select([['','Todas'],...UNIDADES]),
+    const filtros={busca:entrada('search'),situacao:select([['','Todas'],...ETAPAS_ALUNO]),categoria:select([['','Todas'],...OPCOES_MATRICULA]),principal:select([['','Todas'],...UNIDADES]),carro:select([['','Todas'],...UNIDADES]),
         ...(comContrato?{modalidade:select([['','Todas'],...TIPOS_CNH,['sem','Não informada']]),ladv:select([['','Todas'],['regular','Regular'],['vencida','Vencida'],['sem-validade','Sem validade'],['nao-informada','Não informada']])}:{})};
     filtros.busca.placeholder='Nome ou CPF';filtros.busca.dataset.opBusca='';
     const filtrosVazios=()=>Object.fromEntries(Object.keys(filtros).map(k=>[k,'']));let filtrosAplicados=filtrosVazios();
@@ -203,7 +209,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     // só em Pendente ou Pedido; em Não elegível ele aparece desabilitado, com o que falta no título (a API recusa).
     const situacaoLib=a=>situacaoLiberacaoDoAluno(a),naoElegivel=a=>situacaoLib(a)?.id===1;
     const podeHabilitarAgendamento=a=>!!(a.contrato&&!a.contrato.agendamentoLiberadoEm&&situacaoLib(a)?.id!==4&&servico.liberarAgendamentoDoAluno&&permissoes.includes('anotar'));
-    async function habilitarAgendamento(a,apos){if(naoElegivel(a))return;if(!await confirmarAcao(a.nome+' vai poder agendar as próprias aulas práticas. A agIA avisa o aluno.',{titulo:'Habilitar agendamento',confirmar:'Habilitar'}))return;await executar(()=>servico.liberarAgendamentoDoAluno(a.id),'Agendamento habilitado. A agIA avisou o aluno.',apos);}
+    async function habilitarAgendamento(a,apos){if(naoElegivel(a))return;if(!await confirmarAcao(a.nome+' vai poder agendar as próprias aulas práticas. A '+MARCA+' avisa o aluno.',{titulo:'Habilitar agendamento',confirmar:'Habilitar'}))return;await executar(()=>servico.liberarAgendamentoDoAluno(a.id),'Agendamento habilitado. A '+MARCA+' avisou o aluno.',apos);}
     function botaoHabilitarAgendamento(a,apos){const b=botao('Habilitar agendamento',()=>habilitarAgendamento(a,apos),pedidoDeLiberacao(a)&&!naoElegivel(a)?'op-button op-button-primary':'op-button op-button-outline');b.dataset.opHabilitarAgendamento='';if(naoElegivel(a)){b.disabled=true;b.title=faltaParaHabilitar(a);}return b;}
     // 07/12/2026 (Adriano 6.1 e 7.6): os selos da lista e da ficha (status do agendamento, LADV e modalidade).
     const selo=(texto,classe)=>el('span',texto,'op-badge op-selo-'+(classe||'neutro'));
@@ -232,17 +238,17 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         paginacao.replaceChildren();if(total>1){paginacao.append(botao('Anterior',()=>{pagina=Math.max(1,pagina-1);listar();}));for(let i=Math.max(1,pagina-2);i<=Math.min(total,pagina+2);i++){const b=botao(String(i),()=>{pagina=i;listar();});if(i===pagina)b.setAttribute('aria-current','page');paginacao.append(b);}paginacao.append(botao('Próxima',()=>{pagina=Math.min(total,pagina+1);listar();}));}
     }
 
-    const form=el('form',undefined,'op-form-fields op-form-grid'),camposCadastro={nome:entrada('text'),cpf:entrada('text'),nascimento:entrada('date'),telefone:entrada('tel'),email:entrada('email'),categoria:select([['','Selecione'],['A','A — Moto'],['B','B — Carro'],['D','D — Ônibus'],['AB','AB — Carro e Moto'],['AD','AD — Moto e Ônibus']]),tipoCambio:select([['','Selecione o tipo de carro'],...CAMBIOS]),unidade:entrada('text',nomeUnidade(propria)),quantidadeCarro:entrada('number'),quantidadeMoto:entrada('number'),quantidadeOnibus:entrada('number'),unidadeCarro:select([['','Escolha a unidade de carro'],...UNIDADES]),tipoCnh:select([['','Selecione'],...TIPOS_CNH.filter(([id])=>servico.identidade?.nivel===3||!['3','4'].includes(id))]),dataContrato:entrada('date'),tipoAula:select(OPCOES_TIPO_AULA,'1'),contratoArquivo:entrada('file'),
+    const form=el('form',undefined,'op-form-fields op-form-grid'),camposCadastro={nome:entrada('text'),cpf:entrada('text'),nascimento:entrada('date'),telefone:entrada('tel'),email:entrada('email'),categoria:select([['','Selecione'],['A','A — Moto'],['B','B — Carro'],['D','D — Ônibus'],['AB','AB — Carro e Moto'],['AD','A+D — Moto e Ônibus']]),tipoCambio:select([['','Selecione o tipo de carro'],...CAMBIOS]),unidade:entrada('text',nomeUnidade(propria)),quantidadeCarro:entrada('number'),quantidadeMoto:entrada('number'),quantidadeOnibus:entrada('number'),unidadeCarro:select([['','Escolha a unidade de carro'],...UNIDADES]),tipoCnh:select([['','Selecione'],...TIPOS_CNH.filter(([id])=>servico.identidade?.nivel===3||!['3','4'].includes(id))]),dataContrato:entrada('date'),tipoAula:select(OPCOES_TIPO_AULA,'1'),contratoArquivo:entrada('file'),
         // 07/12/2026 (Adriano 7.6): a LADV opcional do cadastro no balcão (só com o contrato da API).
         ...(comContrato?{ladvSituacao:select([['','Não informada'],'Pendente','Aprovada']),ladvValidade:entrada('date'),ladvArquivo:entrada('file')}:{}),observacoes:el('textarea')};
     form.noValidate=true;let validacaoIniciada=false;const rotulosCadastro={},avisosCadastro={},quantidades=el('div',undefined,'op-cadastro-quantidades op-wide');
-    const opcionaisCadastro=['contratoArquivo','ladvSituacao','ladvValidade','ladvArquivo'],arquivosCadastro=['contratoArquivo','ladvArquivo'];
+    const opcionaisCadastro=['contratoArquivo','email','ladvSituacao','ladvValidade','ladvArquivo'],arquivosCadastro=['contratoArquivo','ladvArquivo'];
     camposCadastro.unidade.readOnly=true;camposCadastro.dataContrato.max=hojeBrasil();for(const k of arquivosCadastro)if(camposCadastro[k])camposCadastro[k].accept='.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';camposCadastro.cpf.inputMode='numeric';camposCadastro.cpf.maxLength=14;camposCadastro.telefone.maxLength=16;camposCadastro.nome.maxLength=180;camposCadastro.email.maxLength=200;camposCadastro.observacoes.maxLength=2000;camposCadastro.nascimento.max=hojeBrasil();
     // 07/12/2026 (revisão da onda 1): a validade da LADV não vem antes de hoje (a data da LADV do balcão).
     if(camposCadastro.ladvValidade)camposCadastro.ladvValidade.min=hojeBrasil();
     ativarMascaraCpf(camposCadastro.cpf);
     camposCadastro.telefone.addEventListener('input',()=>{const n=camposCadastro.telefone.value.replace(/\D/g,'').slice(0,11);camposCadastro.telefone.value=n.replace(/^(\d{2})(\d)/,'($1) $2').replace(/(\d{4,5})(\d{4})$/,'$1-$2');});
-    for(const [key,titulo] of Object.entries({nome:'Nome completo',cpf:'CPF',nascimento:'Data de nascimento',telefone:'Telefone com DDD',email:'E-mail',unidade:'Unidade principal (vínculo do operador)',categoria:'Categoria',tipoCambio:'Tipo de carro para as aulas práticas',tipoCnh:ROTULO_MODALIDADE,dataContrato:'Data do contrato',tipoAula:'Tipo das aulas lançadas',contratoArquivo:'Contrato assinado (PDF ou imagem, opcional)',ladvSituacao:'LADV',ladvValidade:'Validade da LADV',ladvArquivo:'Arquivo da LADV (opcional)',quantidadeCarro:'Quantidade de aulas de carro adquiridas',quantidadeMoto:'Quantidade de aulas de moto adquiridas',quantidadeOnibus:'Quantidade de aulas de ônibus adquiridas',unidadeCarro:'Unidade escolhida para aulas de carro',observacoes:'Observações administrativas'}).filter(([key])=>camposCadastro[key])){
+    for(const [key,titulo] of Object.entries({nome:'Nome completo',cpf:'CPF',nascimento:'Data de nascimento',telefone:'Telefone com DDD',email:'E-mail (opcional)',unidade:'Unidade principal (vínculo do operador)',categoria:'Categoria',tipoCambio:'Tipo de carro para as aulas práticas',tipoCnh:ROTULO_MODALIDADE,dataContrato:'Data do contrato',tipoAula:'Tipo das aulas lançadas',contratoArquivo:'Contrato assinado (PDF ou imagem, opcional)',ladvSituacao:'LADV',ladvValidade:'Validade da LADV',ladvArquivo:'Arquivo da LADV (opcional)',quantidadeCarro:'Quantidade de aulas de carro adquiridas',quantidadeMoto:'Quantidade de aulas de moto adquiridas',quantidadeOnibus:'Quantidade de aulas de ônibus adquiridas',unidadeCarro:'Unidade escolhida para aulas de carro',observacoes:'Observações administrativas'}).filter(([key])=>camposCadastro[key])){
         const controle=camposCadastro[key];controle.name=key;controle.required=!opcionaisCadastro.includes(key);if(key==='observacoes')controle.disabled=!permissoes.includes('anotar');
         if(key.startsWith('quantidade')){controle.min='1';controle.step='1';controle.inputMode='numeric';}
         const label=campo(titulo,arquivosCadastro.includes(key)?campoArquivo(controle):controle),aviso=el('small','','op-cadastro-erro');aviso.id=`cadastro-erro-${key}`;aviso.hidden=true;controle.setAttribute('aria-describedby',aviso.id);label.append(aviso);avisosCadastro[key]=aviso;rotulosCadastro[key]=label;
@@ -258,7 +264,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     rotulosCadastro.categoria.after(rotulosCadastro.tipoCambio,unidadesCadastro,quantidades);
     function categoriaCadastro(){
         const categoria=camposCadastro.categoria.value,b=categoria.includes('B');camposCadastro.tipoCambio.disabled=!b;camposCadastro.tipoCambio.required=b;rotulosCadastro.tipoCambio.hidden=!b;if(!b)camposCadastro.tipoCambio.value='';
-        const anterior=camposCadastro.unidadeCarro.value;camposCadastro.unidadeCarro.replaceChildren(...[['','Escolha a unidade de carro'],...UNIDADES.filter(([id])=>unidadeCarroPermitida(camposCadastro.tipoCambio.value,id))].map(([id,nome])=>new Option(nome,id)));if(unidadeCarroPermitida(camposCadastro.tipoCambio.value,anterior))camposCadastro.unidadeCarro.value=anterior;camposCadastro.unidadeCarro.disabled=!b;camposCadastro.unidadeCarro.required=b;camposCadastro.unidadeCarro.hidden=!b;rotulosCadastro.unidadeCarro.hidden=!b;unidadesCadastro.hidden=!categoria;if(!b)camposCadastro.unidadeCarro.value='';pista.hidden=!categoria.includes('A')&&categoria!=='D';textoPista.textContent=categoria==='D'?AVISO_ONIBUS+' '+Object.values(LOCAIS_ONIBUS).map(l=>l.nome+': '+l.endereco).join(' '):'Categoria A · pista KM Centro de Vila Velha: Av. Luciano das Neves, 1335 – Divino, Vila Velha – ES.';quantidades.hidden=!categoria;
+        const anterior=camposCadastro.unidadeCarro.value;camposCadastro.unidadeCarro.replaceChildren(...[['','Escolha a unidade de carro'],...UNIDADES.filter(([id])=>unidadeCarroPermitida(camposCadastro.tipoCambio.value,id))].map(([id,nome])=>new Option(nome,id)));if(unidadeCarroPermitida(camposCadastro.tipoCambio.value,anterior))camposCadastro.unidadeCarro.value=anterior;camposCadastro.unidadeCarro.disabled=!b;camposCadastro.unidadeCarro.required=b;camposCadastro.unidadeCarro.hidden=!b;rotulosCadastro.unidadeCarro.hidden=!b;unidadesCadastro.hidden=!categoria;if(!b)camposCadastro.unidadeCarro.value='';pista.hidden=!categoria.includes('A')&&!categoria.includes('D');textoPista.textContent=textoDaPista(categoria);quantidades.hidden=!categoria;
         for(const [key,cat] of [['quantidadeCarro','B'],['quantidadeMoto','A'],['quantidadeOnibus','D']]){const ativo=categoria.includes(cat);camposCadastro[key].disabled=!ativo;camposCadastro[key].required=ativo;rotulosCadastro[key].hidden=!ativo;if(!ativo)camposCadastro[key].value='';}
         if(validacaoIniciada)mostrarErrosCadastro(servico.validarCadastro(Object.fromEntries(new FormData(form)),dados.alunos));
     }
@@ -290,9 +296,9 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         const erros=servico.validarCadastro(d,dados.alunos);mostrarErrosCadastro(erros);
         if(Object.keys(erros).length){const primeiro=camposCadastro[Object.keys(erros)[0]];primeiro.focus();primeiro.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}
         if(JSON.stringify(cadastroPendente)!==JSON.stringify(d))chaveCadastro=crypto.randomUUID();cadastroPendente=d;erroConfirmacao.textContent='';resumoCadastro.replaceChildren();
-        for(const [rotulo,valor] of [['Nome completo',d.nome],['CPF',formatarCpf(d.cpf)],['Categoria',d.categoria==='AB'?'A+B':d.categoria==='AD'?'A+D':d.categoria],['Unidade principal',nomeUnidade(propria)],[ROTULO_MODALIDADE,TIPOS_CNH.find(([id])=>id===d.tipoCnh)?.[1]||'Não informada'],['Data do contrato',textoData(d.dataContrato)],['Tipo das aulas',TIPOS_AULA[Number(d.tipoAula)||1]?.nome],['Contrato anexado',d.contratoArquivo?.size?d.contratoArquivo.name:'Não'],
+        for(const [rotulo,valor] of [['Nome completo',d.nome],['CPF',formatarCpf(d.cpf)],['Categoria',rotuloCategoria(d.categoria)],['Unidade principal',nomeUnidade(propria)],[ROTULO_MODALIDADE,TIPOS_CNH.find(([id])=>id===d.tipoCnh)?.[1]||'Não informada'],['Data do contrato',textoData(d.dataContrato)],['Tipo das aulas',TIPOS_AULA[Number(d.tipoAula)||1]?.nome],['Contrato anexado',d.contratoArquivo?.size?d.contratoArquivo.name:'Não'],
             // 07/12/2026 (Adriano 7.6): a LADV do cadastro (situação, validade e arquivo).
-            ...('ladvSituacao' in d?[['LADV',d.ladvSituacao?[d.ladvSituacao,d.ladvSituacao==='Aprovada'&&d.ladvValidade?'até '+textoData(d.ladvValidade):'',d.ladvArquivo?.size?d.ladvArquivo.name:''].filter(Boolean).join(' · '):'Não informada']]:[]),...(d.categoria.includes('B')?[['Tipo de carro',nomeCambio(d.tipoCambio)]]:[]),['Unidade das aulas de carro',d.unidadeCarro?nomeUnidade(d.unidadeCarro):'Não se aplica'],['Aulas de carro adquiridas',d.categoria.includes('B')?d.quantidadeCarro:'Não se aplica'],['Aulas de moto adquiridas',d.categoria.includes('A')?d.quantidadeMoto:'Não se aplica'],...(d.categoria==='D'?[['Aulas de ônibus adquiridas',d.quantidadeOnibus]]:[])]){
+            ...('ladvSituacao' in d?[['LADV',d.ladvSituacao?[d.ladvSituacao,d.ladvSituacao==='Aprovada'&&d.ladvValidade?'até '+textoData(d.ladvValidade):'',d.ladvArquivo?.size?d.ladvArquivo.name:''].filter(Boolean).join(' · '):'Não informada']]:[]),...(d.categoria.includes('B')?[['Tipo de carro',nomeCambio(d.tipoCambio)]]:[]),['Unidade das aulas de carro',d.unidadeCarro?nomeUnidade(d.unidadeCarro):'Não se aplica'],['Aulas de carro adquiridas',d.categoria.includes('B')?d.quantidadeCarro:'Não se aplica'],['Aulas de moto adquiridas',d.categoria.includes('A')?d.quantidadeMoto:'Não se aplica'],...(d.categoria.includes('D')?[['Aulas de ônibus adquiridas',d.quantidadeOnibus]]:[])]){
             const item=el('div',undefined,'op-confirm-item');item.append(el('strong',`${rotulo}:`),document.createTextNode(' '),el('span',valor,'op-confirm-value'));resumoCadastro.append(item);
         }
         if(!confirmarCadastro.open)confirmarCadastro.showModal();
@@ -321,7 +327,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     function corrigirLiberacao(a,desfazer){
         formularioAdministrativo(raiz,desfazer?'Desfazer validação':'Revogar liberação',[['justificativa','Justificativa','textarea','']],async d=>{
             await (desfazer?servico.desfazerValidacaoDoAluno(a.id,d.justificativa):servico.revogarLiberacaoDoAluno(a.id,d.justificativa));
-            await executar(async()=>{},desfazer?'Validação desfeita.':'Liberação revogada. A agIA avisou o aluno.',renderizarFicha);
+            await executar(async()=>{},desfazer?'Validação desfeita.':'Liberação revogada. A '+MARCA+' avisou o aluno.',renderizarFicha);
         },{descricao:a.nome+(desfazer?'. A liberação sai junto; as aulas marcadas continuam.':'. O agendamento pelo aluno fica suspenso; as aulas marcadas continuam.')});
     }
     function blocoContrato(a){
@@ -436,7 +442,8 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
                 const total=Math.max(Number(resumo.adquiridas)||0,partes.reduce((t,[,,v])=>t+(Number(v)||0),0),1),barra=el('div',undefined,'op-resumo-barra');barra.setAttribute('aria-hidden','true');
                 for(const [chave,,v] of partes){const seg=el('span',undefined,'op-resumo-seg op-resumo-'+chave);seg.style.width=Math.min(100,(Number(v)||0)/total*100)+'%';barra.append(seg);}
                 const numeros=el('dl');for(const [chave,titulo,v] of ['disponiveis','reservadas','realizadas','faltas','retidas'].map(k=>partes.find(x=>x[0]===k)).filter(Boolean)){const linha=el('div',undefined,'op-resumo-item op-resumo-'+chave),dd=el('dd');dd.append(numero(chave,v));linha.append(el('dt',titulo),dd);numeros.append(linha);}
-                item.append(topo,barra,numeros);grade.append(item);
+                // 07/12/2026 (rodada da agIA, área A): as aulas da categoria por tipo.
+                item.append(topo,barra,numeros);{const porTipo=linhaAulasPorTipo(aulas,c);if(porTipo)item.append(porTipo);}grade.append(item);
             }
             fichaConteudo.append(grade);
             // Aulas extras (decisão do João em 03/11): pacote da autoescola ou aulas avulsas por categoria, aqui na aba Aulas.
@@ -456,9 +463,11 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
                         return executar(async()=>{for(const [c,q] of pedidos)await servico.adicionarAulasAvulsas(a.id,c,q,d.tipoAula);},'Aulas adicionadas.',()=>renderizarFicha());},{confirmacao:false,descricao:`${a.nome}. Preencha só as categorias que vai lançar agora; em branco fica de fora.`});
                     for(const campo of dialogo.querySelectorAll('input[type=number]')){campo.required=false;campo.min='0';campo.max='100';campo.placeholder='0';}});avulsas.dataset.opAulasAvulsas='';
                 acoes.append(pacote,avulsas);fichaConteudo.append(acoes);
-                // 24/11/2026: o tipo das aulas lançadas. Automático: a AgIA marca o 1º pacote da categoria como pacote inicial e os seguintes como aula extra.
-                function tipoDasAulas(){return ['tipoAula','Tipo das aulas','select','',[['','Automático (a AgIA classifica: 1º pacote = pacote inicial; depois, aula extra)'],...OPCOES_TIPO_AULA]];}
+                // 24/11/2026: o tipo das aulas lançadas. Automático: a agIA marca o 1º pacote da categoria como pacote inicial e os seguintes como aula extra.
+                function tipoDasAulas(){return ['tipoAula','Tipo das aulas','select','',[['','Automático (a '+MARCA+' classifica: 1º pacote = pacote inicial; depois, aula extra)'],...OPCOES_TIPO_AULA]];}
             }
+            // 07/12/2026 (rodada da agIA, área A): "Alterar tipo das aulas", só para a Gerência e o Master.
+            {const alterarTipo=botaoAlterarTipoAula({raiz,servico,aluno:a,aoConcluir:r=>executar(async()=>{},r?.mensagem||'Tipo das aulas atualizado.',()=>renderizarFicha())});if(alterarTipo){const caixa=el('div',undefined,'op-ficha-acoes op-aulas-tipo');caixa.append(alterarTipo);fichaConteudo.append(caixa);}}
         }
         // 24/11/2026 (pedido do usuário): o relatório de atestados do aluno (períodos, aulas abrangidas e reposições).
         if(abaFicha==='atestados'&&servico.atestadosDoAluno){garantirCssAtestados();await montarAtestadosAluno(fichaConteudo,a,servico);}
@@ -589,9 +598,9 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         const pessoa=a=>{const c=el('div',undefined,'op-lib-aluno');c.append(el('strong',a.nome),el('span',a.cpf?'CPF '+formatarCpf(a.cpf):'CPF não informado'));return c;};
         const quando=(d,extra)=>{const c=el('div',undefined,'op-lib-quando');c.append(el('span',dataHoraCurta(d)),el('small',extra));return c;};
         const linhas=pedidos.map(a=>{const acoes=el('div',undefined,'op-linha-acoes op-lib-acoes');acoes.append(botao('Abrir ficha',()=>abrirFicha(a.id,'cadastro')));if(podeHabilitarAgendamento(a))acoes.append(botaoHabilitarAgendamento(a,dadosAtualizados));
-            return [pessoa(a),a.categoria||'—',quando(a.contrato.liberacaoSolicitadaEm,ha(a.contrato.liberacaoSolicitadaEm)),acoes];});
+            return [pessoa(a),textoCategorias(a)||'—',quando(a.contrato.liberacaoSolicitadaEm,ha(a.contrato.liberacaoSolicitadaEm)),acoes];});
         const vazio=el('div',undefined,'op-dias-prova-vazio');vazio.append(el('strong','Nenhum pedido pendente'),el('span','Quando um aluno aprovado na teórica pedir para agendar, ele aparece aqui.'));
-        const cartao=card('Pedidos para agendar',el('p','Alunos aprovados na teórica que pediram para agendar as próprias aulas práticas. Confira a ficha e habilite o agendamento; a AgIA avisa o aluno na hora.','op-help'),pedidos.length?tabela(['Aluno','Categoria','Pedido em',''],linhas):vazio);
+        const cartao=card('Pedidos para agendar',el('p','Alunos aprovados na teórica que pediram para agendar as próprias aulas práticas. Confira a ficha e habilite o agendamento; a '+MARCA+' avisa o aluno na hora.','op-help'),pedidos.length?tabela(['Aluno','Categoria','Pedido em',''],linhas):vazio);
         cartao.dataset.opPedidosLiberacao='';cartao.classList.add('op-lib-cartao');
         // 25/11/2026 (pedido do usuário): o histórico dos habilitados é outra tela, no padrão de Provas: os dois botões no topo
         // trocam entre "Pedidos para agendar" e "Histórico de habilitados" (este com o período e a busca pelo nome ou CPF).
@@ -608,7 +617,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
             const lista=habilitados.filter(a=>new Date(a.contrato.agendamentoLiberadoEm).getTime()>=limite&&(!termo||a.nome.toLocaleLowerCase('pt-BR').includes(termo)||(nums.length>=3&&String(a.cpf||'').includes(nums))));
             const resumo=el('p',lista.length?(lista.length===1?'1 aluno habilitado':lista.length+' alunos habilitados')+' no período.':'','op-help');
             const nada=el('div',undefined,'op-dias-prova-vazio');nada.append(el('strong','Nenhum aluno habilitado no período'),el('span','Troque o período ou a busca para ver outros.'));
-            corpoHist.replaceChildren(...(lista.length?[resumo,tabela(['Aluno','Categoria','Pediu em','Habilitado em','Por'],lista.map(a=>[pessoa(a),a.categoria||'—',a.contrato.liberacaoSolicitadaEm?quando(a.contrato.liberacaoSolicitadaEm,ha(a.contrato.liberacaoSolicitadaEm)):el('span','Sem pedido (pela equipe)','op-help'),quando(a.contrato.agendamentoLiberadoEm,ha(a.contrato.agendamentoLiberadoEm)),a.contrato.agendamentoLiberadoPor]))]:[nada]));
+            corpoHist.replaceChildren(...(lista.length?[resumo,tabela(['Aluno','Categoria','Pediu em','Habilitado em','Por'],lista.map(a=>[pessoa(a),textoCategorias(a)||'—',a.contrato.liberacaoSolicitadaEm?quando(a.contrato.liberacaoSolicitadaEm,ha(a.contrato.liberacaoSolicitadaEm)):el('span','Sem pedido (pela equipe)','op-help'),quando(a.contrato.agendamentoLiberadoEm,ha(a.contrato.agendamentoLiberadoEm)),a.contrato.agendamentoLiberadoPor]))]:[nada]));
         };
         periodoLib.addEventListener('change',()=>{estadoLib.periodo=periodoLib.value;pintarHistorico();});
         buscaLib.addEventListener('input',()=>{estadoLib.busca=buscaLib.value;pintarHistorico();});
@@ -635,7 +644,7 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
     const estadoLib={visao:'pedidos',periodo:'30',busca:''};
     const unidadesPendencias=()=>{const minhas=UNIDADES.filter(([id])=>identidade.nivel===3||identidade.unidades?.includes(id));return minhas.length?minhas:[[propria,nomeUnidade(propria)]];};
     function atualizar(){listar();inicio();liberacoes();recursos('Instrutores','instrutores');recursos('Outros','recursos');verificacoes();agenda?.atualizar();}
-    atualizar();document.title='Recepção | AgIA';
+    atualizar();document.title='Recepção | '+MARCA;
     // Alterações feitas pelo Instrutor em outra aba são relidas, sem sobrescrever
     // registros com um snapshot antigo. O adaptador também relê antes de escrever.
     window.addEventListener('storage',async e=>{if(e.key==='sipa.operador.demo.v2'){try{dados=await servico.consultar();atualizar();if(ficha.open)await renderizarFicha();}catch(erro){informar(erro.message,true);}}});

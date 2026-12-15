@@ -11,7 +11,6 @@ import {fimDaAula} from '../../shared/js/disponibilidade.js';
 import {localCategoriaD,recursosOperacionaisD} from '../../shared/js/categorias.js';
 import {hojeBrasil} from '../../shared/js/calendario.js';
 import {EXAMES_FICHA,lerExameFicha,PROVAS_FICHA,SITUACOES_PROVA,provasDoAluno} from '../../nivel-1-operador/js/fichaOperador.js';
-import {etapaParaAgendamento,ETAPAS} from '../../shared/js/elegibilidadeAluno.js';
 
 export function acompanhamentoDaConta(aluno){
  const exames=Object.entries(EXAMES_FICHA).map(([tipo,nome])=>{
@@ -19,7 +18,8 @@ export function acompanhamentoDaConta(aluno){
  });
  const tentativas=provasDoAluno(aluno);
  const provas=Object.entries(PROVAS_FICHA).filter(([,p])=>!p.categoria||aluno.categoria.includes(p.categoria)).map(([tipo,p])=>({tipo,nome:p.nome,tentativas:tentativas.filter(t=>t.tipo===tipo&&!t.arquivada).map(t=>({id:t.id,ordem:t.ordem||1,data:t.data||'',situacao:SITUACOES_PROVA.includes(t.status)?t.status:'Registro anterior',resultado:SITUACOES_PROVA.includes(t.resultado)?t.resultado:null}))}));
- const processo=['pratica'].map(tipo=>{const e=etapaParaAgendamento(aluno,tipo);return {tipo,nome:ETAPAS[tipo],situacao:e?.status||'Não informado',data:e?.data||'',validade:e?.validade||''};});
+ // 08/12/2026 (rodada da agIA, B2): o processo vem vazio, como no GET alunos/me/acompanhamento (a 'pratica' saiu).
+ const processo=[];
  return {exames,provas,processo};
 }
 

@@ -32,7 +32,8 @@ export function prepararOperacaoInicial(estado,agora=new Date()){
   const id='operacao-aluno-v2-'+v.id;if(e.alunos.some(a=>a.id===id))continue;
   let cpf=String(99000000000+n);while(e.alunos.some(a=>a.cpf===cpf)||cpfValido(cpf))cpf=String(Number(cpf)+1000);
   const a=criarAluno({nome:'Aluno Teste Agenda '+(n+1),cpf,categoria:v.categoria,nascimento:'2000-01-01',email:'agenda'+n+'@example.invalid',telefone:'27000000000'},id);
-  Object.assign(a,{origem:ORIGEM,unidade:v.unidade,unidadePrincipal:v.unidade,unidadeCarro:v.categoria==='B'?v.unidade:'',tipoCambio:v.tipoCambio,financeiro:'Regular',aulas:0,aulasAdquiridas:{[v.categoria]:10},creditos:{[v.categoria]:{contratadas:10,liberadas:10,disponiveis:10}},etapas:Object.fromEntries(Object.keys(ETAPAS).map(k=>[k,{status:'Aprovado',origem:'preparacao-local'}]))});e.alunos.push(a);
+  // 08/12/2026 (rodada da agIA, B2): sem a 'pratica' em ETAPAS, a liberação para agendar vem do status único (4 = Liberado).
+  Object.assign(a,{origem:ORIGEM,unidade:v.unidade,unidadePrincipal:v.unidade,unidadeCarro:v.categoria==='B'?v.unidade:'',tipoCambio:v.tipoCambio,financeiro:'Regular',aulas:0,aulasAdquiridas:{[v.categoria]:10},creditos:{[v.categoria]:{contratadas:10,liberadas:10,disponiveis:10}},etapas:Object.fromEntries(Object.keys(ETAPAS).map(k=>[k,{status:'Aprovado',origem:'preparacao-local'}])),situacaoLiberacaoId:4});e.alunos.push(a);
   const op={id:'preparacao-operacional',nivel:1,unidade:v.unidade,permissoes:['consultar','agendar']};let data=somarDias(hojeBrasil(agora),1),total=0;
   for(let t=0;t<20&&total<2;t++,data=somarDias(data,1)){
    try{e=agendarAula(e,op,{alunoId:id,categoria:v.categoria,data,inicio:n%2?'09:00':'08:00',instrutorId:v.instrutorId,veiculoId:v.id},id+'-a'+total,agora);total++;}catch{/* Fecha, almoço ou recurso ocupado: não inventa disponibilidade. */}

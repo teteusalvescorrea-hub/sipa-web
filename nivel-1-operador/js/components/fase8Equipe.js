@@ -1,7 +1,8 @@
 // Fase 8 na equipe: os pedidos de mais aulas (4.6), o chat interno (7), as avaliações dos alunos (5.5, Gerência e
 // Master) e o horário de atendimento do chat com o aluno (5.6).
-import {el,botao,campo,entrada} from './uiOperador.js';
-import {formatarData} from '../../../shared/js/calendario.js';
+import {el,botao,campo,entrada,select,modal} from './uiOperador.js';
+import {formatarData,somarDias} from '../../../shared/js/calendario.js';
+import {MARCA} from '../../../shared/js/marca.js';
 import {formatarTelefone} from '../../../shared/js/formatacao.js';
 
 const dataHora=iso=>iso?formatarData(String(iso).slice(0,10))+' '+String(iso).slice(11,16):'';
@@ -61,21 +62,69 @@ export function cartaoAvaliacoes(servico){
  const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),inicio=new Date(Date.now()-30*864e5).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
  const filtro=el('form',undefined,'op-atendimento-form'),de=entrada('date',inicio),ate=entrada('date',hoje),ver=el('button','Atualizar','op-button op-button-primary');de.name='de';ate.name='ate';ver.type='submit';de.max=ate.max=hoje;
  filtro.append(campo('De',de),campo('Até',ate),ver);filtro.onsubmit=e=>{e.preventDefault();carregar();};
- card.append(el('h2','Avaliações dos alunos'),filtro,corpo);
+ // Rodada da agIA (área H): a faixa do ciclo em cima do relatório (que só conta as avaliações dos ciclos já apurados).
+ card.append(el('h2','Avaliações dos alunos'),faixaCicloAvaliacoes(servico),filtro,corpo);
  const media=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' ★';
  async function carregar(){let r;corpo.replaceChildren(el('p','Carregando…','op-help'));try{r=await servico.avaliacoesResumo({de:de.value,ate:ate.value});}catch(e){corpo.replaceChildren(el('p',e.message,'op-help'));return;}
-  if(!r.total){corpo.replaceChildren(el('p','Nenhuma avaliação no período.','op-help'));return;}
+  const apuradas=r.atualizadoEm?el('p','Apuradas até '+formatarData(somarDias(r.atualizadoEm,-1))+(r.proximaAtualizacao?' · próxima atualização em '+formatarData(r.proximaAtualizacao):''),'op-help'):null;if(apuradas)apuradas.dataset.opAvaliacoesApuradas='';
+  if(!r.total){corpo.replaceChildren(el('p',r.atualizadoEm||!r.proximaAtualizacao?'Nenhuma avaliação apurada no período.':'Nenhum ciclo apurado ainda · primeira atualização em '+formatarData(r.proximaAtualizacao)+'.','op-help'),...(apuradas?[apuradas]:[]));return;}
   const bloco=(titulo,itens,conservacao)=>{const s=el('div');s.append(el('h3',titulo));const ul=el('ul',undefined,'op-summary-list');for(const i of itens)ul.append(el('li',i.nome+' · '+media(i.media)+(conservacao&&i.mediaConservacao!=null?' · conservação '+media(i.mediaConservacao):'')+' · aula '+media(i.mediaAula)+' · '+i.total+' avaliação(ões)'));s.append(ul);return s;};
   const evolucao=()=>{const s=el('div');s.dataset.opAvaliacoesEvolucao='';s.append(el('h3','Evolução no período'));const t=el('table',undefined,'op-table'),cab=el('tr'),tb=el('tbody');for(const h of ['Período','Avaliações','Aula','Instrutor','Veículo','Conservação','Experiência'])cab.append(el('th',h));
    for(const p of r.evolucao||[]){const tr=el('tr');for(const v of [p.periodo,String(p.total),media(p.mediaAula),media(p.mediaInstrutor),media(p.mediaVeiculo),media(p.mediaConservacao),media(p.mediaExperiencia)])tr.append(el('td',v));tb.append(tr);}
    const head=el('thead');head.append(cab);t.append(head,tb);s.append(t);return s;};
   const resumo=el('p',r.total+' avaliação(ões) · aula '+media(r.mediaAula)+' · conservação do veículo '+media(r.mediaConservacao)+' · experiência '+media(r.mediaExperiencia),'op-avaliacoes-resumo');
-  corpo.replaceChildren(resumo,bloco('Por instrutor',r.instrutores),bloco('Por veículo',r.veiculos,true),evolucao(),
+  corpo.replaceChildren(resumo,...(apuradas?[apuradas]:[]),bloco('Por instrutor',r.instrutores),bloco('Por veículo',r.veiculos,true),evolucao(),
    ...(r.tags?.length?[el('p','Destaques: '+r.tags.map(t=>t.tag+' ('+t.total+')').join(', '),'op-help')]:[]),
    ...(r.comentarios?.length?[bloco2(r.comentarios)]:[]));
   function bloco2(cs){const s=el('div');s.append(el('h3','Comentários recentes'));const ul=el('ul',undefined,'op-summary-list');for(const c of cs)ul.append(el('li',dataHora(c.em)+' · '+(c.instrutor||'')+' · '+c.notaAula+' ★ · '+c.comentario));s.append(ul);return s;}
  }
  carregar();return card;
+}
+
+// Rodada da agIA (área H): o ciclo das avaliações (Gerência e Master: o atual, a próxima atualização e a última) e, só
+// para o Master, a troca da periodicidade, com justificativa; vale a partir do próximo ciclo (o atual não muda).
+const diaMes=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7):'';
+const nomeDoCiclo=p=>String(p?.descricao||'').toLowerCase();
+export const JUSTIFICATIVA_MIN=5,JUSTIFICATIVA_MAX=2000;
+export function textoDoCicloAtual(c){return diaMes(c.inicio)+' a '+diaMes(c.fim)+' · próxima atualização em '+diaMes(c.proximaAtualizacao);}
+export function textoDaUltimaAtualizacao(c){return c?.atualizadoEm?'Notas atualizadas em '+diaMes(c.atualizadoEm)+' (ciclo de '+diaMes(c.ultimoInicio)+' a '+diaMes(c.ultimoFim)+')':'Nenhum ciclo apurado ainda';}
+export function textoDaTroca(c){return c?.proximaPeriodicidade&&c.proximaPeriodicidade.valor!==c.periodicidade?.valor?'Ciclo '+nomeDoCiclo(c.proximaPeriodicidade)+' a partir de '+diaMes(c.proximoInicio):'';}
+// O próximo ciclo sempre aparece, para deixar claro se é semanal ou quinzenal (requisitos da agIA, 9); com a troca
+// pendente, em destaque.
+export function textoDoProximoCiclo(c){return c?.proximoInicio?'Próximo ciclo: '+nomeDoCiclo(c.proximaPeriodicidade??c.periodicidade)+', de '+diaMes(c.proximoInicio)+' a '+diaMes(c.proximoFim):'';}
+export function textoPeriodicidadeAlterada(c){return 'A '+MARCA+' vai usar o ciclo '+nomeDoCiclo(c.proximaPeriodicidade)+' a partir de '+diaMes(c.proximoInicio)+'. O ciclo atual ('+diaMes(c.inicio)+' a '+diaMes(c.fim)+') não muda.';}
+
+export function faixaCicloAvaliacoes(servico){
+ const faixa=el('div',undefined,'av-eq-ciclo-faixa');faixa.dataset.opCicloAvaliacoes='';
+ if(!servico.cicloAvaliacoes){faixa.hidden=true;return faixa;}
+ function desenhar(c,aviso){
+  const textos=el('div',undefined,'av-eq-ciclo-textos'),atual=el('p',undefined,'av-eq-ciclo-atual');
+  atual.append(el('strong','Ciclo '+nomeDoCiclo(c.periodicidade)+': '),document.createTextNode(textoDoCicloAtual(c)));
+  textos.append(atual,el('p',textoDaUltimaAtualizacao(c),'av-eq-ciclo-ultima'));
+  const proximo=textoDoProximoCiclo(c);if(proximo)textos.append(el('p',proximo,textoDaTroca(c)?'av-eq-ciclo-troca':'av-eq-ciclo-proximo'));
+  if(aviso){const a=el('p',aviso,'av-eq-ciclo-aviso');a.setAttribute('role','status');textos.append(a);}
+  faixa.replaceChildren(textos);
+  if(c.podeAlterar&&servico.alterarPeriodicidadeAvaliacoes){const b=botao('Alterar periodicidade',()=>abrir(c));b.dataset.opAlterarPeriodicidade='';faixa.append(b);}
+ }
+ function abrir(c){
+  const d=modal(document.body,'Periodicidade das avaliações','opPeriodicidadeAvaliacoes'),f=el('form',undefined,'op-form-fields'),erro=el('p',undefined,'op-acompanhamento-erro');erro.setAttribute('role','alert');
+  const configurada=c.proximaPeriodicidade?.valor??c.periodicidade?.valor;
+  const escolha=select([['2','Quinzenal (1 a 15 e 16 ao fim do mês)'],['1','Semanal (segunda a domingo)']],String(configurada??2));escolha.name='periodicidade';
+  const justificativa=el('textarea');justificativa.name='justificativa';justificativa.rows=3;justificativa.required=true;justificativa.minLength=JUSTIFICATIVA_MIN;justificativa.maxLength=JUSTIFICATIVA_MAX;
+  const salvar=el('button','Salvar','op-button op-button-primary');salvar.type='submit';
+  const acoes=el('div',undefined,'op-dialog-actions');acoes.append(botao('Cancelar',()=>d.close()),salvar);
+  f.append(campo('Periodicidade',escolha),campo('Justificativa',justificativa),el('p','Vale a partir do próximo ciclo ('+diaMes(c.proximaAtualizacao)+'). O ciclo atual ('+diaMes(c.inicio)+' a '+diaMes(c.fim)+') não muda.','op-help'),erro,acoes);
+  d.append(f);d.addEventListener('close',()=>d.remove(),{once:true});
+  f.onsubmit=async e=>{e.preventDefault();const texto=justificativa.value.trim();
+   if(texto.length<JUSTIFICATIVA_MIN){erro.textContent='Escreva a justificativa (mínimo de '+JUSTIFICATIVA_MIN+' caracteres).';justificativa.focus();return;}
+   salvar.disabled=true;erro.textContent='';
+   try{const r=await servico.alterarPeriodicidadeAvaliacoes(escolha.value,texto);d.close();desenhar(r,textoPeriodicidadeAlterada(r));}
+   catch(x){erro.textContent=x?.message||'Não foi possível salvar agora.';}finally{salvar.disabled=false;}};
+  d.showModal();escolha.focus();
+ }
+ // Sem acesso (403: só a Gerência e o Master leem o ciclo), a faixa some; o relatório já mostra a recusa.
+ (async()=>{try{desenhar(await servico.cicloAvaliacoes());}catch(e){if(e?.status===403){faixa.hidden=true;return;}faixa.replaceChildren(el('p',e?.message||'Não foi possível carregar o ciclo agora.','op-help'));}})();
+ return faixa;
 }
 
 export function cartaoAtendimento(servico){

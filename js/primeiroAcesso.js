@@ -2,10 +2,12 @@
 // manda ao e-mail da conta (POST /api/usuarios/trocar-senha-provisoria/codigo). Dois passos no mesmo diálogo:
 // 1) o código, com o e-mail mascarado e o "Reenviar código"; 2) a nova senha. O código é conferido pela API na troca:
 // errado, vencido ou esgotado, o diálogo volta ao passo 1 com a mensagem.
+// Sem e-mail na conta (#22, rodada da agIA), não há código: o diálogo abre direto na nova senha (semCodigo), e a troca
+// vai sem ele. A senha provisória foi entregue em mãos e vale até o prazo dela.
 
 // Os códigos de recusa da API (o "codigo" do ProblemDetails).
 export const RECUSAS_DO_CODIGO = Object.freeze(['codigo-invalido', 'codigo-incorreto', 'codigo-vencido']);
-export const MENSAGEM_SEM_EMAIL = 'Seu cadastro não tem e-mail para receber o código. Procure a Recepção da sua autoescola para cadastrar o e-mail.';
+export const MENSAGEM_SEM_EMAIL = 'Seu cadastro não tem e-mail para receber o código. Crie a sua senha sem o código.';
 
 export const codigoValido = valor => /^\d{6}$/.test(String(valor ?? '').trim());
 export const limparCodigo = valor => String(valor ?? '').replace(/\D/g, '').slice(0, 6);
@@ -16,8 +18,9 @@ export const textoDoReenvio = segundos => segundos > 0 ? `Reenviar em ${segundos
 
 // envio: a resposta do primeiro pedido ({ emailMascarado, enviado, reenviarEmSegundos }).
 // reenviar(): pede outro código (mesma rota). trocar(codigo, nova): troca a provisória e devolve a resposta do login.
-// Resolve com a resposta da troca, ou null se a pessoa cancelar.
-export function abrirPrimeiroAcesso({ envio, reenviar, trocar, minimo = 4 }) {
+// semCodigo (#22): só o passo da nova senha, e trocar('', nova). Resolve com a resposta da troca, ou null se a pessoa
+// cancelar.
+export function abrirPrimeiroAcesso({ envio, reenviar, trocar, minimo = 4, semCodigo = false }) {
     return new Promise(resolve => {
         const d = document.createElement('dialog');
         d.className = 'login-provisoria';
@@ -28,7 +31,7 @@ export function abrirPrimeiroAcesso({ envio, reenviar, trocar, minimo = 4 }) {
             + '<label for="provisoria-codigo">Código</label>'
             + '<input type="text" id="provisoria-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000">'
             + '<button type="button" class="login-provisoria-reenviar" data-provisoria-reenviar></button></section>'
-            + '<section data-passo="senha" hidden><p>Agora crie sua senha, com pelo menos ' + minimo + ' caracteres.</p>'
+            + '<section data-passo="senha" hidden><p>' + (semCodigo ? 'Use' : 'Agora crie sua senha, com') + ' pelo menos ' + minimo + ' caracteres.</p>'
             + '<label for="provisoria-nova">Nova senha</label><input type="password" id="provisoria-nova" autocomplete="new-password" maxlength="100">'
             + '<label for="provisoria-confirmacao">Confirme a nova senha</label><input type="password" id="provisoria-confirmacao" autocomplete="new-password" maxlength="100"></section>'
             + '<p data-provisoria-aviso role="status"></p><p data-provisoria-erro role="alert"></p>'
@@ -53,13 +56,13 @@ export function abrirPrimeiroAcesso({ envio, reenviar, trocar, minimo = 4 }) {
             passo = alvo; passoCodigo.hidden = alvo !== 'codigo'; passoSenha.hidden = alvo !== 'senha';
             titulo.textContent = alvo === 'codigo' ? 'Confirme seu e-mail' : 'Crie sua senha';
             salvar.textContent = alvo === 'codigo' ? 'Continuar' : 'Salvar e entrar';
-            voltar.textContent = alvo === 'codigo' ? 'Cancelar' : 'Voltar';
+            voltar.textContent = alvo === 'codigo' || semCodigo ? 'Cancelar' : 'Voltar';
             (alvo === 'codigo' ? codigo : nova).focus();
         };
         const falhar = (texto, campo) => { erro.textContent = texto; aviso.textContent = ''; campo?.focus(); };
 
         codigo.addEventListener('input', () => { const limpo = limparCodigo(codigo.value); if (limpo !== codigo.value) codigo.value = limpo; erro.textContent = ''; });
-        voltar.onclick = () => { if (ocupado) return; if (passo === 'senha') { erro.textContent = ''; irPara('codigo'); } else d.close(); };
+        voltar.onclick = () => { if (ocupado) return; if (passo === 'senha' && !semCodigo) { erro.textContent = ''; irPara('codigo'); } else d.close(); };
         d.addEventListener('cancel', e => { if (ocupado) e.preventDefault(); });
         botaoReenviar.onclick = async () => {
             if (ocupado || faltam > 0) return;
@@ -69,7 +72,11 @@ export function abrirPrimeiroAcesso({ envio, reenviar, trocar, minimo = 4 }) {
                 mostrarEnvio(resposta);
                 aviso.textContent = resposta?.enviado === false ? 'O código anterior ainda vale. Confira o seu e-mail.' : 'Enviamos um novo código.';
                 codigo.value = ''; codigo.focus();
-            } catch (falha) { falhar(semEmail(falha) ? MENSAGEM_SEM_EMAIL : textoDoErro(falha, 'Não foi possível reenviar o código.')); }
+            } catch (falha) {
+                // O e-mail saiu da conta depois do primeiro pedido (#22): segue sem o código, direto na nova senha.
+                if (semEmail(falha)) { semCodigo = true; codigo.value = ''; irPara('senha'); aviso.textContent = MENSAGEM_SEM_EMAIL; }
+                else falhar(textoDoErro(falha, 'Não foi possível reenviar o código.'));
+            }
             finally { ocupado = false; contar(faltam); }
         };
         $('form').onsubmit = async e => {
@@ -84,13 +91,14 @@ export function abrirPrimeiroAcesso({ envio, reenviar, trocar, minimo = 4 }) {
             try { resultado = await trocar(limparCodigo(codigo.value), nova.value); d.close(); }
             catch (falha) {
                 const texto = textoDoErro(falha, 'Não foi possível salvar a nova senha.');
-                if (erroDoCodigo(falha)) { irPara('codigo'); codigo.select(); }
+                if (erroDoCodigo(falha) && !semCodigo) { irPara('codigo'); codigo.select(); }
                 falhar(texto);
             }
             finally { ocupado = false; salvar.disabled = false; }
         };
         d.addEventListener('close', () => { clearInterval(relogio); codigo.value = nova.value = confirmacao.value = ''; d.remove(); resolve(resultado); }, { once: true });
         document.body.append(d);
+        if (semCodigo) { d.showModal(); irPara('senha'); return; }
         mostrarEnvio(envio);
         d.showModal(); codigo.focus();
     });

@@ -182,3 +182,88 @@ test("veículo com instrutor mantém a própria unidade administrativa",()=>{
  const v=lista.find(r=>r.id==='v-par'),centro=mapaUnidades(UNIDADES).chave({id:'g-centro'});
  assert.ok(centro);assert.equal(v.unidadeAdministrativa,centro);assert.equal(v.unidade,'Cobilândia');
 });
+
+// 07/12/2026 (rodada da agIA, onda 3b, B1, #15 a): a troca do tipo das aulas da contratação pelo serviço integrado. O POST
+// leva o tipo em número e a justificativa sem espaços nas pontas, devolve a resposta da API e descarta o cache das
+// leituras; as contratações da ficha levam o tipo em número (tipoAulaId) e o podeAlterarTipo da API.
+test('tipo das aulas da contratação: comando pela API (descarta o cache) e contratações com tipoAulaId e podeAlterarTipo',async()=>{
+ const {adaptarAlunoEquipe}=await import('../shared/js/services/administracaoIntegrada.js'),fs=await import('node:fs');
+ const gerente={id:'eq2',nome:'Gerente',perfil:'gerencia',nivel:2,unidade:'Cobilândia',unidades:['Cobilândia'],permissoes:permissoesDoPerfil('gerencia')};
+ const resposta={id:'c1',tipoAnterior:{valor:1,descricao:'Pacote inicial'},tipoAula:{valor:3,descricao:'Aula extra'},aulasAtualizadas:4,aulasAtestadoMantidas:1,mensagem:'Tipo das aulas atualizado.'};
+ respostas=[rota('POST','/api/contratacoes/c1/tipo-aula',resposta),rota('GET','/api/pacotes',[{id:'p1',nome:'Pacote 10',quantidadeAulas:10,categorias:[{valor:2}]}])];chamadas.length=0;
+ const s=criarServicoAdministrativoIntegrado(gerente,mapaUnidades(UNIDADES)),leiturasDePacotes=()=>chamadas.filter(c=>c.metodo!=='POST'&&c.url.includes('/api/pacotes')).length;
+ await s.pacotes();await s.pacotes();assert.equal(leiturasDePacotes(),1);
+ assert.deepEqual(await s.alterarTipoAulaContratacao('c1','3','  Pedido do aluno  '),resposta);
+ assert.deepEqual(corpoDe('/api/contratacoes/c1/tipo-aula'),{tipoAula:3,justificativa:'Pedido do aluno'});
+ await s.pacotes();assert.equal(leiturasDePacotes(),2);
+ // A tela (alterarTipoAula.js) usa o comando do serviço quando ele existe.
+ assert.match(fs.readFileSync(new URL('../nivel-1-operador/js/components/alterarTipoAula.js',import.meta.url),'utf8'),/servico\.alterarTipoAulaContratacao\(/);
+ const {contratacoes}=adaptarAlunoEquipe({...alunoApi,contratacoes:[
+  {id:'c1',pacoteNome:'Pacote 10',quantidadeAulas:10,categorias:[{valor:2}],status:{valor:2,descricao:'Aprovado'},tipoAula:{valor:3,descricao:'Aula extra'},podeAlterarTipo:true},
+  {id:'c2',pacoteNome:null,quantidadeAulas:2,categorias:[{valor:1}],status:{valor:3,descricao:'Recusado'},tipoAula:null}]},mapaUnidades(UNIDADES));
+ assert.deepEqual(contratacoes.map(c=>[c.id,c.tipoAula,c.tipoAulaId,c.podeAlterarTipo]),[['c1','Aula extra',3,true],['c2','',0,false]]);
+});
+
+// 07/12/2026 (onda 3b, B2): no "Meu perfil", o e-mail apagado chega à API como '' (tira o e-mail; a conta fica com o CPF)
+// e o ausente como null (não muda).
+test('meu perfil: e-mail apagado tira o e-mail; sem o campo, não muda',async()=>{
+ const master={id:'eq1',nome:'Master',perfil:'master',nivel:3,unidade:'Cobilândia',unidades:['Cobilândia'],permissoes:permissoesDoPerfil('master')};
+ respostas=[rota('PUT','equipe/me',undefined,204)];
+ const s=criarServicoAdministrativoIntegrado(master,mapaUnidades(UNIDADES));
+ chamadas.length=0;await s.salvarMeuPerfil({nome:'Master SIPA',email:'',telefone:'',cpf:'178.250.357-98',senhaAtual:'1234'});
+ assert.deepEqual(corpoDe('equipe/me'),{nome:'Master SIPA',telefone:'',email:'',senhaAtual:'1234',cpf:'17825035798'});
+ chamadas.length=0;await s.salvarMeuPerfil({nome:'Master SIPA',telefone:'27999990000'});
+ assert.deepEqual(corpoDe('equipe/me'),{nome:'Master SIPA',telefone:'27999990000',email:null,senhaAtual:null,cpf:null});
+ chamadas.length=0;await s.salvarMeuPerfil({nome:'Master SIPA',email:'  novo@x.com ',telefone:''});
+ assert.equal(corpoDe('equipe/me').email,'novo@x.com');
+});
+
+// 07/12/2026 (onda 3b, B3): na Gestão de acessos, o e-mail apagado chega à API como '' (tira o e-mail) em vez de voltar ao
+// antigo; sem o campo, continua o da conta.
+test('gestão de acessos: e-mail apagado tira o e-mail; sem o campo, mantém o da conta',async()=>{
+ const master={id:'eq9',nome:'Master',perfil:'master',nivel:3,unidade:'Cobilândia',unidadeConsulta:null,unidades:['Cobilândia','Vila Velha','Santa Rita'],permissoes:permissoesDoPerfil('master')};
+ const membro={id:'eq2',usuarioId:'u2',nome:'Recepcionista',cpf:'11144477735',email:'r@x.com',painel:{valor:1},papel:{id:'p1'},unidades:[{id:'g-cobi'}],ativo:true};
+ respostas=[rota('PUT','/api/equipe/eq2',undefined,204),rota('GET','/api/equipe',[membro]),rota('GET','/api/motoristas',[]),...leituras()];
+ const s=criarServicoAdministrativoIntegrado(master,mapaUnidades(UNIDADES));
+ chamadas.length=0;await s.gerirAcesso({id:'eq2',email:'',confirmado:true,justificativa:'Conta só com o CPF'});
+ assert.deepEqual(corpoDe('/api/equipe/eq2'),{nome:'Recepcionista',cpf:'11144477735',email:'',telefone:null,papelId:'p1',unidadeIds:['g-cobi'],justificativa:'Conta só com o CPF'});
+ chamadas.length=0;await s.gerirAcesso({id:'eq2',nome:'Recepcionista Ana',confirmado:true,justificativa:'Nome completo'});
+ assert.deepEqual([corpoDe('/api/equipe/eq2').nome,corpoDe('/api/equipe/eq2').email],['Recepcionista Ana','r@x.com']);
+});
+
+// 07/12/2026 (onda 3b, B4, 4.2): o filtro "Tipo da aula" da agenda geral e dos relatórios chega à API (?tipoAula=1..6);
+// vazio não vai.
+test('agenda geral e relatórios: o tipo da aula vai para a API',async()=>{
+ const master={id:'eq9',nome:'Master',perfil:'master',nivel:3,unidade:'Cobilândia',unidadeConsulta:null,unidades:['Cobilândia','Vila Velha','Santa Rita'],permissoes:permissoesDoPerfil('master')};
+ respostas=[rota('GET','/api/relatorios?',{nomes:{},totais:{ocupacao:0},colunas:['Aula'],linhas:[]}),...leituras()];
+ const s=criarServicoAdministrativoIntegrado(master,mapaUnidades(UNIDADES));
+ const tiposEnviados=()=>chamadas.filter(c=>c.url.includes('/api/relatorios?')).map(c=>new URL(c.url,'http://localhost').searchParams.get('tipoAula'));
+ chamadas.length=0;
+ // A agenda geral (painelAdministrativo.js) consulta com os filtros da tela e tipo 'aulas'.
+ await s.relatorio({inicio:amanha,fim:amanha,tipoAula:'6',tipo:'aulas'});
+ await s.relatorio({tipo:'frequencia',inicio:amanha,fim:amanha,tipoAula:'2'});
+ await s.relatorio({tipo:'aulas',inicio:amanha,fim:amanha,tipoAula:''});
+ assert.deepEqual(tiposEnviados(),['6','2',null]);
+});
+
+// 07/12/2026 (onda 3b, B5, #29): o histórico de acessos leva o perfil e a unidade do responsável, do carimbo da transação
+// gravado pela API; a linha sem carimbo fica sem os dois. A tela (historicoAcessos.js) mostra esses campos.
+test('histórico de acessos: perfil e unidade do responsável pela API',async()=>{
+ const {responsavelDoAcesso}=await import('../shared/components/historicoAcessos.js'),{nomeUnidadeInstitucional}=await import('../shared/js/catalogoUnidades.js');
+ const master={id:'eq9',nome:'Master',perfil:'master',nivel:3,unidade:'Cobilândia',unidadeConsulta:null,unidades:['Cobilândia','Vila Velha','Santa Rita'],permissoes:permissoesDoPerfil('master')};
+ respostas=[rota('GET','/api/auditoria?',[
+  {id:'r1',quando:'2026-12-07T10:00:00',usuario:{id:'u1',nome:'Adriano'},acao:{valor:2,descricao:'Atualização'},tabela:'USUARIOS',registroId:'u9',perfil:'Gerência',unidade:'Cobilândia',justificativa:'E-mail novo'},
+  {id:'r2',quando:'2026-12-07T09:00:00',usuario:{id:'u9',nome:'Ana'},acao:{valor:1,descricao:'Criação'},tabela:'USUARIOS',registroId:'u9'}])];
+ const h=await criarServicoAdministrativoIntegrado(master,mapaUnidades(UNIDADES)).historicoAcessos();
+ assert.deepEqual(h.map(x=>[x.id,x.responsavelPerfil,x.responsavelUnidade,x.unidade]),[['r1','Gerência','Cobilândia','Cobilândia'],['r2','','','']]);
+ assert.deepEqual(responsavelDoAcesso({original:h[0]}),{perfil:'Gerência',unidade:nomeUnidadeInstitucional('Cobilândia')});
+});
+
+// 07/12/2026 (onda 3b, B6): as médias dos instrutores levam a data da apuração (a lista mostra "apurada em dd/mm").
+test('avaliações dos instrutores: a média leva a data da apuração',async()=>{
+ const gerente={id:'eq2',nome:'Gerente',perfil:'gerencia',nivel:2,unidade:'Cobilândia',unidades:['Cobilândia'],permissoes:permissoesDoPerfil('gerencia')};
+ respostas=[rota('GET','/api/equipe/avaliacoes/instrutores',[{motoristaId:'m1',media:4.5,total:8,atualizadoEm:'2026-12-01'},{motoristaId:'m2',media:5,total:1,atualizadoEm:null}])];
+ const medias=await criarServicoAdministrativoIntegrado(gerente,mapaUnidades(UNIDADES)).mediasInstrutores();
+ assert.deepEqual(medias.get('m1'),{media:4.5,total:8,atualizadoEm:'2026-12-01'});
+ assert.deepEqual(medias.get('m2'),{media:5,total:1,atualizadoEm:null});
+});

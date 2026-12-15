@@ -2,7 +2,11 @@ import {autorizar,alunoAutorizado,substituir,cpfValido,formatarCpf,vinculo} from
 import {dataValida,agoraBrasil} from '../../shared/js/calendario.js';
 import {nomeUnidadeInstitucional} from '../../shared/js/catalogoUnidades.js';
 import {historicoMedicoParaExibicao} from '../../shared/js/solicitacoesMedicas.js';
-export const EXAMES_FICHA={toxicologico:'Exame toxicológico',oftalmologico:'Exame(s) oftalmológico(s)',psicologico:'Exame(s) psicológico(s)',medico:'Exame(s) médico(s)'};
+// 07/12/2026 (rodada da agIA, B1, #11 e #12): os nomes da API. Os exames médicos (com o toxicológico, só informativo) e a
+// avaliação psicológica em grupos separados, como o GrupoDoLog da API ("exames" e "psicologica").
+export const EXAMES_FICHA={toxicologico:'Exame toxicológico',oftalmologico:'Exame oftalmológico',psicologico:'Avaliação psicológica',medico:'Exame médico'};
+export const GRUPOS_EXAMES_FICHA=Object.freeze({exames:Object.freeze({titulo:'Exames médicos atualizados',tipos:Object.freeze(['toxicologico','oftalmologico','medico'])}),psicologica:Object.freeze({titulo:'Avaliação psicológica atualizada',tipos:Object.freeze(['psicologico'])})});
+const grupoDoExame=tipo=>Object.keys(GRUPOS_EXAMES_FICHA).find(g=>GRUPOS_EXAMES_FICHA[g].tipos.includes(tipo))||'exames';
 export const SITUACOES_EXAME=['Não informado','Pendente','Aprovado','Reprovado','Não se aplica'];
 export const PROVAS_FICHA={teorica:{nome:'Prova teórica'},praticaCarro:{nome:'Prova prática de carro — Categoria B',categoria:'B'},praticaMoto:{nome:'Prova prática de moto — Categoria A',categoria:'A'},praticaOnibus:{nome:'Prova prática de ônibus — Categoria D',categoria:'D'}};
 export const SITUACOES_PROVA=['Não solicitado','Solicitado','Agendado','Aprovado','Reprovado','Cancelado'];
@@ -21,6 +25,10 @@ export function lerExameFicha(a,tipo){
  const item=a.examesAdministrativos?.[tipo]||a.acompanhamentoExames?.[tipo]||a.exames?.[antigo]||a.etapas?.[tipo];
  return {...item,status:SITUACOES_EXAME.includes(item?.status)?item.status:'Não informado'};
 }
+// 07/12/2026 (revisão da rodada da agIA, B1): só o exame que mudou vai para a gravação, como no salvarExamesFicha. O que não
+// mudou não é regravado (o PUT alunos/{id}/exames troca o registro e perde data, validade e fonte) nem apagado (o vencido
+// aparece na ficha como "Não informado").
+export function examesAlterados(a,valores){return Object.fromEntries(Object.entries(valores||{}).filter(([tipo,status])=>status!==lerExameFicha(a,tipo).status));}
 export function provasDoAluno(a){
  const lista=structuredClone(a.tentativasProvas||[]);
  for(const tipo of Object.keys(PROVAS_FICHA)){
@@ -41,9 +49,10 @@ export function editarCadastro(e,op,id,dados,eventoId,agora=new Date(),validarCp
  if(e.alunos.some(x=>x.id!==id&&String(x.cpf).replace(/\D/g,'')===novo.cpf)||(e.contasAlunos||[]).some(c=>c.alunoId!==id&&c.login===novo.cpf))erros.cpf='CPF já cadastrado.';
  if(!dataValida(novo.nascimento)||novo.nascimento>=agoraBrasil(agora).slice(0,10))erros.nascimento='Informe uma data de nascimento anterior a hoje.';
  if(!/^[1-9]{2}\d{8,9}$/.test(novo.telefone))erros.telefone='Informe telefone com DDD.';
- if(novo.email.length>200||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(novo.email))erros.email='Informe um e-mail válido.';
+ // 07/12/2026 (rodada da agIA, B1, #23): o e-mail do aluno é opcional (como a API, ValidarEmailOpcional); se vier, tem de ser válido.
+ if(novo.email&&(novo.email.length>200||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(novo.email)))erros.email='Informe um e-mail válido.';
  if(novo.observacoes.length>2000)erros.observacoes='Use até 2000 caracteres.';
- if(!['A','B','D','AB','AD'].includes(novo.categoria))erros.categoria='Categoria inválida.';
+ if(!['A','B','D','AB','AD'].includes(novo.categoria))erros.categoria='Selecione A, B, AB, D ou A+D.';
  if(novo.categoria!==a.categoria){
   if(!op.permissoes.includes('editar-categoria'))erros.categoria='Alteração de categoria não autorizada.';
   if(vinculo({...a,...novo},op)!=='cadastro')erros.categoria='Esta alteração remove o vínculo da sua unidade. Solicite a alteração pela unidade principal autorizada.';
@@ -65,10 +74,13 @@ export function salvarExamesFicha(e,op,id,dados,eventoId,agora=new Date()){
   const antes=lerExameFicha(a,tipo);if(antes.status===status)continue;
   if(antes.origem==='oficial')throw new Error('Informação oficial protegida.');
   exames[tipo]={...antes,status,em:agora.toISOString(),responsavel:op.id,origem:'manual-local'};
-  mudancas.push({campo:EXAMES_FICHA[tipo],antes:antes.status,depois:status});
+  mudancas.push({campo:EXAMES_FICHA[tipo],antes:antes.status,depois:status,grupo:grupoDoExame(tipo)});
  }
  if(!mudancas.length)return e;
- return gravar(e,{...a,examesAdministrativos:exames},evento(eventoId,a,'exames','Exames médicos atualizados',mudancas,op,agora.toISOString(),id));
+ // 07/12/2026 (rodada da agIA, B1): um evento por grupo (Exames médicos × Avaliação psicológica), como o histórico da API.
+ const eventos=Object.entries(GRUPOS_EXAMES_FICHA).map(([grupo,g])=>[grupo,g.titulo,mudancas.filter(m=>m.grupo===grupo).map(({grupo:_,...m})=>m)]).filter(([,,lista])=>lista.length)
+  .map(([grupo,titulo,lista],i)=>evento(i?eventoId+'-'+grupo:eventoId,a,grupo,titulo,lista,op,agora.toISOString(),id));
+ return substituir(e,{...a,examesAdministrativos:exames,historico:[...(a.historico||[]),...eventos]});
 }
 export function movimentarProva(e,op,id,dados,eventoId,agora=new Date()){
  autorizar(op,'verificar');const a=alunoAutorizado(e,op,id),cfg=PROVAS_FICHA[dados.tipo];
@@ -110,8 +122,11 @@ export function movimentarProva(e,op,id,dados,eventoId,agora=new Date()){
  return gravar(e,{...a,tentativasProvas:tentativas},h);
 }
 const tipos={cadastro:'cadastro','acompanhamento-exames':'exames',verificacao:'exames',exame:'exames',transferencia:'unidades','acesso-local':'acessos',observacao:'cadastro',pacote:'aulas','pacote-adicional':'aulas'};
+// 07/12/2026 (rodada da agIA, B1): os grupos da API (GrupoDoLog); a verificação local vai para o grupo da etapa.
+// 08/12/2026 (rodada da agIA, B2): o curso teórico no grupo próprio; a 'pratica' fica para o histórico local antigo.
+const GRUPO_DA_ETAPA={psicologico:'psicologica',ladv:'autorizacoes',pratica:'autorizacoes',teorica:'provas',curso_teorico:'curso_teorico'};
 export function linhaTempoAluno(a,aulas){
- const eventos=(a.historico||[]).map((h,i)=>({...h,id:h.id||'administrativo-'+a.id+'-'+i,alunoId:a.id,grupo:tipos[h.tipo]||(['exames','provas','unidades','acessos','aulas'].includes(h.tipo)?h.tipo:'cadastro'),titulo:h.titulo||({cadastro:'Aluno cadastrado',transferencia:'Unidade de carro alterada','acesso-local':'Conta local criada',verificacao:'Verificação administrativa',observacao:'Observações atualizadas','acompanhamento-exames':'Acompanhamento atualizado'}[h.tipo]||h.tipo),descricao:h.antes?String(h.antes)+' → '+String(h.depois||''):h.depois||'',dados:h.dados||h.alteracoes||[]}));
+ const eventos=(a.historico||[]).map((h,i)=>({...h,id:h.id||'administrativo-'+a.id+'-'+i,alunoId:a.id,grupo:h.tipo==='verificacao'&&GRUPO_DA_ETAPA[h.etapa]||tipos[h.tipo]||(['exames','psicologica','autorizacoes','curso_teorico','provas','unidades','acessos','aulas'].includes(h.tipo)?h.tipo:'cadastro'),titulo:h.titulo||({cadastro:'Aluno cadastrado',transferencia:'Unidade de carro alterada','acesso-local':'Conta local criada',verificacao:'Verificação administrativa',observacao:'Observações atualizadas','acompanhamento-exames':'Acompanhamento atualizado'}[h.tipo]||h.tipo),descricao:h.antes?String(h.antes)+' → '+String(h.depois||''):h.depois||'',dados:h.dados||h.alteracoes||[]}));
  if(a.criadoEm&&!eventos.some(h=>h.tipo==='cadastro'))eventos.push({id:'cadastro-'+a.id,alunoId:a.id,grupo:'cadastro',titulo:'Aluno cadastrado',em:a.criadoEm,descricao:'Registro legado; responsável e condições iniciais não informados.'});
  for(const p of provasDoAluno(a).filter(p=>p.legado))eventos.push({id:p.id,alunoId:a.id,grupo:'provas',titulo:PROVAS_FICHA[p.tipo].nome+' · registro anterior',em:p.em,descricao:p.status+(p.data?' · data da prova: '+p.data:''),responsavel:p.responsavel});
  for(const aula of aulas){

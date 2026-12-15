@@ -3,6 +3,11 @@ import {dataValida,diaSemana,agoraBrasil} from './calendario.js';
 import {desenvolvimentoAtivo} from './ambiente.js';
 export const CATEGORIAS=Object.freeze(['A','B','D']);
 export const MATRICULAS=Object.freeze(['A','B','D','AB','AD']);
+// 07/12/2026 (rodada da agIA, B1, #13): o rótulo da combinação do aluno, como a API (CategoriaHelper.Codigo). O código
+// continua "AD"; na tela, "A+D". As combinações antigas (BD, ABD) aparecem pelas letras.
+export const ROTULOS_MATRICULA=Object.freeze({A:'A',B:'B',D:'D',AB:'AB',AD:'A+D'});
+export const rotuloCategoria=codigo=>ROTULOS_MATRICULA[codigo]??String(codigo??'');
+export const OPCOES_MATRICULA=Object.freeze(MATRICULAS.map(c=>Object.freeze([c,ROTULOS_MATRICULA[c]])));
 export const NOMES_CATEGORIA=Object.freeze({A:'Moto',B:'Carro',D:'Ônibus'});
 export const ALMOCOS=Object.freeze([['11-12','11:00 e 12:00'],['12-13','12:00 e 13:00']]);
 export const INTERVALOS_ALMOCO=Object.freeze([['11:00/12:00','11:00 às 12:00'],['12:00/13:00','12:00 às 13:00'],['13:00/14:00','13:00 às 14:00'],['11:00/13:00','11:00 às 13:00'],['12:00/14:00','12:00 às 14:00']]);
@@ -33,6 +38,13 @@ export function localCategoriaD(data){
  return {...(dia===6?LOCAIS_ONIBUS.sabado:LOCAIS_ONIBUS.semana)};
 }
 export const AVISO_ONIBUS=`Aulas de ônibus: segunda a sexta na KM Cobilândia; sábados na ${LOCAIS_ONIBUS.sabado.nome}.`;
+// 07/12/2026 (rodada da agIA, B1, #13): o local das aulas no cadastro pela autoescola: a pista de moto (A) e os locais do
+// ônibus (D); o A+D mostra os dois (antes mostrava só a pista de moto).
+export const PISTA_MOTO='Categoria A · pista KM Centro de Vila Velha: Av. Luciano das Neves, 1335 – Divino, Vila Velha – ES.';
+export function textoDaPista(codigo){
+ const c=String(codigo||'');
+ return [c.includes('A')?PISTA_MOTO:'',c.includes('D')?AVISO_ONIBUS+' '+Object.values(LOCAIS_ONIBUS).map(l=>l.nome+': '+l.endereco).join(' '):''].filter(Boolean).join(' ');
+}
 // O vínculo operacional é a habilitação D, não a unidade cadastral do recurso.
 export const recursoCategoriaD=r=>['Instrutores','instrutor'].includes(r.tipo)?r.categorias?.includes('D')===true:['Veículos','veiculo'].includes(r.tipo)&&r.categoria==='D';
 export const onibusTemporario=r=>r.temporarioOnibus==='sipa-onibus-local-v1';

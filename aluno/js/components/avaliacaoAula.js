@@ -2,6 +2,7 @@
 // a aula e aula em geral), tags rápidas e um comentário opcional.
 // 17/11/2026 (pedido do usuário): a janela não abre mais sozinha no painel; o aluno abre pelo botão "Avaliar minha aula"
 // no cartão da aula realizada (Minhas aulas → Aulas realizadas e faltas). A janela ganhou estilo próprio (avaliacao.css).
+import {MARCA} from '../../../shared/js/marca.js';
 const TAGS=['Pontualidade','Didática','Paciência','Cordialidade','Segurança','Limpeza do veículo','Conservação do veículo'];
 const NOTAS=[['notaInstrutor','Instrutor'],['notaVeiculo','Veículo'],['notaConservacao','Conservação e condições do veículo'],['notaExperiencia','Experiência durante a aula'],['notaAula','Aula em geral']];
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!==undefined)n.textContent=texto;if(classe)n.className=classe;return n;};
@@ -42,10 +43,10 @@ export function abrirAvaliacao(servico,aula,{aoEnviar}={}){
  const enviar=el('button','Enviar avaliação','rating-botao rating-botao-primario');enviar.type='submit';
  const rodape=el('footer',undefined,'rating-rodape');rodape.append(depois,enviar);
  // 24/11/2026 (pedido do usuário): o aviso de anonimato, claro, antes das estrelas.
- // 06/12/2026 (junção com o Matheus): vale a tarefa 8 (o instrutor não vê as próprias avaliações; só a Gerência e o Master,
- // sem o nome do aluno). Se o João trouxer de volta o quadro quinzenal do Matheus, volta o texto dos 15 dias.
+ // Rodada da agIA (#25 b e D1): o instrutor volta a ver as notas, por ciclo e sem o nome do aluno; o texto sai na voz da
+ // agIA (MARCA) e diz quando o aluno pode avaliar (cada aula realizada, uma vez, em até 30 dias).
  const anonimo=el('div',undefined,'rating-anonimo');anonimo.dataset.avaliacaoAnonima='';
- anonimo.append(el('strong','Sua avaliação é anônima.'),el('span',' Só a gestão da autoescola vê as notas e os comentários, sem o seu nome.'));
+ anonimo.append(el('strong','Sua avaliação é anônima.'),el('span',' O instrutor nunca vê o seu nome nem o dia da aula. A '+MARCA+' junta as notas de vários alunos e só atualiza a nota do instrutor no fim de cada ciclo. Você pode avaliar cada aula realizada uma vez, em até 30 dias.'));
  f.append(anonimo,notas,tags,campoComentario,erro,rodape);
  f.onsubmit=async e=>{e.preventDefault();erro.textContent='';
   const falta=NOTAS.find(([n])=>!f.querySelector('input[name='+n+']:checked'));

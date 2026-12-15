@@ -1,10 +1,14 @@
 import {el,botao,campo,select,entrada,modal} from './uiOperador.js';
-import {EXAMES_FICHA,SITUACOES_EXAME,PROVAS_FICHA,SITUACOES_PROVA,lerExameFicha,provasDoAluno} from '../fichaOperador.js';
+import {EXAMES_FICHA,GRUPOS_EXAMES_FICHA,SITUACOES_EXAME,PROVAS_FICHA,SITUACOES_PROVA,lerExameFicha,examesAlterados,provasDoAluno} from '../fichaOperador.js';
+import {OPCOES_MATRICULA} from '../../../shared/js/categorias.js';
 import {formatarData,dataValida,hojeBrasil,horaBrasilia} from '../../../shared/js/calendario.js';
 import {ETAPAS,etapaParaAgendamento} from '../../../shared/js/elegibilidadeAluno.js';
 import {formularioAdministrativo} from '../../../shared/components/formularioAdministrativo.js';
 import {UNIDADES_INSTITUCIONAIS} from '../../../shared/js/catalogoUnidades.js';
 import {formatarCpf,ativarMascaraCpf} from '../../../shared/js/formatacao.js';
+import {CAMPOS_HISTORICO_TIPO_AULA,valorHistoricoTipoAula} from '../../../shared/js/tiposAula.js';
+import {MARCA} from '../../../shared/js/marca.js';
+import {situacaoLiberacaoDoAluno} from '../dominioOperador.js';
 const data=d=>d?formatarData(d):'Não informada';
 const final=s=>['Aprovado','Reprovado','Cancelado','Faltou'].includes(s);
 const primario='op-button op-button-primary';
@@ -32,30 +36,48 @@ function passoEtapa(titulo,item,feito){
  if(s==='Reprovado'||s==='Vencido')return {titulo,estado:'falhou',detalhe:s};
  return {titulo,estado:s==='Pendente'?'atual':'pendente',detalhe:s==='Não informado'?'Não informada':s};
 }
+// 08/12/2026 (rodada da agIA, B2, revisão): sem a liberação, o passo "Aulas práticas" mostra a situação do status único
+// (Não elegível, Pendente ou Pedido), e não mais o "Não informada" da 'pratica'; sem situação (laboratório), fica como antes.
+function passoAulasPraticas(a){
+ const liberacao=situacaoLiberacaoDoAluno(a);
+ if(liberacao?.id===4||etapaParaAgendamento(a,'pratica')?.status==='Aprovado')return {titulo:'Aulas práticas',estado:'feito',detalhe:'Liberadas'};
+ return liberacao?{titulo:'Aulas práticas',estado:'pendente',detalhe:liberacao.rotulo}:passoEtapa('Aulas práticas',null,'Liberadas');
+}
 // Jornada até a habilitação: exames, prova teórica, liberação das aulas práticas, provas práticas e habilitação.
 function jornada(a,tentativas){
- const exames=Object.keys(EXAMES_FICHA).map(t=>lerExameFicha(a,t).status),ok=exames.filter(s=>s==='Aprovado'||s==='Não se aplica').length;
+ // 07/12/2026 (rodada da agIA, B1, #11, C8): o toxicológico é informativo e não conta, como na API (JornadaHelper).
+ const exames=Object.keys(EXAMES_FICHA).filter(t=>t!=='toxicologico').map(t=>lerExameFicha(a,t).status),ok=exames.filter(s=>s==='Aprovado'||s==='Não se aplica').length;
  const itens=[exames.includes('Reprovado')?{titulo:'Exames médicos',estado:'falhou',detalhe:'Há exame reprovado'}:ok===exames.length?{titulo:'Exames médicos',estado:'feito',detalhe:'Todos aprovados'}:{titulo:'Exames médicos',estado:ok||exames.includes('Pendente')?'atual':'pendente',detalhe:`${ok} de ${exames.length} aprovados`}];
- itens.push(passoProva('Prova teórica',ultimaProva(tentativas,'teorica')),passoEtapa('Aulas práticas',etapaParaAgendamento(a,'pratica'),'Liberadas'));
+ // 08/12/2026 (rodada da agIA, B2, D-12): no modo API, o já habilitado (etapas "Não se aplica" na jornada da API) fica com
+ // os exames e a prova teórica feitos, como dispensados; o resto do stepper espera a prévia.
+ const dispensada=(...chaves)=>a.origem==='api'&&Array.isArray(a.jornada)&&chaves.every(c=>a.jornada.some(e=>e.chave===c&&e.estado==='nao-se-aplica'));
+ if(dispensada('exames','psicologica'))itens[0]={titulo:'Exames médicos',estado:'feito',detalhe:'Dispensados'};
+ // 08/12/2026 (rodada da agIA, B2): "Aulas práticas" pela liberação para agendar (o status único, 4 = Liberado); a 'pratica'
+ // local antiga (laboratório) só é lida.
+ itens.push(dispensada('prova_teorica')?{titulo:'Prova teórica',estado:'feito',detalhe:'Dispensada'}:passoProva('Prova teórica',ultimaProva(tentativas,'teorica')),passoAulasPraticas(a));
  const praticas=Object.entries(PROVAS_FICHA).filter(([t,c])=>t!=='teorica'&&c.categoria&&a.categoria.includes(c.categoria));
  for(const [t,c] of praticas)itens.push(passoProva('Prova prática '+c.categoria,ultimaProva(tentativas,t)));
  const habilitado=praticas.length>0&&praticas.every(([t])=>ultimaProva(tentativas,t)?.status==='Aprovado');
  itens.push({titulo:'Habilitação',estado:habilitado?'feito':'pendente',detalhe:habilitado?'Concluída':'Após as provas práticas'});
- // A próxima etapa a cumprir aparece como a atual.
- const proxima=itens.find(p=>p.estado!=='feito');if(proxima?.estado==='pendente')proxima.estado='atual';
+ // A próxima etapa a cumprir aparece como a atual. 08/12/2026 (rodada da agIA, B2): com todas as práticas aprovadas,
+ // nenhuma vira atual (como na API: Habilitado mesmo sem a liberação).
+ if(!habilitado){const proxima=itens.find(p=>p.estado!=='feito');if(proxima?.estado==='pendente')proxima.estado='atual';}
  return itens;
 }
 // A jornada em passos, no topo da aba Cadastro (decisão do João em 31/10: é a primeira coisa que se vê na ficha).
+// 08/12/2026 (rodada da agIA, B2): os passos de hoje ficam até a prévia da jornada (aba "Jornada" e passos por fase, com a.jornada).
 export function montarJornada(destino,a){const resumo=el('section',undefined,'op-jornada');resumo.dataset.opJornada='';resumo.append(passos('Jornada até a habilitação',jornada(a,provasDoAluno(a))));destino.prepend(resumo);}
 // Status do aluno (sem o antigo "Pendente"): a primeira etapa da jornada ainda não concluída, ou Habilitado.
-export function etapaAtual(a){const p=jornada(a,provasDoAluno(a)).find(x=>x.estado!=='feito'&&x.titulo!=='Habilitação');return p?p.titulo:'Habilitado';}
+// 08/12/2026 (rodada da agIA, B2): no modo API, a etapa que a API calcula (a mesma da lista); no local, Habilitado quando a
+// habilitação está feita (todas as práticas aprovadas), mesmo sem a liberação.
+export function etapaAtual(a){if(a.origem==='api'&&a.etapa)return a.etapa;const itens=jornada(a,provasDoAluno(a));if(itens.at(-1)?.estado==='feito')return 'Habilitado';const p=itens.find(x=>x.estado!=='feito'&&x.titulo!=='Habilitação');return p?p.titulo:'Habilitado';}
 export function montarEdicaoCadastro(destino,a,ctx,{aberto=false}={}){
  if(!ctx.permissoes.includes('editar-cadastro'))return;
  if(ctx.servico.corrigirAluno&&ctx.permissoes.includes('corrigir-registro'))destino.append(botao('Vínculo e situação cadastral',()=>formularioAdministrativo(ctx.raiz,'Correção administrativa',[['unidadePrincipal','Unidade principal','select',a.unidadePrincipal||a.unidade,UNIDADES_INSTITUCIONAIS.filter(u=>ctx.servico.identidade.nivel===3||ctx.servico.identidade.unidades?.includes(u.id)).map(u=>[u.id,u.nome])],['situacao','Situação cadastral','select',a.situacao==='Inativo'?'Inativo':a.situacao==='Pendente'?'Pendente':'Regular',a.situacao==='Pendente'?['Pendente','Regular','Inativo']:['Regular','Inativo']],['bloqueado','Bloquear novos agendamentos','checkbox',a.bloqueioAdministrativo?.ativo===true],['justificativa','Justificativa','textarea','']],d=>ctx.executar(()=>ctx.servico.corrigirAluno(a.id,{unidadePrincipal:d.unidadePrincipal,situacao:d.situacao,bloqueioAdministrativo:{ativo:d.bloqueado,motivo:d.justificativa}},d.justificativa),'Correção registrada.',ctx.reabrir))));
  const abrir=()=>{
   const f=el('form',undefined,'op-form-grid');f.dataset.opEditarCadastro='';f.noValidate=true;
-  const controles={};for(const [k,titulo,tipo] of [['nome','Nome completo','text'],['cpf','CPF','text'],['nascimento','Data de nascimento','date'],['telefone','Telefone','tel'],['email','E-mail','email'],['categoria','Categoria','select'],['observacoes','Observações administrativas','textarea']]){
-   const c=tipo==='select'?select(['A','B','D','AB','AD'],a[k]):tipo==='textarea'?el('textarea'):entrada(tipo,a[k]||'');c.name=k;c.value=a[k]||'';c.disabled=k==='categoria'&&!ctx.permissoes.includes('editar-categoria');if(tipo==='textarea'){c.rows=3;c.maxLength=2000;}if(k==='nome')c.maxLength=180;if(k==='email')c.maxLength=200;if(k==='cpf')c.maxLength=14;
+  const controles={};for(const [k,titulo,tipo] of [['nome','Nome completo','text'],['cpf','CPF','text'],['nascimento','Data de nascimento','date'],['telefone','Telefone','tel'],['email','E-mail (opcional)','email'],['categoria','Categoria','select'],['observacoes','Observações administrativas','textarea']]){
+   const c=tipo==='select'?select(OPCOES_MATRICULA,a[k]):tipo==='textarea'?el('textarea'):entrada(tipo,a[k]||'');c.name=k;c.value=a[k]||'';c.disabled=k==='categoria'&&!ctx.permissoes.includes('editar-categoria');if(tipo==='textarea'){c.rows=3;c.maxLength=2000;}if(k==='nome')c.maxLength=180;if(k==='email')c.maxLength=200;if(k==='cpf')c.maxLength=14;
    if(k==='cpf'){c.inputMode='numeric';c.value=formatarCpf(c.value);ativarMascaraCpf(c);}
    controles[k]=c;f.append(campo(titulo,c));
   }
@@ -72,33 +94,58 @@ export function montarEdicaoCadastro(destino,a,ctx,{aberto=false}={}){
 export function montarExamesProvas(destino,a,ctx){
  const permitido=ctx.permissoes.includes('verificar');
  destino.append(el('p','Acompanhamento administrativo local. Não realiza consulta, agendamento ou cancelamento oficial no DETRAN.','op-inline-note'));
- const exames=el('form',undefined,'op-acompanhamento');exames.dataset.opExamesFicha='';exames.append(el('h4','Exames médicos'));const controles={};
- for(const [tipo,nome] of Object.entries(EXAMES_FICHA)){
-  const atual=lerExameFicha(a,tipo),c=select(SITUACOES_EXAME,atual.status),linha=el('div',undefined,'op-acompanhamento-linha op-acompanhamento-simples');c.name=tipo;c.disabled=!permitido||atual.origem==='oficial';controles[tipo]=c;linha.append(campo(nome,c));exames.append(linha);
+ // 07/12/2026 (rodada da agIA, B1, #11 e #12): "Exames médicos" (o toxicológico só informativo) e "Avaliação psicológica"
+ // em blocos separados, cada um com o seu botão; o PUT alunos/{id}/exames grava só os tipos enviados.
+ for(const [grupo,titulo,rotulo,sucesso] of [['exames','Exames médicos','Salvar exames médicos','Exames médicos salvos.'],['psicologica','Avaliação psicológica','Salvar avaliação psicológica','Avaliação psicológica salva.']]){
+  const exames=el('form',undefined,'op-acompanhamento');exames.dataset.opExamesFicha=grupo;exames.append(el('h4',titulo));const controles={};
+  for(const tipo of GRUPOS_EXAMES_FICHA[grupo].tipos){
+   const atual=lerExameFicha(a,tipo),c=select(SITUACOES_EXAME,atual.status),linha=el('div',undefined,'op-acompanhamento-linha op-acompanhamento-simples');c.name=tipo;c.disabled=!permitido||atual.origem==='oficial';controles[tipo]=c;linha.append(campo(EXAMES_FICHA[tipo],c));
+   if(tipo==='toxicologico'){const nota=el('small','Não trava o agendamento.','op-help');nota.id='op-nota-toxicologico-'+a.id;c.setAttribute('aria-describedby',nota.id);linha.append(nota);}
+   exames.append(linha);
+  }
+  const salvar=el('button',rotulo,primario);salvar.type='submit';salvar.disabled=!permitido;exames.append(salvar);envio(exames,()=>ctx.executar(()=>ctx.servico.salvarExames(a.id,examesAlterados(a,Object.fromEntries(Object.entries(controles).filter(([,c])=>!c.disabled).map(([k,c])=>[k,c.value])))),sucesso,ctx.reabrir));destino.append(exames);
  }
- const salvar=el('button','Salvar exames',primario);salvar.type='submit';salvar.disabled=!permitido;exames.append(salvar);envio(exames,()=>ctx.executar(()=>ctx.servico.salvarExames(a.id,Object.fromEntries(Object.entries(controles).filter(([,c])=>!c.disabled).map(([k,c])=>[k,c.value]))),'Exames médicos salvos.',ctx.reabrir));destino.append(exames);
+ // 08/12/2026 (rodada da agIA, B2, #10 a): o curso teórico (TIPOS_EXAME 7), manual e informativo, no bloco
+ // "Processo de formação", pelo mesmo PUT de exames. Não trava nada. Reprovado e Não se aplica só aparecem quando já gravados.
+ {const atual=etapaParaAgendamento(a,'curso_teorico'),bloqueado=!permitido||atual?.origem==='oficial';
+  // 08/12/2026 (rodada da agIA, B2, revisão): o curso não tem validade (#10 a: situação e data). Um "Vencido" (validade
+  // gravada fora da tela) aparece como Concluído, para salvar sem apagar o registro.
+  const situacao=atual?.status==='Vencido'?'Aprovado':atual?.status;
+  const OPCOES=[['Não informado','Não informado'],['Pendente','Em andamento'],['Aprovado','Concluído']];
+  const opcoes=!situacao||OPCOES.some(([v])=>v===situacao)?OPCOES:[...OPCOES,[situacao,situacao]];
+  const f=el('form',undefined,'op-acompanhamento');f.dataset.opCursoTeorico='';
+  const status=select(opcoes,situacao||'Não informado'),dia=entrada('date',atual?.data||hojeBrasil()),fonte=entrada('text',atual?.fonte||'');
+  for(const [nome,c] of Object.entries({status,data:dia,fonte})){c.name=nome;c.disabled=bloqueado;}
+  dia.required=fonte.required=true;dia.max=hojeBrasil();fonte.maxLength=240;
+  const nota=el('small','Não trava o agendamento.','op-help');nota.id='op-nota-curso-'+a.id;status.setAttribute('aria-describedby',nota.id);
+  const b=el('button','Salvar curso teórico',primario);b.type='submit';b.disabled=bloqueado;
+  f.append(el('h4','Processo de formação'),campo('Curso teórico',status),nota,campo('Data',dia),campo('Fonte da informação',fonte),b);
+  envio(f,()=>ctx.executar(()=>ctx.servico.verificar(a.id,'curso_teorico',{status:status.value,data:dia.value,validade:'',fonte:fonte.value}),`A ${MARCA} registrou o curso teórico.`,ctx.reabrir));
+  destino.append(f);}
  // Os requisitos já exigidos pelo motor precisam ter um fluxo administrativo
  // acessível. Usa o mesmo comando autorizado, com fonte, data e auditoria.
  destino.append(el('h4','Autorizações para aulas práticas'));
- for(const tipo of ['ladv','pratica']){
+ // 08/12/2026 (rodada da agIA, B2): só a LADV; a 'pratica' saiu (a liberação para agendar é o "Habilitar agendamento").
+ // Na junção com a onda 1 (combinado com a outra sessão), sem o laço e sem os ramos dos outros tipos.
+ {const tipo='ladv';
   const atual=etapaParaAgendamento(a,tipo),f=el('form',undefined,'op-acompanhamento'),bloqueado=!permitido||atual?.origem==='oficial';f.dataset.opAutorizacao=tipo;
   // 07/12/2026 (Adriano 7.6): a LADV sem "Vencido" (a vencida se corrige com a nova validade) e sem "Não se aplica"; a linha
   // antiga abre como o back a lê (Vencido = aprovada com a validade passada; Não se aplica = não informada).
-  const ladv=tipo==='ladv',SITUACOES_LADV=['Não informado','Pendente','Aprovado','Reprovado'],legado={Vencido:'Aprovado','Não se aplica':'Não informado'};
-  const status=select(ladv?SITUACOES_LADV:['Não informado','Pendente','Aprovado','Reprovado','Vencido'],(ladv?legado[atual?.status]:null)||atual?.status||'Não informado'),dia=entrada('date',atual?.data||hojeBrasil()),validade=entrada('date',atual?.validade||''),fonte=entrada('text',atual?.fonte||'');
+  const SITUACOES_LADV=['Não informado','Pendente','Aprovado','Reprovado'],legado={Vencido:'Aprovado','Não se aplica':'Não informado'};
+  const status=select(SITUACOES_LADV,legado[atual?.status]||atual?.status||'Não informado'),dia=entrada('date',atual?.data||hojeBrasil()),validade=entrada('date',atual?.validade||''),fonte=entrada('text',atual?.fonte||'');
   for(const [nome,c] of Object.entries({status,data:dia,validade,fonte})){c.name=nome;c.disabled=bloqueado;}
   dia.required=fonte.required=true;dia.max=hojeBrasil();fonte.maxLength=240;
   // 07/12/2026 (Adriano 7.6): a LADV aprovada exige a validade (a API recusa sem ela).
-  const exigeValidade=()=>{validade.required=ladv&&status.value==='Aprovado';};if(ladv){status.addEventListener('change',exigeValidade);exigeValidade();}
-  f.append(el('h4',ETAPAS[tipo]),...(ladv?[el('p','Registro interno. A LADV é emitida pelo Detran.','op-help')]:[]),campo('Situação',status),campo('Data da conferência',dia),campo(ladv?'Validade':'Validade (se aplicável)',validade),campo('Fonte da informação',fonte));
-  const erro=ladv?erroFormulario(f):null,b=el('button','Salvar autorização',primario);b.type='submit';b.disabled=bloqueado;f.append(b);
+  const exigeValidade=()=>{validade.required=status.value==='Aprovado';};status.addEventListener('change',exigeValidade);exigeValidade();
+  f.append(el('h4',ETAPAS[tipo]),el('p','Registro interno. A LADV é emitida pelo Detran.','op-help'),campo('Situação',status),campo('Data da conferência',dia),campo('Validade',validade),campo('Fonte da informação',fonte));
+  const erro=erroFormulario(f),b=el('button','Salvar autorização',primario);b.type='submit';b.disabled=bloqueado;f.append(b);
   envio(f,async()=>{
    if(erro){erro.textContent='';validade.removeAttribute('aria-invalid');if(status.value==='Aprovado'&&!dataValida(validade.value)){erro.textContent='Informe a validade da LADV.';validade.setAttribute('aria-invalid','true');validade.focus();return;}}
    await ctx.executar(()=>ctx.servico.verificar(a.id,tipo,{status:status.value,data:dia.value,validade:validade.value,fonte:fonte.value}),'Autorização registrada.',ctx.reabrir);
   });destino.append(f);
   // 07/12/2026 (Adriano 7.6): o arquivo da LADV (categoria 3, só deste aluno): "Ver LADV" com o anexo e "Anexar LADV". Fora do
   // formulário (o envio reabilita os botões dele). Só com as funções no serviço (o modo local não tem a rota).
-  if(ladv&&(ctx.servico.arquivoDocumentoAluno||ctx.servico.anexarDocumentoAluno)){
+  if(ctx.servico.arquivoDocumentoAluno||ctx.servico.anexarDocumentoAluno){
    const acoes=el('div',undefined,'op-ficha-acoes');acoes.dataset.opArquivoLadv='';
    if(a.ladv?.arquivoId&&ctx.servico.arquivoDocumentoAluno){const ver=botao('Ver LADV',async()=>{try{const arq=await ctx.servico.arquivoDocumentoAluno(a.id,a.ladv.arquivoId);window.open(URL.createObjectURL(arq),'_blank','noopener');}catch(e){alert(e.message);}},'op-link');ver.dataset.opVerLadv='';acoes.append(ver);}
    if(ctx.servico.anexarDocumentoAluno){
@@ -184,7 +231,7 @@ export function montarHistoricoProvas(destino,a,ctx){
 // Histórico enxuto: filtros numa linha (aplicam ao mudar) e um evento por linha, com a hora, o título e um resumo.
 const datasBrasileiras=t=>String(t).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,'$3/$2/$1');
 // O histórico vem da auditoria (colunas do banco): some com o técnico (ids, chaves, datas de controle) e traduz o resto.
-const CAMPOS_HISTORICO={NOME:'Nome',EMAIL:'E-mail',TELEFONE:'Telefone',DOCUMENTO:'CPF',CPF:'CPF',DATA_NASCIMENTO:'Nascimento',OBSERVACOES:'Observações',QUANTIDADE_AULAS:'Aulas',ACEITA_WHATSAPP:'Aceita WhatsApp',RECEBE_OFERTAS_ANTECIPACAO:'Ofertas de antecipação',BLOQUEIO_ADMINISTRATIVO:'Bloqueio administrativo',LOGIN:'Login',DATA:'Data',VALIDADE:'Validade',FONTE:'Fonte',ORDEM:'Tentativa',MOTIVO:'Motivo',JUSTIFICATIVA:'Justificativa'};
+const CAMPOS_HISTORICO={NOME:'Nome',EMAIL:'E-mail',TELEFONE:'Telefone',DOCUMENTO:'CPF',CPF:'CPF',DATA_NASCIMENTO:'Nascimento',OBSERVACOES:'Observações',QUANTIDADE_AULAS:'Aulas',ACEITA_WHATSAPP:'Aceita WhatsApp',RECEBE_OFERTAS_ANTECIPACAO:'Ofertas de antecipação',BLOQUEIO_ADMINISTRATIVO:'Bloqueio administrativo',LOGIN:'Login',DATA:'Data',VALIDADE:'Validade',FONTE:'Fonte',ORDEM:'Tentativa',MOTIVO:'Motivo',JUSTIFICATIVA:'Justificativa',...CAMPOS_HISTORICO_TIPO_AULA};
 const GUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tecnico=c=>/^id$|_id$|^id_|_em$|^criado|^atualizado|^deletado|senha|hash|token/i.test(c);
 function valorHistorico(v){if(v===null||v===undefined||v==='')return 'vazio';if(typeof v==='object')return '';const t=String(v);if(/^true$/i.test(t))return 'Sim';if(/^false$/i.test(t))return 'Não';const d=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(t);if(d)return `${d[3]}/${d[2]}/${d[1]}`;return t.length>60?t.slice(0,57)+'…':t;}
@@ -193,11 +240,11 @@ const SITUACOES_HISTORICO={SITUACAO_ALUNO_ID:{1:'Pendente',2:'Regular',3:'Inativ
 function situacoesLegiveis(h,criacao){return (h.dados||[]).filter(d=>SITUACOES_HISTORICO[String(d?.campo).toUpperCase()]).map(d=>{const nomes=SITUACOES_HISTORICO[String(d.campo).toUpperCase()],nome=v=>nomes[v]||'vazio';return !criacao&&d.antes!==undefined&&d.antes!==null?`Situação: ${nome(d.antes)} → ${nome(d.depois)}`:`Situação: ${nome(d.depois)}`;});}
 function dadosLegiveis(h){
  if(/cria[çc][aã]o$/i.test(h.titulo||''))return situacoesLegiveis(h,true);
- return [...situacoesLegiveis(h,false),...(h.dados||[]).filter(d=>d?.campo&&!tecnico(d.campo)&&!GUID.test(String(d.depois??''))&&typeof d.depois!=='object').map(d=>{const nome=CAMPOS_HISTORICO[String(d.campo).toUpperCase()]||String(d.campo).toLowerCase().replace(/_/g,' ').replace(/^./,x=>x.toUpperCase());return d.antes!==undefined&&d.antes!==null?`${nome}: ${valorHistorico(d.antes)} → ${valorHistorico(d.depois)}`:`${nome}: ${valorHistorico(d.depois)}`;})];
+ return [...situacoesLegiveis(h,false),...(h.dados||[]).filter(d=>d?.campo&&!tecnico(d.campo)&&!GUID.test(String(d.depois??''))&&typeof d.depois!=='object').map(d=>{const nome=CAMPOS_HISTORICO[String(d.campo).toUpperCase()]||String(d.campo).toLowerCase().replace(/_/g,' ').replace(/^./,x=>x.toUpperCase()),valor=v=>valorHistoricoTipoAula(d.campo,v)??valorHistorico(v);return d.antes!==undefined&&d.antes!==null?`${nome}: ${valor(d.antes)} → ${valor(d.depois)}`:`${nome}: ${valor(d.depois)}`;})];
 }
 export function montarLinhaTempo(destino,eventos,{abrirAula,aulaExiste}={}){
  const box=el('section',undefined,'op-linha-tempo');box.dataset.opLinhaTempo='';box.setAttribute('aria-label','Histórico do aluno');
- const filtros=el('form',undefined,'op-timeline-filtros'),tipo=select([['','Todos os eventos'],['cadastro','Cadastro e alterações'],['aulas','Aulas e pacotes'],['exames','Exames médicos'],['provas','Provas'],['unidades','Unidades'],['acessos','Acessos']]),inicio=entrada('date'),fim=entrada('date'),erro=erroFormulario(filtros),lista=el('div',undefined,'op-timeline-lista'),paginacao=el('nav',undefined,'op-timeline-paginas');let pagina=1;
+ const filtros=el('form',undefined,'op-timeline-filtros'),tipo=select([['','Todos os eventos'],['cadastro','Cadastro e alterações'],['aulas','Aulas e pacotes'],['exames','Exames médicos'],['psicologica','Avaliação psicológica'],['autorizacoes','Autorizações para aulas práticas'],['curso_teorico','Curso teórico'],['provas','Provas'],['unidades','Unidades'],['acessos','Acessos']]),inicio=entrada('date'),fim=entrada('date'),erro=erroFormulario(filtros),lista=el('div',undefined,'op-timeline-lista'),paginacao=el('nav',undefined,'op-timeline-paginas');let pagina=1;
  tipo.name='tipo';inicio.name='inicio';fim.name='fim';filtros.prepend(campo('Eventos',tipo),campo('De',inicio),campo('Até',fim));
  filtros.append(botao('Limpar',()=>{filtros.reset();pagina=1;render();},'op-link'));
  for(const c of [tipo,inicio,fim])c.addEventListener('change',()=>{pagina=1;render();});

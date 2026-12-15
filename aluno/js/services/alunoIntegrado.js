@@ -11,6 +11,7 @@ import {hojeBrasil,somarDias,comFusoBrasil} from '../../../shared/js/calendario.
 import {MOTIVOS_CANCELAMENTO,identificarMotivo} from '../domain/agendamentoAluno.js';
 import {traduzirPrimeiraAula} from '../domain/primeiraAula.js';
 import {registrarUnidadesDaApi,completarUnidadeNovaComLocal} from '../../../shared/js/catalogoUnidades.js';
+import {MARCA} from '../../../shared/js/marca.js';
 // 24/11/2026 (pedido do usuário): a liberação para agendar da matrícula (pedido do aluno e liberação da Recepção).
 function liberacaoDe(m){const l=m?.liberacao;if(!l)return null;return {solicitadaEm:l.solicitadaEm||null,liberadoEm:l.liberadoEm||null,podeSolicitar:l.podeSolicitar===true,pendencias:l.pendencias||[]};}
 const comLiberacao=(acompanhamento,liberacao)=>acompanhamento&&liberacao?{...acompanhamento,liberacao}:acompanhamento;
@@ -95,7 +96,8 @@ function adaptarCancelamento(a,status,solicitacao){
 }
 
 // AgendamentoReadDto → aula do painel. O status 7 (cancelada com ônus) aparece
-// como Cancelada (2), com o crédito retido no cancelamento.
+// como Cancelada (2), com o crédito retido no cancelamento. 07/12/2026 (rodada da agIA): com o tipo da aula (o número do
+// TIPO_AULA; sem ele, null), que não muda quando a aula é antecipada ou reagendada.
 export function adaptarAula(a,alunoId,solicitacoes={}){
  const status=numero(a.status),cat=categoria(a.categoria),inicio=comFusoBrasil(a.dataHoraInicio);
  const solicitacao=a.solicitacaoMedica?(solicitacoes[a.solicitacaoMedica.id]||adaptarSolicitacao({...a.solicitacaoMedica,aulaIds:[a.id],categoria:a.categoria},alunoId)):null;
@@ -106,7 +108,7 @@ export function adaptarAula(a,alunoId,solicitacoes={}){
   instrutor:a.motoristaId,instrutorId:a.motoristaId,veiculo:a.veiculoId,veiculoId:a.veiculoId,tipoCambio:CAMBIO[numero(a.veiculoTipoCambio)]??null,
   inicio,fim:a.dataHoraFim?comFusoBrasil(a.dataHoraFim):null,data:inicio?.slice(0,10),status:status===7?2:status,statusApi:status,
   cancelamento,...(cancelamento?.motivo?{motivoCancelamento:cancelamento.motivo}:{}),solicitacaoMedica:solicitacao,
-  podeCancelar:a.podeCancelar,horasUteisAteAula:a.horasUteisAteAula,historico:[],api:a};
+  podeCancelar:a.podeCancelar,horasUteisAteAula:a.horasUteisAteAula,tipoAula:Number(numero(a.tipoAula))||null,historico:[],api:a};
 }
 
 function registrosDasAulas(aulas){
@@ -145,7 +147,7 @@ export function adaptarDadosAluno(aluno,contratacoes,aulas,extras={}){
  const categorias=resumoPorCategoria(aluno,contratacoes);
  const matricula=aluno.matriculas?.[0];
  const letras=[...new Set([...(aluno.saldos||[]).filter(s=>s.contratadas>0).map(s=>categoria(s.categoria)),...(aluno.saldos?[]:(aluno.categoriasFormacao||[]).map(categoria))].filter(Boolean))].sort();
- const mensagens=(extras.mensagens||[]).map(m=>({...m,unidade:nomeDe(m.unidade),remetente:nomeDe(m.remetente)||'Recepção'}));
+ const mensagens=(extras.mensagens||[]).map(m=>({...m,unidade:nomeDe(m.unidade),remetente:nomeDe(m.remetente)||MARCA}));
  const cadastro={id:aluno.id,tipo:'aluno',nome:aluno.nome,documento:aluno.cpf,email:aluno.email,telefone:aluno.telefone,
   unidade:nomeDe(matricula?.unidadeBase)||aluno.unidades?.[0]?.nome||'Não informada',unidadeBaseId:matricula?.unidadeBase?.id??null,
   unidadeCarro:nomeDe(matricula?.unidadeCarro)||null,tipoCambio:CAMBIO[numero(matricula?.tipoCambio)]??null,
@@ -338,7 +340,7 @@ export function criarServicoAluno(){
   marcarInteresse,desmarcarInteresse,listarInteresses,
   ofertaAntecipacao:async id=>{try{return await api.Get('alunos/me/ofertas-antecipacao/'+id);}catch(e){throw comoErro(e);}},
   responderOferta:async(id,acao,aulaAnteriorId,chave)=>{try{return await api.Post('alunos/me/ofertas-antecipacao/'+id+'/resposta',{acao,aulaAnteriorId:aulaAnteriorId||null},{cabecalhos:{'Idempotency-Key':chave}});}catch(e){throw comoErro(e);}finally{invalidar();}},
-  consultarAvisos:async filtro=>{try{const r=await api.Get(api.ComParams('alunos/me/mensagens',filtro),{comTotal:true});return {...r,itens:r.itens.map(m=>({...m,unidade:nomeDe(m.unidade),remetente:nomeDe(m.remetente)||'Recepção'}))};}catch(e){throw comoErro(e);}},
+  consultarAvisos:async filtro=>{try{const r=await api.Get(api.ComParams('alunos/me/mensagens',filtro),{comTotal:true});return {...r,itens:r.itens.map(m=>({...m,unidade:nomeDe(m.unidade),remetente:nomeDe(m.remetente)||MARCA}))};}catch(e){throw comoErro(e);}},
   // 18/11/2026 (pedido do usuário): avisos ainda não lidos (resultado do atestado = tipo 4, aula cancelada pela
   // autoescola, ofertas), para o número no item "Minhas aulas" e nas abas "Avisos e ofertas" e "Atestados médicos".
   avisosNaoLidos:async()=>{const r=await api.Get(api.ComParams('alunos/me/mensagens',{lidas:false,pagina:1,tamanho:100}));return (Array.isArray(r)?r:r?.itens||[]).filter(m=>!m.lidaEm).map(m=>({id:m.id,tipo:Number(m.tipo?.valor??m.tipo)||0,atualizadoEm:m.atualizadoEm||null}));},

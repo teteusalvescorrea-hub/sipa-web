@@ -8,12 +8,14 @@ import { hojeBrasil, somarDias, diaSemana, formatarData, dataPorExtenso, datasDo
 import { STATUS_AGENDAMENTO, motivoNovoAgendamento, motivoFechamento, paresDisponiveis } from "../../../shared/js/disponibilidade.js";
 import { ordenarAulas } from "../consultasOperador.js";
 import { cardAula, criarDetalhesAula } from "./aulaOperador.js";
+import {legendaTiposAula,OPCOES_FILTRO_TIPO_AULA,tipoDaAula} from '../../../shared/js/tiposAula.js';
 import { el, botao, campo, select, entrada } from "./uiOperador.js";
 import {aprimorarSelect} from '../../../shared/components/selectComBusca.js';
 
 export function montarAgenda(raiz, painel, obterEstado, { aoAgendar, aoRealocar, detalhesAula, unidade = 'Centro', todasAsUnidades = false, recursosDaAgenda, obterPares = paresDisponiveis } = {}) {
     let data = hojeBrasil(), modo = "semana";
-    const filtros = { instrutorId: "", veiculoId: "", categoria: "", status: "" };
+    // 07/12/2026 (rodada da agIA, seção 4): + o tipo da aula (1 a 6), consultável na agenda da unidade.
+    const filtros = { instrutorId: "", veiculoId: "", categoria: "", status: "", tipoAula: "" };
     const detalhes = detalhesAula || criarDetalhesAula(raiz, obterEstado);
     painel.replaceChildren(); painel.classList.add("op-agenda");
     const toolbar = el("div", undefined, "op-agenda-toolbar");
@@ -36,25 +38,27 @@ export function montarAgenda(raiz, painel, obterEstado, { aoAgendar, aoRealocar,
     const seletorInstrutor=select([["","Selecionar instrutor"]]);seletorInstrutor.dataset.agendaInstrutor='';
     seletorInstrutor.addEventListener('change',()=>{const a=agendasAutorizadas().find(x=>x.valor===seletorInstrutor.value);if(a)selecionar(a);else{filtros.instrutorId='';filtros.veiculoId='';renderizar();}});
     const campoInstrutor=campo('Selecione o instrutor para visualizar a agenda',seletorInstrutor);campoInstrutor.className='op-agenda-seletor';aprimorarSelect(seletorInstrutor,{placeholder:'Busque o instrutor...',busca:'Buscar instrutor, categoria ou veículo...',vazio:'Nenhum instrutor encontrado.'});
-    for (const [key, titulo, opcoes] of [["categoria", "Categoria", [["", "Todas"], "A", "B", "D"]], ["status", "Situação", [["", "Todas"], ...Object.entries(STATUS_AGENDAMENTO)]]]) {
+    for (const [key, titulo, opcoes] of [["categoria", "Categoria", [["", "Todas"], "A", "B", "D"]], ["status", "Situação", [["", "Todas"], ...Object.entries(STATUS_AGENDAMENTO)]], ["tipoAula", "Tipo da aula", [["", "Todos"], ...OPCOES_FILTRO_TIPO_AULA]]]) {
         const controle = select(opcoes); controle.dataset.agendaFiltro = key;
         controle.addEventListener("change", () => { filtros[key] = controle.value; renderizar(); }); controles.append(campo(titulo, controle));
     }
-    const limpar = botao("Limpar filtros", () => { filtros.status=''; controles.querySelectorAll("select").forEach(s => { if(s.dataset.agendaFiltro==='status')s.value = ""; }); renderizar(); });
+    const limpar = botao("Limpar filtros", () => { filtros.status=''; filtros.tipoAula=''; controles.querySelectorAll("select").forEach(s => { if(['status','tipoAula'].includes(s.dataset.agendaFiltro))s.value = ""; }); renderizar(); });
     painelFiltros.append(resumoFiltros, controles, el("p", "Aulas canceladas e recusadas não aparecem na grade. Para vê-las, escolha a Situação.", "op-help op-agenda-filtro-ajuda"), limpar);
     const feedback = el("p", "", "op-agenda-success"); feedback.hidden = true; feedback.setAttribute("role", "status"); feedback.tabIndex = -1;
     const legenda = el("div", undefined, "op-agenda-legenda");
     for (const [texto, classe] of [["Disponível", "livre"], ["Confirmada", "confirmada"], ["Aguardando aceite", "aguardando"], ["Cancelada", "cancelada"], ["Fechado / bloqueado", "fechado"], ["Feriado", "feriado"], ["Ponto facultativo", "facultativo"]]) legenda.append(el("span", texto, `op-legenda-${classe}`));
+    // 07/12/2026 (rodada da agIA): a legenda dos tipos de aula, fechada, ao lado da legenda de situação.
+    const legendaTipos = legendaTiposAula({classe: "op-agenda-legenda-tipos"});
     const conteudo = el("div", undefined, "op-agenda-content");
     const diagnostico=el('p',undefined,'op-help');diagnostico.setAttribute('role','status');
     const escolha=el('section',undefined,'op-agenda-escolha'), cabecalho=el('div',undefined,'op-agenda-veiculo-heading');
-    toolbar.prepend(campoInstrutor);painel.append(toolbar,escolha,cabecalho, painelFiltros, diagnostico, feedback, legenda, conteudo);
+    toolbar.prepend(campoInstrutor);painel.append(toolbar,escolha,cabecalho, painelFiltros, diagnostico, feedback, legenda, legendaTipos, conteudo);
     // O instrutor é escolhido na central, nunca implicitamente pelo primeiro recurso.
     seletorInstrutor.parentElement.hidden=false;
     controles.querySelector('[data-agenda-filtro=categoria]').parentElement.hidden=true;
     function motivoDoRecurso(d,hora,categoria,unidadeConsulta){const acesso={id:'consulta-agenda',unidade:unidadeConsulta,permissoes:['consultar']};return motivoRecursoIndisponivel(obterEstado(),acesso,d,hora,{...filtros,categoria,recursosConsultados:recursosDaAgenda?.(acesso)});}
     function aulasConsultaveis(){const e=obterEstado();return filtros.categoria==='D'?(e.agendaOnibus||e.aulas):filtros.categoria==='A'?(e.agendaMotos||e.aulas):e.aulas;}
-    function selecionar(a){const cats=categoriasDe(a.veiculos);filtros.instrutorId=a.instrutor.id;filtros.veiculoId=a.veiculo?.id||'';filtros.categoria=cats.length===1?cats[0]:'';filtros.status='';controles.querySelectorAll('select').forEach(s=>s.value=s.dataset.agendaFiltro==='categoria'?filtros.categoria:'');renderizar();}
+    function selecionar(a){const cats=categoriasDe(a.veiculos);filtros.instrutorId=a.instrutor.id;filtros.veiculoId=a.veiculo?.id||'';filtros.categoria=cats.length===1?cats[0]:'';filtros.status='';filtros.tipoAula='';controles.querySelectorAll('select').forEach(s=>s.value=s.dataset.agendaFiltro==='categoria'?filtros.categoria:'');renderizar();}
     // 12/11/2026: sem nenhum instrutor na lista, diz o que falta (a agenda é do par instrutor e veículo; a API ainda pede a
     // unidade da aula no vínculo do instrutor).
     function central(){escolha.replaceChildren(el('p',agendasAutorizadas().length?'Selecione um instrutor para consultar os horários e agendamentos.':'Nenhum instrutor com agenda ainda. Para aparecer aqui, o instrutor precisa estar ativo, ter a unidade definida (Editar instrutor › Unidade administrativa) e ter um veículo vinculado (Veículos e recursos › Cadastrar veículo, com ele como instrutor responsável).','op-help'));}
@@ -64,7 +68,7 @@ export function montarAgenda(raiz, painel, obterEstado, { aoAgendar, aoRealocar,
     function aulasData(d) {
         // A porta de dados já restringe alunos autorizados. D usa a unidade
         // operacional Cobilândia, mesmo para alunos vinculados à recepção atual.
-        return ordenarAulas(aulasConsultaveis().filter(a => a.data === d && (filtros.status || !FORA_DA_GRADE.has(String(a.status))) && Object.entries(filtros).every(([k,v])=>!v||String(a[k])===v)));
+        return ordenarAulas(aulasConsultaveis().filter(a => a.data === d && (filtros.status || !FORA_DA_GRADE.has(String(a.status))) && Object.entries(filtros).every(([k,v])=>!v||String(k==='tipoAula'?tipoDaAula(a)?.id??'':a[k])===v)));
     }
     function mover(delta) {
         if (modo === "mes") {

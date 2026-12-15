@@ -8,6 +8,7 @@ import {formatarCpf,ativarMascaraCpf} from '../../../shared/js/formatacao.js';
 import {nomeUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
 import {nomeLocalDaReserva} from '../../../shared/components/localAula.js';
 import {ordenarLinhas,estadoOrdenacao} from '../../../shared/js/ordenacaoTabela.js';
+import {MARCA} from '../../../shared/js/marca.js';
 const data=v=>v?dataHoraBrasilia(v):'Não informado';
 export function montarVerificacoesMedicas(raiz,painel,servico,executar,tabela){
  const metricas=el('div',undefined,'op-medical-metrics'),form=el('form',undefined,'op-medical-filters op-form-fields'),lista=el('div'),paginas=el('nav',undefined,'op-local-pagination');paginas.setAttribute('aria-label','Páginas das solicitações médicas');
@@ -19,7 +20,7 @@ export function montarVerificacoesMedicas(raiz,painel,servico,executar,tabela){
  // Pendentes: ainda com a Recepção ou a Gerência. Histórico: aprovadas e reprovadas, como na tela da Gerência.
  const abas=el('div',undefined,'op-resource-tabs');abas.setAttribute('role','group');abas.setAttribute('aria-label','Visualização das solicitações médicas');
  const botoesAba={};for(const id of ['pendentes','historico']){const b=botao('',()=>{if(aba===id)return;aba=id;pagina=1;renderizar();});b.dataset.medicalAba=id;botoesAba[id]=b;abas.append(b);}
- const card=el('article',undefined,'op-card');card.append(el('h2','Solicitações médicas'),el('p','A AgIA envia os atestados direto para a Gerência, que decide sobre os créditos. Aqui você acompanha cada pedido.','op-help'),abas,form,erroFiltros,lista,paginas);painel.replaceChildren(metricas,card);
+ const card=el('article',undefined,'op-card');card.append(el('h2','Solicitações médicas'),el('p','A '+MARCA+' envia os atestados direto para a Gerência, que decide sobre os créditos. Aqui você acompanha cada pedido.','op-help'),abas,form,erroFiltros,lista,paginas);painel.replaceChildren(metricas,card);
  let registros=[],pagina=1,atual=null,url=null,aba='pendentes';const ordem=estadoOrdenacao();
  const d=modal(raiz,'Visualizar solicitação médica','opMedica'),corpo=el('div');d.classList.add('op-medical-dialog');d.append(corpo);
  const revogar=()=>{if(url){URL.revokeObjectURL(url);url=null;}};d.addEventListener('close',()=>{revogar();corpo.replaceChildren();atual=null;});

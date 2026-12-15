@@ -206,3 +206,9 @@ html[data-sipa-theme=aluno][data-theme=dark] [data-status='5'] .local-lesson-sta
 html[data-sipa-theme=aluno][data-theme=dark] [data-status='6'] .local-lesson-status{background:#4a2222!important;color:#ffc2bb!important;border-color:#7a3a36!important}
 html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .local-lesson-falta-info{background:#3a2326!important;color:#ffd2cd!important}
 html[data-sipa-theme=aluno][data-theme=dark] .local-lesson-falta-info strong{color:#ff9d93!important}
+/* 07/12/2026 (rodada da agIA): no tema escuro, "Agendar nova aula" com texto branco (5,77:1; antes 3,09:1) e contorno claro. */
+html[data-sipa-theme=aluno][data-theme=dark] :is(.new-lesson-button,.new-lesson-button>span) { color:#fff!important; }
+html[data-sipa-theme=aluno][data-theme=dark] .new-lesson-button { box-shadow:inset 0 0 0 1px #82c4fa!important; }
+/* 07/12/2026 (rodada da agIA): "Adiantar aulas" no tema escuro. A regra dos botões do diálogo (acima) apagava os dias e horários escolhidos; o escolhido e o "Enviar pedido" voltam ao azul (texto 5,77:1; borda do escolhido 5,62:1 contra a do livre). */
+html[data-sipa-theme=aluno][data-theme=dark] .lesson-adiantar-escolha .lesson-adiantar-chip { background:#13263a!important; color:#d6e5f3!important; border-color:#2b4157!important; }
+html[data-sipa-theme=aluno][data-theme=dark] .lesson-adiantar-escolha :is(.lesson-adiantar-chip[aria-pressed=true],.lesson-adiantar-enviar) { background:#1769aa!important; color:#fff!important; border-color:#82c4fa!important; }

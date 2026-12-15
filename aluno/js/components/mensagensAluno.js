@@ -2,6 +2,7 @@ import {mensagensDoAluno} from '../../../shared/js/mensagensAluno.js';
 import {dataRelatorio} from '../../../shared/js/apresentacaoRelatorios.js';
 import {nomeUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
 import {linkReagendar} from '../../../shared/js/chatFontes.js';
+import {MARCA} from '../../../shared/js/marca.js';
 const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!==undefined)n.textContent=texto;if(classe)n.className=classe;return n;};
 export function indicadorMensagens(aluno){marcarIndicadorMensagens(mensagensDoAluno(aluno).filter(m=>!m.lidaEm).length);}
 // Sino e item Mensagens do menu: total dos avisos ainda não lidos.
@@ -33,6 +34,9 @@ export function aulaReagendavel(aulas,id,agora=Date.now()){
  const a=(aulas||[]).find(x=>String(x.id)===String(id));if(!a)return false;const s=Number(a.statusApi??a.status);
  return s===2||([1,3].includes(s)&&Date.parse(a.inicio)>agora);
 }
+// 07/12/2026 (rodada da agIA, I1): o aviso é automático e sai em nome da agIA (a API já devolve a marca); sem remetente,
+// vale a marca, e não mais "Recepção".
+export const origemDoAviso=(m,aluno)=>(m?.remetente||MARCA)+' — '+nomeUnidadeInstitucional(m?.unidade||aluno?.unidadePrincipal||aluno?.unidade);
 export function atualizarIndicadorNovidades(servico){if(!servico?.avisosNaoLidos)return Promise.resolve(null);return servico.avisosNaoLidos().then(l=>{marcarIndicadorNovidades(avisosNaoVistos(l).length);return l;},()=>null);}
 export function atualizarIndicadorMensagens(servico,aluno){if(servico.totalNaoLidas)return servico.totalNaoLidas().then(marcarIndicadorMensagens,()=>{});indicadorMensagens(aluno);}
 // aoContar(n): avisos não lidos, para o contador da aba "Avisos".
@@ -60,7 +64,7 @@ export async function montarMensagensAluno(host,servico,{aoContar}={}){
   for(const [id,b] of Object.entries(botoes)){const ativa=id===vista;b.setAttribute('aria-selected',String(ativa));b.tabIndex=ativa?0:-1;b.textContent=(id==='recebidas'?'Recebidas':'Lidas')+' ('+totais[id]+')';}
   host.setAttribute('aria-labelledby',botoes[vista].id);
   if(!visiveis.length){host.append(el('p',vista==='lidas'?'Você ainda não possui avisos lidos.':'Nenhum aviso novo. Os avisos descartados ficam em Lidas.','mensagens-vazio'));return;}
-  for(const m of visiveis){const b=el('button',undefined,'mensagem-item');b.type='button';b.dataset.mensagem=m.id;b.dataset.naoLida=String(!m.lidaEm);const topo=el('span',undefined,'mensagem-topo');topo.append(el('strong',m.assunto),el('span',ehNova(m)?'Nova':m.lidaEm?'Lida':'Não lida','mensagem-situacao'));b.append(topo,el('span',m.em?dataRelatorio(m.em):'Data não informada'),el('span',(m.remetente||'Recepção')+' — '+nomeUnidadeInstitucional(m.unidade||aluno.unidadePrincipal||aluno.unidade)),el('span',m.texto.slice(0,160)+(m.texto.length>160?'…':'')));b.onclick=()=>abrir(m,aluno,dados.aulas);host.append(b);}
+  for(const m of visiveis){const b=el('button',undefined,'mensagem-item');b.type='button';b.dataset.mensagem=m.id;b.dataset.naoLida=String(!m.lidaEm);const topo=el('span',undefined,'mensagem-topo');topo.append(el('strong',m.assunto),el('span',ehNova(m)?'Nova':m.lidaEm?'Lida':'Não lida','mensagem-situacao'));b.append(topo,el('span',m.em?dataRelatorio(m.em):'Data não informada'),el('span',origemDoAviso(m,aluno)),el('span',m.texto.slice(0,160)+(m.texto.length>160?'…':'')));b.onclick=()=>abrir(m,aluno,dados.aulas);host.append(b);}
  }finally{ocupado=false;if(pendente){pendente=false;await atualizar();}}}
  async function mostrarConfirmacao(tituloTexto,texto){
   const sucesso=el('dialog',undefined,'mensagem-dialog oferta-confirmacao'),titulo=el('h2',tituloTexto),icone=el('span','✓','oferta-confirmacao-icone'),mensagem=el('p',texto),ok=el('button','Entendi');ok.type='button';ok.onclick=()=>sucesso.close();
@@ -81,11 +85,11 @@ export async function montarMensagensAluno(host,servico,{aoContar}={}){
  }
  async function abrir(m,aluno,aulas){const d=el('dialog',undefined,'mensagem-dialog'),h=el('h2',m.assunto),corpo=el('div',undefined,'mensagem-conteudo'),erro=el('p'),fechar=el('button','Fechar'),ler=el('button','Descartar aviso');h.id='mensagem-assunto';h.tabIndex=-1;d.setAttribute('aria-labelledby',h.id);d.dataset.mensagemAberta=m.id;fechar.type=ler.type='button';fechar.onclick=()=>d.close();ler.hidden=!!m.lidaEm||ehNova(m);erro.setAttribute('role','alert');
   const registrarLeitura=async()=>{ler.disabled=true;try{await servico.marcarMensagemLida(m.id);d.close();await atualizar(true);}catch(e){erro.textContent=e.message;ler.hidden=false;ler.disabled=false;}};ler.onclick=registrarLeitura;
-  corpo.append(el('p',(m.remetente||'Recepção')+' — '+nomeUnidadeInstitucional(m.unidade||aluno.unidadePrincipal||aluno.unidade),'mensagem-origem'),el('p',m.texto,'mensagem-texto'));const rodape=el('footer');rodape.append(ler,fechar);
+  corpo.append(el('p',origemDoAviso(m,aluno),'mensagem-origem'),el('p',m.texto,'mensagem-texto'));const rodape=el('footer');rodape.append(ler,fechar);
   // 18/11/2026 (pedido do usuário): o aviso automático sobre uma aula (cancelada, confirmada ou antecipada) leva direto ao
   // reagendamento dela em Minhas aulas (#reagendar=<id>). A oferta tem o fluxo próprio; o atestado não muda aula.
   const tipo=Number(m.tipo?.valor??m.tipo)||0;
-  // 06/12/2026 (junção com o Matheus): os avisos da AgIA (25/11) também são do tipo 1 com o id da aula ("Falta registrada",
+  // 06/12/2026 (junção com o Matheus): os avisos da agIA (25/11) também são do tipo 1 com o id da aula ("Falta registrada",
   // troca de instrutor, veículo ou local). O link só aparece se a aula ainda dá para reagendar: confirmada ou aguardando
   // aceite e futura (o cartão tem "Reagendar aula") ou cancelada com o crédito de volta (2). Falta, falta ou cancelamento
   // com ônus (7), realizada e recusada ficam sem ele.

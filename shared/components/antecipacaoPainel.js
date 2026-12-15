@@ -4,6 +4,7 @@ import {hojeBrasil,somarDias,formatarData} from '../js/calendario.js';
 import {escopoPermitido} from '../js/permissoesAdministrativas.js';
 import {dataRelatorio} from '../js/apresentacaoRelatorios.js';
 import {formatarTelefone} from '../js/formatacao.js';
+import {MARCA} from '../js/marca.js';
 // Antecipação (Recepção, Gerência e Master): o que a equipe precisa acompanhar para adiantar aulas.
 // 10/11/2026 (refeita para ficar mais indicativa e, depois, mais sóbria: cinza e o azul do sistema, sem cores por aba):
 // três indicadores no topo, que também são as abas —
@@ -37,7 +38,7 @@ const ICONES={
  relogio:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 };
 const ABAS=[
- ['pedidos','Pedidos para adiantar','Alunos que pediram para adiantar as aulas','laranja','O aluno pediu para adiantar as aulas. Fale com ele pelo chat da AgIA (clique no nome ou em "Conversar") e, depois, marque "Contato feito".'],
+ ['pedidos','Pedidos para adiantar','Alunos que pediram para adiantar as aulas','laranja','O aluno pediu para adiantar as aulas. Fale com ele pelo chat da '+MARCA+' (clique no nome ou em "Conversar") e, depois, marque "Contato feito".'],
  ['liberados','Horários liberados','Vagas abertas com alunos interessados','verde','Um horário ocupado vagou e há alunos interessados. Selecione e envie a oferta: o primeiro que aceitar fica com a vaga.'],
  ['espera','Aguardando vaga','Interesses em horários ainda ocupados','azul','Alunos que querem um horário que ainda está ocupado. Quando ele vagar, o aluno passa para "Horários liberados".'],
 ];
@@ -106,7 +107,7 @@ export async function montarAntecipacaoPainel(host,servico,root){
  const conversar=(alunoId,nome)=>root.dispatchEvent(new CustomEvent('sipa-conversar-aluno',{detail:{alunoId,nome}}));
  function nomeAluno(nome,alunoId){
   if(!alunoId||!temChat())return el('strong',nome);
-  const b=el('button',nome,'ant-nome-link');b.type='button';b.title='Abrir a conversa com '+nome+' no chat da AgIA';b.dataset.antConversar=alunoId;b.onclick=()=>conversar(alunoId,nome);return b;
+  const b=el('button',nome,'ant-nome-link');b.type='button';b.title='Abrir a conversa com '+nome+' no chat da '+MARCA;b.dataset.antConversar=alunoId;b.onclick=()=>conversar(alunoId,nome);return b;
  }
  function vazio(icone,titulo,texto){const n=el('div',undefined,'ant-vazio');n.append(svg(ICONES[icone]),el('strong',titulo),el('p',texto));return n;}
  function carregando(){const n=el('p','Consultando…','ant-carregando');return n;}
@@ -158,7 +159,7 @@ export async function montarAntecipacaoPainel(host,servico,root){
     disp.append(dias,horas);
    }else disp.append(el('span','O aluno não informou dias e horários.','ant-disp-vazio'));
    const acoes=el('div',undefined,'ant-cartao-acoes');
-   if(p.alunoId&&temChat()){const chat=botao('',()=>conversar(p.alunoId,p.aluno),'op-button op-button-outline ant-botao-chat');chat.append(svg(ICONES.chat),el('span','Conversar'));chat.title='Abrir a conversa com '+p.aluno+' no chat da AgIA';chat.dataset.antConversar=p.alunoId;acoes.append(chat);}
+   if(p.alunoId&&temChat()){const chat=botao('',()=>conversar(p.alunoId,p.aluno),'op-button op-button-outline ant-botao-chat');chat.append(svg(ICONES.chat),el('span','Conversar'));chat.title='Abrir a conversa com '+p.aluno+' no chat da '+MARCA;chat.dataset.antConversar=p.alunoId;acoes.append(chat);}
    const feito=botao('',async()=>{feito.disabled=true;retornoPedidos.textContent='';try{await servico.atenderPedidoAdiantamento(p.id);pedidos=pedidos.filter(x=>x.id!==p.id);retornoPedidos.textContent='Contato registrado: '+p.aluno+' saiu da lista.';desenhar();avisar();}catch(e){feito.disabled=false;retornoPedidos.textContent=e.message;}},principal+' ant-botao-ok');
    feito.append(svg(ICONES.ok),el('span','Contato feito'));feito.dataset.antPedidoAtendido=p.id;acoes.append(feito);
    c.append(topo,dados,disp,acoes);grade.append(c);
