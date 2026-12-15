@@ -18,6 +18,11 @@
 // a linha Rede da aprovação rola até os instrutores da rede com "Todas as unidades" e a mesma coluna; a Operação por
 // unidade ganhou o nome clicável e o ⋯ (a unidade, a agenda e os veículos dela); os 4 números da Rede abrem o relatório,
 // a ocupação por hora e os alunos já filtrados. O "← Rede" volta para a linha da unidade de onde saiu.
+// 15/12/2026 (pedido do João: "um botão de baixar em cada indicador com os dados usados para fazer os indicadores"): o
+// botão de baixar (exportar.js) em cada indicador da rede, com a chave do contrato e o filtro do painel no clique (período
+// e categoria, sem unidade): rede (os 4 números e o placar operacional), aprovacao (placarResultado e o ranking, com a
+// unidade escolhida no bloco), negocio (placarNegocio) e carros (com a unidade escolhida no bloco). Dentro de uma unidade,
+// o painel da Gerência (os endpoints da unidade).
 import * as C from '../../shared/components/indicadores/index.js';
 import {placarDoResultado,rankingDeInstrutores} from '../../shared/components/indicadores/aprovacao.js';
 import {placarDoNegocio} from '../../shared/components/indicadores/negocio.js';
@@ -59,16 +64,17 @@ function idasDaRede(ctx,rc){
   novosAlunos:ida('abrirAlunos',()=>ctx.abrirAlunos({cadastradoDe:rc.inicio,cadastradoAte:rc.fim,rotulo:'Novos alunos'}),'Novos alunos: abrir os alunos cadastrados no período'),
   tempoAteHabilitar:ida('abrirAlunos',()=>ctx.abrirAlunos({etapa:'Habilitado',rotulo:'Habilitados'}),'Tempo até habilitar: abrir os alunos habilitados')};
 }
-function numerosDaRede(numeros,ctx={},rc={}){
+function numerosDaRede(numeros,ctx={},rc={},baixar){
  const n=numeros||{},ida=idasDaRede(ctx,rc);
- const cartoes=NUMEROS_MASTER.filter(([chave])=>n[chave]).map(([chave,rotulo])=>C.cartaoNumero(n[chave],{rotulo,chave,dica:dicaDoNumero(chave,n[chave]),...ida[chave]}));
+ const cartoes=NUMEROS_MASTER.filter(([chave])=>n[chave]).map(([chave,rotulo])=>C.cartaoNumero(n[chave],{rotulo,chave,dica:dicaDoNumero(chave,n[chave]),...ida[chave],aoBaixar:baixar?.(chave)}));
  return C.secao('Rede',C.gradeNumeros(cartoes,{colunas:4}),{chave:'rede'});
 }
 
 // Title do cabeçalho: a dica da API e a meta (na capacidade, o limite).
 const dicaDaColuna=c=>frase(c.dica,c.meta==null?'':(c.sentido==='menor'?'Limite ':'Meta ')+C.textoNumero(c.meta,c.formato)+'.');
 // 15/12/2026 (pedido do João): idas = {unidade(l), celula(l, chave) → fn|null, rede(chave) → fn|null, acoes(l) → [[texto, fn]]}.
-function placar(p,idas={}){
+// aoBaixar (exportar): o botão de baixar do placar, um só (chave placar).
+function placar(p,idas={},aoBaixar){
  const colunas=(p?.colunas||[]).filter(c=>COLUNAS_PLACAR.includes(c.chave)).sort((a,b)=>COLUNAS_PLACAR.indexOf(a.chave)-COLUNAS_PLACAR.indexOf(b.chave));
  const unidades=p?.linhas||[],rede=p?.rede?.celulas||{};
  if(!colunas.length||!unidades.length)return C.secao('Operação por unidade',C.estadoVazio('Nenhuma unidade ativa.'),{chave:'placar'});
@@ -84,7 +90,7 @@ function placar(p,idas={}){
  // 14/12/2026 (indicadores de negócio): cartoes, como os placares novos (sem rolagem lateral no celular).
  const tabela=C.tabela({rotulo:'Placar das unidades',cartoes:true,colunas:[{rotulo:'Unidade',esquerda:true},...colunas.map(c=>({rotulo:c.rotulo,dica:dicaDaColuna(c)})),...(acoes?[{rotulo:'Ações',classe:'ind-acoes'}]:[])],linhas,textoMelhor:'melhor que a rede',textoPior:'pior que a rede'});
  const comDestaque=linhas.some(l=>l.celulas.some(c=>c?.destaque));
- return C.secao('Operação por unidade',[tabela,comDestaque?C.legendaDestaque():null],{chave:'placar'});
+ return C.secao('Operação por unidade',[tabela,comDestaque?C.legendaDestaque():null],{chave:'placar',aoBaixar});
 }
 function botaoUnidade(l,abrir){const b=C.botaoLink(l.unidade,()=>abrir(l),{semSeta:true,rotulo:'Abrir a unidade '+l.unidade});b.dataset.indAbrirUnidade=l.unidadeId;return b;}
 // As idas do placar operacional: a unidade no bloco Operação; as células de número no cartão dela; os alunos novos e o tempo
@@ -114,11 +120,12 @@ async function carros(ctx,f){
  try{return (await ctx.servico.indicadoresCarros({...f,unidadeId:unidadeDosCarros||undefined}))??null;}
  catch(e){return {erro:e?.message||'Não foi possível carregar os carros.',unidadeId:unidadeDosCarros,itens:[],unidades:[]};}
 }
-function carrosDaRede(dados,ctx,api,rc={}){
+function carrosDaRede(dados,ctx,api,rc={},baixar){
  const hoje=hojeDe(ctx);
  // 15/12/2026: com uma unidade escolhida no bloco, as idas levam a unidade dela.
  const unidade=dados?.unidadeId?(dados.unidades||[]).find(u=>u.id===dados.unidadeId)?.nome:undefined;
- return blocoCarros(dados,{ctx,hoje,fimSemana:somarDias(hoje,6),escolherUnidade:true,recorte:{...rc,unidade},
+ // O botão de baixar leva a unidade escolhida no bloco na hora do clique (Todas = sem unidade).
+ return blocoCarros(dados,{ctx,hoje,fimSemana:somarDias(hoje,6),escolherUnidade:true,recorte:{...rc,unidade},aoBaixar:baixar?.('carros',()=>({unidadeId:unidadeDosCarros||undefined})),
   carregar:async unidadeId=>{unidadeDosCarros=unidadeId||null;return carros(ctx,api.filtros());}});
 }
 
@@ -129,23 +136,31 @@ async function opcional(ctx,metodo,f){
  try{return (await ctx.servico[metodo](f))??null;}catch(e){return {erro:e?.message||'Não foi possível carregar os indicadores.'};}
 }
 function comErro(titulo,chave,d,api){return d?.erro?C.secao(titulo,C.estadoErro(d.erro,()=>api.recarregar()),{chave}):null;}
-function aprovacaoDaRede(a,ctx,api,abrirUnidade,rc={}){
+function aprovacaoDaRede(a,ctx,api,abrirUnidade,rc={},baixar){
  if(!a)return [];
  if(a.erro)return [comErro('Aprovação por unidade','placarResultado',a,api)];
  const hoje=hojeDe(ctx);
  const ranking=rankingDeInstrutores(a.instrutores,{titulo:'Instrutores da rede por aprovação',comUnidade:true,unidades:a.unidades||[],ctx,hoje,fimSemana:somarDias(hoje,6),recorte:rc,
   aoAbrirUnidade:id=>abrirUnidade(id,{secao:'rankingInstrutores'},'rankingInstrutores'),
-  carregar:async unidadeId=>ctx.servico.indicadoresAprovacao({...api.filtros(),unidadeId:unidadeId||undefined})});
+  carregar:async unidadeId=>ctx.servico.indicadoresAprovacao({...api.filtros(),unidadeId:unidadeId||undefined}),baixar});
  const placarRes=placarDoResultado(a.porUnidade,{aoAbrirUnidade:id=>abrirUnidade(id,{secao:'resultadoAluno'},'placarResultado'),
   aoAbrirCelula:(id,chave)=>abrirUnidade(id,FOCO_APROVACAO[chave]||{secao:'resultadoAluno'},'placarResultado'),
   aoAbrirRede:ranking?.ranking?chave=>ranking.ranking.mostrar(COLUNA_RANKING[chave]):undefined,
-  acoes:l=>[['Ver instrutores da unidade',()=>abrirUnidade(l.unidadeId,{secao:'rankingInstrutores'},'placarResultado')]]});
+  acoes:l=>[['Ver instrutores da unidade',()=>abrirUnidade(l.unidadeId,{secao:'rankingInstrutores'},'placarResultado')]],aoBaixar:baixar?.('placarResultado')});
  return [placarRes,ranking];
 }
-function negocioDaRede(n,ctx,api,abrirUnidade){
+function negocioDaRede(n,ctx,api,abrirUnidade,baixar){
  if(n?.erro)return comErro('Negócio por unidade','placarNegocio',n,api);
  return placarDoNegocio(n?.porUnidade,{aoAbrirUnidade:id=>abrirUnidade(id,{secao:'negocio'},'placarNegocio'),
-  aoAbrirCelula:(id,chave)=>abrirUnidade(id,FOCO_NEGOCIO[chave]||{secao:'negocio'},'placarNegocio')});
+  aoAbrirCelula:(id,chave)=>abrirUnidade(id,FOCO_NEGOCIO[chave]||{secao:'negocio'},'placarNegocio'),aoBaixar:baixar?.('placarNegocio')});
+}
+
+// 15/12/2026 (exportar os dados): um baixador por grupo, com o período e a categoria do painel lidos no clique (a rede, os
+// placares e os blocos com "Todas as unidades" vão sem unidade; o ranking e os carros trocam pela escolhida no bloco).
+export function baixadoresDaRede(ctx,api){
+ const filtro=()=>{const {unidadeId,...f}=api?.filtros?.()||{};return f;};
+ const de=grupo=>C.baixadorDoPainel(ctx,grupo,filtro);
+ return {rede:de('rede'),aprovacao:de('aprovacao'),negocio:de('negocio'),carros:de('carros')};
 }
 
 // opcoes.foco (15/12/2026): {secao, linha} para rolar depois da 1ª leitura (a volta do detalhe da unidade).
@@ -161,9 +176,9 @@ export async function montarIndicadoresMaster(host,ctx,{foco}={}){
   carregar:async f=>{
    const [rede,aprovacao,negocio,c]=await Promise.all([ctx.servico.indicadoresRede(f),opcional(ctx,'indicadoresAprovacao',f),opcional(ctx,'indicadoresNegocio',f),carros(ctx,f)]);
    return rede&&{...rede,aprovacao,negocio,carros:c};},
-  desenhar:(d,a)=>{const rc=recorteDoPainel(d,a?.filtros?.()||{},hojeDe(ctx));
-   return [...aprovacaoDaRede(d.aprovacao,ctx,a,abrirUnidade,rc),negocioDaRede(d.negocio,ctx,a,abrirUnidade),
-    numerosDaRede(d.numeros,ctx,rc),placar(d.placar,idasDoPlacar(ctx,rc,abrirUnidade)),carrosDaRede(d.carros,ctx,a,rc)];}});
+  desenhar:(d,a)=>{const rc=recorteDoPainel(d,a?.filtros?.()||{},hojeDe(ctx)),bx=baixadoresDaRede(ctx,a);
+   return [...aprovacaoDaRede(d.aprovacao,ctx,a,abrirUnidade,rc,bx.aprovacao),negocioDaRede(d.negocio,ctx,a,abrirUnidade,bx.negocio),
+    numerosDaRede(d.numeros,ctx,rc,bx.rede),placar(d.placar,idasDoPlacar(ctx,rc,abrirUnidade),bx.rede?.('placar')),carrosDaRede(d.carros,ctx,a,rc,bx.carros)];}});
  if(foco)irPara(host,foco);
  return api;
 }

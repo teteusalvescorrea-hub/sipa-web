@@ -596,6 +596,21 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async indicadoresRede(f={}){if(!master)throw new Error('Somente o Master vê os indicadores da rede.');exigirCapacidade(op,'relatorios',3);return indicadores('indicadores/rede',filtroIndicadores(f));},
   // Recepção: as listas do dia (sem parâmetros; cada lista vem null quando falta a tela dela no papel).
   async indicadoresRecepcao(){exigirCapacidade(op,'consultar',1);return indicadores('indicadores/recepcao',{});},
+  // 15/12/2026 (pedido do João: baixar os dados de cada indicador): GET indicadores/<grupo>/exportar?chave=... com o MESMO
+  // filtro e a MESMA checagem do método do grupo (unidade, rede, carros, aprovacao, negocio, recepcao). Devolve o
+  // IndicadorExportacaoReadDto (colunas tipadas e as linhas-base). Sem cache (cada clique lê de novo); null = rota ausente.
+  async exportarIndicador(grupo,chave,f={}){
+   if(!chave)throw new Error('Indicador sem chave para baixar.');
+   const grupos={
+    unidade:()=>{exigirCapacidade(op,'relatorios');return {...filtroIndicadores(f),unidadeId:f.unidadeId||u.guid(f.unidade||op.unidadeConsulta||op.unidade)||undefined};},
+    carros:()=>{exigirCapacidade(op,'relatorios');return {...filtroIndicadores(f),unidadeId:f.unidadeId||undefined};},
+    aprovacao:()=>{exigirCapacidade(op,'relatorios',2);return {...filtroIndicadores(f),unidadeId:f.unidadeId||undefined};},
+    negocio:()=>{exigirCapacidade(op,'relatorios',2);return {...filtroIndicadores(f),unidadeId:f.unidadeId||undefined};},
+    rede:()=>{if(!master)throw new Error('Somente o Master vê os indicadores da rede.');exigirCapacidade(op,'relatorios',3);return filtroIndicadores(f);},
+    recepcao:()=>{exigirCapacidade(op,'consultar',1);return {};}},filtro=Object.hasOwn(grupos,grupo)?grupos[grupo]:null;
+   if(!filtro)throw new Error('Grupo de indicadores desconhecido: '+grupo+'.');
+   return opcional(Get(ComParams('indicadores/'+grupo+'/exportar',{chave,...filtro()})));
+  },
   // 19/11/2026: o contador do menu e o cartão do SIT pedem o mesmo dia: um pedido só (10 s; o lançamento descarta o cache).
   async relatorioSit(data){return chamar(GetCache(ComParams('agenda/relatorio-sit',{data:data||undefined}),CURTA));},
   // 16/11/2026: os dias do período com aulas do SIT (total, lançadas e pendentes), para o calendário da tela.

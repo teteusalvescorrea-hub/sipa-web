@@ -158,7 +158,8 @@ export async function montarAdministracao(root,servico,ui){
   const host=pain('indicadores');if(!host)return;
   if(host.indicadores?.recarregar&&host.firstElementChild){await host.indicadores.recarregar();return;}
   // 15/12/2026 (pedido do João: o clique leva direto ao lugar): as idas já filtradas (idasAdministracao.js).
-  const ctx={servico,raiz:root,op,master,ui,abrir:abrirNaSecao,...idasAdm()};
+  // 15/12/2026 (exportar os dados): notificar = o aviso de erro do botão de baixar de cada indicador.
+  const ctx={servico,raiz:root,op,master,ui,abrir:abrirNaSecao,notificar,...idasAdm()};
   if(master)await (await import('../../nivel-3-master/js/indicadoresMaster.js')).montarIndicadoresMaster(host,ctx);
   else await (await import('../../nivel-2-gerencia/js/indicadoresGerencia.js')).montarIndicadoresGerencia(host,ctx);
  }

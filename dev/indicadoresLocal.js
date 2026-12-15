@@ -184,6 +184,8 @@ export function indicadoresLocal(op){
   ...(nivel===3?{async indicadoresRede(f={}){return indicadoresRedeLocal({dias:Number(f.dias)||30,categoria:f.categoria||null});}}:{}),
   // 14/12/2026 (indicadores por carro): só Gerência e Master (a Recepção não tem o bloco).
   ...(nivel>=2?{async indicadoresCarros(f={}){if(!perm.includes('relatorios'))throw new Error('Permissão insuficiente para esta operação.');return indicadoresCarrosLocal({dias:Number(f.dias)||30,categoria:f.categoria||null,unidadeId:f.unidadeId||null},{unidades});}}:{}),
-  async indicadoresRecepcao(){return indicadoresRecepcaoLocal();}
+  async indicadoresRecepcao(){return indicadoresRecepcaoLocal();},
+  // 15/12/2026 (exportar): o stub de GET indicadores/<grupo>/exportar (dev/indicadoresExportarLocal.js), com o mesmo corte.
+  async exportarIndicador(grupo,chave,f={}){if(grupo!=='recepcao')exigir();return (await import('./indicadoresExportarLocal.js')).exportarIndicadorLocal(grupo,chave,f,{nivel,unidades});}
  };
 }

@@ -136,3 +136,12 @@ export function criarServicoInstrutor(){
  // 06/12/2026 (junção com o Matheus): vale a tarefa 8; o quadro quinzenal do Matheus (24/11) fica de fora até o João decidir.
  return {demonstracao:false,dados,agendaHoje,registrar,veiculosDoDia,registrarChecklist,meusChecklists,provas,registrarResultadoProva,indicadores,chatResumo,chatConversa,chatEnviar,chatLer,chatGrupo,chatEnviarGrupo,chatLerGrupo};
 }
+
+// 15/12/2026 (pedido do João: baixar os dados de cada indicador): as linhas-base de um número do Início do Instrutor
+// (GET indicadores/instrutor/me/exportar?chave=semPresenca | aulasDadas | aprovacaoMeusAlunosPrimeira; só os dados dele,
+// sem filtro). Devolve o IndicadorExportacaoReadDto; null = rota ausente no servidor. Fora do criarServicoInstrutor de
+// propósito (o painel passa {exportarIndicadorInstrutor} ao baixarIndicador de shared/components/indicadores/exportar.js).
+export async function exportarIndicadorInstrutor(chave){
+ if(!chave)throw new Error('Indicador sem chave para baixar.');
+ try{return await api.Get(api.ComParams('indicadores/instrutor/me/exportar',{chave}));}catch(e){if(semRota(e))return null;throw comoErro(e);}
+}

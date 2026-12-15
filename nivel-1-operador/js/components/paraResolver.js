@@ -13,6 +13,9 @@
 // no registro e no bloco certos, pelas idas de idasUnidade.js no ctx: abrir(secao, opcoes), abrirAlunos(filtro),
 // abrirFicha(id, aba, {bloco}), realocar({instrutorId | veiculoId}), agenda.abrirDia(dia) e
 // agenda.abrirInstrutor(id, {data, status}). Sem a ida nova, o caminho de antes (a seção); sem nenhuma, não clica.
+// 15/12/2026 (pedido do João: "um botão de baixar em cada indicador com os dados usados"): cada um dos 4 cartões e cada
+// lista ganha o botão de baixar (exportar.js), com a chave dele (= a chave da lista/cartão) no grupo 'recepcao', sem
+// filtro (GET indicadores/recepcao/exportar?chave=...). Sem servico.exportarIndicador, sem botão.
 import * as C from '../../../shared/components/indicadores/index.js';
 import {agoraBrasil} from '../../../shared/js/calendario.js';
 
@@ -72,10 +75,11 @@ function abrirFichaDoAluno(ctx,i){
 const comFicha=(ctx,itens,antes)=>podeAbrirFicha(ctx)&&itens.some(i=>i?.alunoId)?i=>{if(!abrirFichaDoAluno(ctx,i))antes?.(i);}:antes;
 
 export function montarParaResolver(host,ctx={}){
+ const baixar=C.baixador(ctx.servico,'recepcao',{});
  return C.montarPainelIndicadores(host,{chave:'recepcao',rotulo:'Para resolver',
   carregar:async()=>(await ctx.servico?.indicadoresRecepcao?.())??null,
-  desenhar:d=>{const grade=C.gradeListas(LISTAS_RECEPCAO.map(def=>lista(d?.[def.chave],def,ctx)));
-   return [minhaConversao(d?.minhaConversao,ctx),grade||C.estadoVazio('Sem listas para este acesso.')];}});
+  desenhar:d=>{const grade=C.gradeListas(LISTAS_RECEPCAO.map(def=>lista(d?.[def.chave],def,ctx,baixar)));
+   return [minhaConversao(d?.minhaConversao,ctx,baixar),grade||C.estadoVazio('Sem listas para este acesso.')];}});
 }
 
 // 14/12/2026 (indicadores de negócio): os números da própria pessoa em 30 dias (sem colegas, sem a taxa da unidade). null:
@@ -87,16 +91,16 @@ export function montarParaResolver(host,ctx={}){
 // 15/12/2026 (revisão): o aria-label do cartão clicável toma o lugar do conteúdo no leitor de tela; por isso o nome leva
 // o que o cartão mostra (rótulo, valor, variação e o "N viraram compra") e depois a ação (nomeFalado).
 const ACAO_PEDIDOS='Abrir os pedidos de aulas em Mensagens';
-function minhaConversao(m,ctx={}){
+function minhaConversao(m,ctx={},baixar=()=>undefined){
  if(!m?.conversao)return null;
  const qtd=v=>({valor:v??0,formato:'numero'}),pedidos=irPara(ctx,'mensagens',PEDIDOS_DE_AULAS);
  const abre=pedidos?{aoClicar:pedidos,rotuloAcao:ACAO_PEDIDOS}:{};
  return C.secao('',C.gradeNumeros([
-  C.cartaoNumero(m.conversao,{rotulo:'Minha conversão · 30 dias',chave:'minhaConversao',...abre}),
-  C.cartaoNumero(qtd(m.atendidos),{rotulo:'Pedidos atendidos',chave:'pedidosAtendidos',dica:'Pedidos de mais aulas que você atendeu nos últimos 30 dias.',
+  C.cartaoNumero(m.conversao,{rotulo:'Minha conversão · 30 dias',chave:'minhaConversao',aoBaixar:baixar('minhaConversao'),...abre}),
+  C.cartaoNumero(qtd(m.atendidos),{rotulo:'Pedidos atendidos',chave:'pedidosAtendidos',aoBaixar:baixar('pedidosAtendidos'),dica:'Pedidos de mais aulas que você atendeu nos últimos 30 dias.',
    extra:m.atendidos?[C.negrito(String(m.convertidos??0)),' viraram compra']:'Nenhum pedido atendido',...abre}),
-  C.cartaoNumero(qtd(m.aulasVendidas),{rotulo:'Aulas vendidas',chave:'aulasVendidas',dica:'Aulas compradas depois do seu atendimento, nos últimos 30 dias.',...abre}),
-  C.cartaoNumero({valor:m.medianaHorasUteisRetorno??null,formato:'numero'},{rotulo:'Tempo de retorno',chave:'tempoRetorno',unidade:m.medianaHorasUteisRetorno==null?'':' h',
+  C.cartaoNumero(qtd(m.aulasVendidas),{rotulo:'Aulas vendidas',chave:'aulasVendidas',aoBaixar:baixar('aulasVendidas'),dica:'Aulas compradas depois do seu atendimento, nos últimos 30 dias.',...abre}),
+  C.cartaoNumero({valor:m.medianaHorasUteisRetorno??null,formato:'numero'},{rotulo:'Tempo de retorno',chave:'tempoRetorno',aoBaixar:baixar('tempoRetorno'),unidade:m.medianaHorasUteisRetorno==null?'':' h',
    dica:'Mediana de horas úteis do pedido ao seu atendimento. Quanto menor, melhor.',...abre})].map(nomeFalado),{colunas:4}),{chave:'minhaConversao',rotulo:'Minha conversão'});
 }
 // Ex.: "Pedidos atendidos: 12, 6 viraram compra. Abrir os pedidos de aulas em Mensagens". Só no cartão que clica.
@@ -183,7 +187,7 @@ function abrirConversa(ctx){
  return i=>{if(i?.alunoId&&typeof ctx.iniciarConversa==='function'){ctx.iniciarConversa(i.alunoId,i.titulo);return;}mensagens();};
 }
 
-function lista(dados,def,ctx){
+function lista(dados,def,ctx,baixar=()=>undefined){
  if(dados==null)return null;
  const agora=ctx.agora,itens=dados.itens||[],total=Number(dados.total)||0;
  // 15/12/2026 (pedido do João): ver = o destino do "Ver todos", do título e do número da lista (já filtrado).
@@ -238,7 +242,7 @@ function lista(dados,def,ctx){
  const sub=def.chave==='contratosVencendo'?l=>l.total?C.textoMaisAntigo(l,{agora,futuro:'o 1º vence'}):'Nada vencendo':undefined;
  const bloco=C.blocoLista(corpo,
   {titulo:def.titulo,chave:def.chave,agora,vencido,item,sub,aoAbrirItem:aoAbrirItem||undefined,
-   aoVerTodos:temVer?()=>ver():undefined});
+   aoVerTodos:temVer?()=>ver():undefined,aoBaixar:baixar(def.chave)});
  // 15/12/2026 (revisão): com destino, o texto do título fica no botão (title "Ver todos"), e o title dele ganha no
  // hover: a explicação da lista vai nele também.
  const h=bloco?.querySelector?.('.ind-lista-titulo');if(h)h.title=def.dica;

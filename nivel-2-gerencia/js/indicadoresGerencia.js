@@ -29,6 +29,12 @@
 // (filtro). Sem a ida no ctx (laboratório, testes, perfil sem a tela), o elemento não clica ou fica com a ida antiga.
 // O Master abre a unidade com unidadeDoMaster.foco ({secao, numero, linha}: destinos.irPara) e o painel rola até lá
 // depois da 1ª leitura; o "← Rede" volta com voltar().
+// 15/12/2026 (pedido do João: "quero que tenha como exportar os dados: um botão de baixar em cada indicador com os dados
+// usados para fazer os indicadores"): o botão de baixar (exportar.js) em cada indicador, com a chave do contrato e o
+// filtro do painel no momento do clique (período, categoria e a unidade do painel): grupo unidade (os 4 números, as 4
+// listas, os instrutores e o gráfico), aprovacao (os 4 cartões e o ranking), negocio (os 4 cartões, as 2 tabelas e a lista
+// de contratos) e carros. GET indicadores/<grupo>/exportar (ctx.servico.exportarIndicador); sem ele, sem botão. O Master
+// numa unidade usa os mesmos endpoints da unidade.
 import * as C from '../../shared/components/indicadores/index.js';
 import {hojeBrasil,somarDias} from '../../shared/js/calendario.js';
 import {resumoCelula} from '../../shared/js/ocupacaoPorHora.js';
@@ -56,9 +62,16 @@ export function montarIndicadoresGerencia(host,ctx={}){
   // 15/12/2026: o Master que abriu a unidade por um número cai direto nele (só na 1ª leitura).
   aoLer:estado=>{if(focado||estado!=='pronto')return;focado=true;irPara(host,m.foco);},
   desenhar:(d,api)=>{
-   const rc=recorteDoPainel(d,api?.filtros?.()||{},hojeDe(ctx)),num=resultado(d.numeros,ctx,rc,d.carros?host:null);
-   return [...aprovacaoDaUnidade(d,ctx,api,rc),negocioDaUnidade(d.negocio,{ctx,aoTentar:()=>api.recarregar(),recorte:rc}),
-    num,paraResolver(d.paraResolver,ctx,rc),instrutores(d.instrutores,ctx,rc),carrosDaUnidade(d,ctx,api,rc),grafico(d.ocupacaoPorHora,d.numeros?.ocupacao?.meta,ctx,rc)];}});
+   const rc=recorteDoPainel(d,api?.filtros?.()||{},hojeDe(ctx)),bx=baixadores(ctx,api,d),num=resultado(d.numeros,ctx,rc,d.carros?host:null,bx.unidade);
+   return [...aprovacaoDaUnidade(d,ctx,api,rc,bx.aprovacao),negocioDaUnidade(d.negocio,{ctx,aoTentar:()=>api.recarregar(),recorte:rc,baixar:bx.negocio}),
+    num,paraResolver(d.paraResolver,ctx,rc,bx.unidade),instrutores(d.instrutores,ctx,rc,bx.unidade),carrosDaUnidade(d,ctx,api,rc,bx.carros),grafico(d.ocupacaoPorHora,d.numeros?.ocupacao?.meta,ctx,rc,bx.unidade)];}});
+}
+// 15/12/2026 (exportar os dados): um baixador por grupo, com o filtro do painel lido no clique e a unidade do painel (a da
+// resposta). O nome do arquivo leva a unidade.
+export function baixadores(ctx,api,d={}){
+ const filtro=()=>({...(api?.filtros?.()||{}),unidadeId:d.unidadeId}),meta=d.unidade?{unidade:d.unidade}:{};
+ const de=grupo=>C.baixadorDoPainel(ctx,grupo,filtro,meta);
+ return {unidade:de('unidade'),aprovacao:de('aprovacao'),negocio:de('negocio'),carros:de('carros')};
 }
 
 // 14/12/2026 (indicadores de negócio): as rotas novas são opcionais (sem o método ou sem a rota: null, sem o bloco); o erro
@@ -68,11 +81,11 @@ async function opcional(ctx,metodo,f){
  try{return (await ctx.servico[metodo](f))??null;}catch(e){return {erro:e?.message||'Não foi possível carregar os indicadores.'};}
 }
 // O resultado do aluno (4 cartões) e o ranking dos instrutores da unidade, primeiro na tela.
-function aprovacaoDaUnidade(d,ctx,api,rc={}){
+function aprovacaoDaUnidade(d,ctx,api,rc={},baixar){
  const a=d.aprovacao;if(!a)return [];
  if(a.erro)return [C.secao('Resultado do aluno',C.estadoErro(a.erro,()=>api.recarregar()),{chave:'resultadoAluno'})];
  const hoje=hojeDe(ctx);
- return [resultadoDoAluno(a.resumo,{ctx,recorte:rc}),rankingDeInstrutores(a.instrutores,{ctx,hoje,fimSemana:somarDias(hoje,6),recorte:rc})];
+ return [resultadoDoAluno(a.resumo,{ctx,recorte:rc,baixar}),rankingDeInstrutores(a.instrutores,{ctx,hoje,fimSemana:somarDias(hoje,6),recorte:rc,baixar})];
 }
 
 // Os carros da unidade do painel; o erro fica no bloco (o resto do painel aparece). Sem o método ou sem a rota: null.
@@ -80,10 +93,10 @@ async function carros(ctx,f){
  if(typeof ctx.servico?.indicadoresCarros!=='function')return null;
  try{return (await ctx.servico.indicadoresCarros(f))??null;}catch(e){return {erro:e?.message||'Não foi possível carregar os carros.',itens:[],unidades:[]};}
 }
-function carrosDaUnidade(d,ctx,api,rc={}){
+function carrosDaUnidade(d,ctx,api,rc={},baixar){
  const hoje=hojeDe(ctx);
  // "Tentar novamente" relê só os carros, com o período e a unidade do painel.
- return blocoCarros(d.carros,{ctx,hoje,fimSemana:somarDias(hoje,6),recorte:rc,carregar:()=>carros(ctx,{...api?.filtros?.(),unidadeId:d.unidadeId})});
+ return blocoCarros(d.carros,{ctx,hoje,fimSemana:somarDias(hoje,6),recorte:rc,carregar:()=>carros(ctx,{...api?.filtros?.(),unidadeId:d.unidadeId}),aoBaixar:baixar?.('carros')});
 }
 
 // ---------------------------------------------------------------- Operação (4 números)
@@ -92,19 +105,19 @@ function carrosDaUnidade(d,ctx,api,rc={}){
 // 15/12/2026 (pedido do João): as aulas abrem o relatório de aulas realizadas do período; a ocupação, a Ocupação por hora;
 // a capacidade, a Consulta de agendas dos próximos 14 dias; a frota, o bloco Carros do painel nos carros fora de operação
 // (sem o bloco, Veículos e recursos da unidade).
-function resultado(n,ctx={},rc={},host){
+function resultado(n,ctx={},rc={},host,baixar){
  if(!n)return null;
- const ar=n.aulasRealizadas,cap=n.capacidade14Dias,frota=n.frotaDisponivel,ida=idasDaOperacao(ctx,rc,host);
+ const ar=n.aulasRealizadas,cap=n.capacidade14Dias,frota=n.frotaDisponivel,ida=idasDaOperacao(ctx,rc,host),bx=c=>({aoBaixar:baixar?.(c)});
  const perdas=ar&&(ar.perdaAluno!=null||ar.perdaAutoescola!=null)?['Perda do aluno ',C.negrito(pct(ar.perdaAluno)),' · da autoescola ',C.negrito(pct(ar.perdaAutoescola))]:null;
  const cartoes=[
-  C.cartaoNumero(ar,{rotulo:'Aulas realizadas',chave:'aulasRealizadas',extra:perdas,...ida.aulas}),
-  C.cartaoNumero(n.ocupacao,{rotulo:'Ocupação',chave:'ocupacao',...ida.ocupacao}),
+  C.cartaoNumero(ar,{rotulo:'Aulas realizadas',chave:'aulasRealizadas',extra:perdas,...ida.aulas,...bx('aulasRealizadas')}),
+  C.cartaoNumero(n.ocupacao,{rotulo:'Ocupação',chave:'ocupacao',...ida.ocupacao,...bx('ocupacao')}),
   // Capacidade: a "foto" dos próximos 14 dias (sem período anterior, sem seta). A fila e cada categoria, só no title.
   C.cartaoNumero({valor:cap?.percentualVendido??null,formato:'percentual',meta:cap?.limite??null,status:cap?.status??null},
-   {rotulo:'Capacidade 14 dias',chave:'capacidade14Dias',unidade:cap?.percentualVendido==null?'':'% vendida',prefixoMeta:'limite',dica:dicaCapacidade(cap),...ida.capacidade}),
+   {rotulo:'Capacidade 14 dias',chave:'capacidade14Dias',unidade:cap?.percentualVendido==null?'':'% vendida',prefixoMeta:'limite',dica:dicaCapacidade(cap),...ida.capacidade,...bx('capacidade14Dias')}),
   // Frota: os veículos prontos agora; a seta é a do % dos horários da grade com o veículo pronto no período.
   // 06/12/2026 (indicadores): "13 de 14 carros", como na prévia aprovada.
-  C.cartaoNumero(frota?.periodo,{rotulo:'Frota disponível',chave:'frotaDisponivel',valorTexto:frota?String(frota.disponiveis??0):undefined,unidade:frota?'de '+C.plural(frota.total??0,'carro','carros'):undefined,dica:frase(frota?.dica,frota?.periodo?.dica),...ida.frota})];
+  C.cartaoNumero(frota?.periodo,{rotulo:'Frota disponível',chave:'frotaDisponivel',valorTexto:frota?String(frota.disponiveis??0):undefined,unidade:frota?'de '+C.plural(frota.total??0,'carro','carros'):undefined,dica:frase(frota?.dica,frota?.periodo?.dica),...ida.frota,...bx('frotaDisponivel')})];
  return C.secao('Operação',C.gradeNumeros(cartoes,{colunas:4}),{chave:'resultado'});
 }
 function idasDaOperacao(ctx,rc,host){
@@ -140,7 +153,7 @@ const PALAVRA_VENCIDO=Object.freeze({atestado:'Vencido',substituicao:'Vencida',c
 // O bloco dos detalhes do veículo por tipo de pendência da frota.
 const BLOCO_FROTA=Object.freeze({alerta:'checklists',preventiva:'programadas',manutencao:'frota'});
 
-function paraResolver(p,ctx,rc={}){
+function paraResolver(p,ctx,rc={},baixar){
  if(!p)return null;
  const agora=ctx.agora,hoje=hojeDe(ctx),fimSemana=somarDias(hoje,6);
  const prazo=i=>({meta:C.prazoDoItem(i,{agora,vencido:PALAVRA_VENCIDO[i.tipo]||'Vencido'})});
@@ -153,13 +166,13 @@ function paraResolver(p,ctx,rc={}){
  const instrutor=tem(ctx,'abrirFichaInstrutor')?i=>()=>ctx.abrirFichaInstrutor(i.id,{bloco:'documentos'}):()=>null;
  const verFrota=tem(ctx,'abrirManutencoes')?()=>ctx.abrirManutencoes({unidade:rc.unidade}):tem(ctx,'abrir')?()=>ctx.abrir('recursos','[data-op-manutencoes]'):null;
  const blocos=[
-  semClique(lista(p.aulasEmRisco,{titulo:'Aulas em risco · 7 dias',chave:'aulasEmRisco',agora,dica:'Aulas dos próximos 7 dias com carro ou instrutor fora de condição, recusadas ou sem aceite do instrutor.',
+  semClique(lista(p.aulasEmRisco,{titulo:'Aulas em risco · 7 dias',chave:'aulasEmRisco',agora,dica:'Aulas dos próximos 7 dias com carro ou instrutor fora de condição, recusadas ou sem aceite do instrutor.',aoBaixar:baixar?.('aulasEmRisco'),
    aoVerTodos:ver(p.aulasEmRisco,agenda&&(()=>agenda(hoje))),aoAbrirItem:i=>risco(i)?.()}),i=>!!risco(i),p.aulasEmRisco?.itens),
-  semClique(lista(p.aguardandoDecisao,{titulo:'Aguardando sua decisão',chave:'aguardandoDecisao',agora,item:prazo,dica:'Atestados, substituições e contratações que esperam a Gerência.',
+  semClique(lista(p.aguardandoDecisao,{titulo:'Aguardando sua decisão',chave:'aguardandoDecisao',agora,item:prazo,dica:'Atestados, substituições e contratações que esperam a Gerência.',aoBaixar:baixar?.('aguardandoDecisao'),
    aoVerTodos:ver(p.aguardandoDecisao,verDecisoes(ctx,rc)),aoAbrirItem:i=>destinoDecisao(i,ctx)?.()}),i=>!!destinoDecisao(i,ctx),p.aguardandoDecisao?.itens),
-  semClique(lista(p.frota,{titulo:'Pendências da frota',chave:'frota',agora,item:prazo,sub:sub('mais antiga há','a 1ª vence'),dica:'Alertas do checklist, manutenções abertas e preventivas vencendo.',
+  semClique(lista(p.frota,{titulo:'Pendências da frota',chave:'frota',agora,item:prazo,sub:sub('mais antiga há','a 1ª vence'),dica:'Alertas do checklist, manutenções abertas e preventivas vencendo.',aoBaixar:baixar?.('frota'),
    aoVerTodos:ver(p.frota,verFrota),aoAbrirItem:i=>frota(i)?.()}),i=>!!frota(i),p.frota?.itens),
-  semClique(lista(p.documentosInstrutor,{titulo:'Documentos de instrutor',chave:'documentosInstrutor',agora,sub:sub('o 1º venceu há','o 1º vence'),dica:'CNH e credenciamento vencidos ou que vencem em até 30 dias.',
+  semClique(lista(p.documentosInstrutor,{titulo:'Documentos de instrutor',chave:'documentosInstrutor',agora,sub:sub('o 1º venceu há','o 1º vence'),dica:'CNH e credenciamento vencidos ou que vencem em até 30 dias.',aoBaixar:baixar?.('documentosInstrutor'),
    aoVerTodos:ver(p.documentosInstrutor,verInstrutores(ctx,rc)),aoAbrirItem:i=>instrutor(i)?.()}),i=>!!instrutor(i),p.documentosInstrutor?.itens)];
  const grade=C.gradeListas(blocos);
  return grade?C.secao('Para resolver',grade,{chave:'paraResolver'}):null;
@@ -206,7 +219,7 @@ function semClique(bloco,temDestino,itens=[]){
 // 15/12/2026 (pedido do João): o nome e a utilização abrem a ficha no Desempenho do período; a satisfação, nas
 // Avaliações; o documento, na ficha; o ⋯ tem "Abrir ficha" e "Ver agenda" (a semana dele); "Ver todos", os instrutores da
 // unidade.
-function instrutores(ins,ctx,rc={}){
+function instrutores(ins,ctx,rc={},baixar){
  if(!ins)return null;
  const itens=ins.itens||[],talvez=(v,f)=>v==null?null:f(v),hoje=hojeDe(ctx);
  const ficha=tem(ctx,'abrirFichaInstrutor')?(i,bloco)=>()=>ctx.abrirFichaInstrutor(i.id,{bloco,inicio:rc.inicio,fim:rc.fim}):null;
@@ -225,7 +238,7 @@ function instrutores(ins,ctx,rc={}){
    ...(acoes?[acoes.celula(i)]:[])]}))})
   :C.estadoVazio('Nenhum instrutor vinculado.');
  const verTodos=verInstrutores(ctx,rc);
- return C.secao('Instrutores que pedem atenção',conteudo,{chave:'instrutores',acao:verTodos?{texto:'Ver todos',aoClicar:verTodos}:undefined});
+ return C.secao('Instrutores que pedem atenção',conteudo,{chave:'instrutores',acao:verTodos?{texto:'Ver todos',aoClicar:verTodos}:undefined,aoBaixar:baixar?.('instrutores')});
 }
 // O nome abre a ficha; o documento vencido (o que põe o instrutor no topo) aparece embaixo, com ícone e palavra, e também
 // abre a ficha (no bloco dos documentos, quando a ficha tiver).
@@ -244,7 +257,7 @@ function nomeInstrutor(i,ctx,ficha){
 // ---------------------------------------------------------------- gráfico único: ocupação por hora do dia
 // 15/12/2026 (pedido do João): "Ver relatório" abre a Ocupação por hora no recorte do painel; cada barra, a Consulta de
 // agendas da unidade no período, naquela hora.
-function grafico(horas,meta,ctx,rc={}){
+function grafico(horas,meta,ctx,rc={},baixar){
  if(!Array.isArray(horas))return null;
  const hora=h=>h+'h',pontos=horas.map(h=>({rotulo:hora(h.hora),valor:h.taxa??0,texto:h.taxa==null?'—':C.formatarValor(h.taxa,'numero'),
   dica:hora(h.hora)+'–'+hora(h.hora+1)+' · '+(h.taxa==null?'':pct(h.taxa)+' · ')+resumoCelula(h),hora:h.hora}));
@@ -255,9 +268,11 @@ function grafico(horas,meta,ctx,rc={}){
   vazias.length>1?'Mais vazias: '+vazias.map(h=>hora(h.hora)+' ('+pct(h.taxa)+')').join(', ')+'.':''):'';
  const hh=h=>String(h).padStart(2,'0');
  const aoAbrirPonto=tem(ctx,'abrirAgendas')?p=>ctx.abrirAgendas(filtroConsulta(rc,{horaInicio:hh(p.hora)+':00',horaFim:hh(p.hora)+':59'})):undefined;
- const g=C.graficoBarras({titulo:'Ocupação por hora do dia',pontos,referencia:meta!=null?{valor:meta,texto:'meta '+pct(meta)}:null,descricao,chave:'ocupacaoPorHora',vazio:'Sem horários na grade no período.',aoAbrirPonto});
+ const g=C.graficoBarras({titulo:'Ocupação por hora do dia',pontos,referencia:meta!=null?{valor:meta,texto:'meta '+pct(meta)}:null,descricao,chave:'ocupacaoPorHora',vazio:'Sem horários na grade no período.',aoAbrirPonto,aoBaixar:baixar?.('ocupacaoPorHora')});
  // O detalhe por unidade e por dia já existe nos Relatórios (Ocupação por hora): o link fica à direita do título.
  if(ctx.abrirOcupacaoPorHora){const cab=g.querySelector?.('.ind-grafico-cab'),leg=cab?.querySelector?.('.ind-grafico-leg');
-  if(cab){const link=C.botaoLink('Ver relatório',()=>ctx.abrirOcupacaoPorHora(filtroConsulta(rc)),{rotulo:'Ver o relatório de ocupação por hora'});if(leg)leg.style.marginLeft='auto';cab.append(link);}}
+  if(cab){const link=C.botaoLink('Ver relatório',()=>ctx.abrirOcupacaoPorHora(filtroConsulta(rc)),{rotulo:'Ver o relatório de ocupação por hora'});if(leg)leg.style.marginLeft='auto';cab.append(link);
+   // 15/12/2026 (exportar): o botão de baixar fica por último, no canto (depois do "Ver relatório").
+   const bb=cab.querySelector?.('[data-ind-baixar]');if(bb){bb.remove();cab.append(bb);}}}
  return C.secao('',g,{chave:'ocupacaoPorHora',rotulo:'Ocupação por hora do dia'});
 }

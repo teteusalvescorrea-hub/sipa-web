@@ -16,6 +16,12 @@
 // abre o Histórico na aba e no filtro (instrutor/js/historico.js, pedidoHistorico). Sem a ida no ctx, nada vira clicável.
 // As idas dos números do Início que ficam fora do bloco (painel.js) também saem daqui: ligarMetrica, ligarProximaAula,
 // ligarDesempenho, ligarSemana e ligarSemPresencaNoHistorico (idas = {abrirAgendaNoDia, abrirHistorico, hoje()}).
+// 15/12/2026 (pedido do João: "um botão de baixar em cada indicador com os dados usados"): a lista e cada cartão do mês
+// ganham o botão de baixar das peças comuns (exportar.js) com a chave do contrato: semPresenca, aulasDadas e
+// aprovacaoMeusAlunosPrimeira ("Minha satisfação" fica sem, como na API). Sem filtro: a API só devolve os dados dele.
+// O serviço: ctx.servico.exportarIndicadorInstrutor (laboratório e demonstração local) ou, no serviço da API
+// (demonstracao === false), o exportarIndicadorInstrutor de services/instrutorIntegrado.js, carregado só no clique
+// (painel.js não muda). Sem serviço, sem botão. O erro vira o aviso curto do próprio bloco (exportar.js).
 import * as C from '../../shared/components/indicadores/index.js';
 import {agoraBrasil} from '../../shared/js/calendario.js';
 
@@ -25,13 +31,14 @@ const CSS=new URL('../css/indicadoresInstrutor.css',import.meta.url).href;
 
 export async function montarIndicadoresInstrutor(host,ctx={}){
  carregarCss();
+ const baixar=baixadorDoInstrutor(ctx.servico);
  let lido=ctx.estado?.(),em=Date.now();
  const api=await C.montarPainelIndicadores(host,{chave:'instrutor',rotulo:'Meus indicadores',
   carregar:async()=>(await ctx.servico?.indicadores?.())??null,
   semRota:()=>{host.hidden=true;},
   // 07/12/2026 (indicadores): o painel tira ou devolve o "Realizadas no mês" do Início conforme o fim de cada leitura.
   aoLer:()=>ctx.aoLer?.(),
-  desenhar:d=>[secaoSemPresenca(d?.semPresenca,ctx),secaoMes(d?.mes,ctx)]});
+  desenhar:d=>[secaoSemPresenca(d?.semPresenca,ctx,baixar),secaoMes(d?.mes,ctx,baixar)]});
  // Relê quando os dados do painel mudaram (presença ou falta marcada, aqui ou na agenda) ou a cada 5 minutos.
  return {redesenhar(){
   if(host.hidden)return;const atual=ctx.estado?.();
@@ -42,8 +49,18 @@ export async function montarIndicadoresInstrutor(host,ctx={}){
 // Quantas aulas já têm presença ou falta: muda quando o instrutor marca uma.
 const assinatura=e=>(e?.aulas||[]).filter(a=>[5,6].includes(a.status)).length;
 
+// ---------------------------------------------------------------- baixar os dados
+// Quem exporta: o próprio serviço (laboratório, demonstração) ou o da API, importado só no clique.
+export function exportadorDoInstrutor(servico){
+ if(typeof servico?.exportarIndicadorInstrutor==='function')return servico;
+ if(servico?.demonstracao===false)return {exportarIndicadorInstrutor:async chave=>(await import('./services/instrutorIntegrado.js')).exportarIndicadorInstrutor(chave)};
+ return null;
+}
+// chave => aoBaixar (undefined sem o serviço: as peças não põem o botão).
+const baixadorDoInstrutor=servico=>{const s=exportadorDoInstrutor(servico);return s?C.baixador(s,'instrutor',{}):()=>undefined;};
+
 // ---------------------------------------------------------------- aulas sem presença marcada
-function secaoSemPresenca(lista,ctx){
+function secaoSemPresenca(lista,ctx,baixar=()=>undefined){
  const total=Number(lista?.total)||0;if(!total)return null;
  const agora=ctx.agora,abrirDia=funcao(ctx.abrirAgendaNoDia),abrirHist=funcao(ctx.abrirHistorico);
  // O item da API ({agendamentoId, aluno, inicio, veiculo}) no formato das listas comuns.
@@ -53,7 +70,7 @@ function secaoSemPresenca(lista,ctx){
  // o Histórico no ctx, "Ver todos" fica como antes: o dia da mais antiga.
  const desde=dia(lista.maisAntigoEm||itens[0]?.em);
  const todas=abrirHist?()=>abrirHist({filtro:'completo',situacao:'pendentes',...(desde?{periodo:{inicio:desde}}:{})}):abrirDia?()=>abrirDia(desde):null;
- const bloco=C.blocoLista({total,maisAntigoEm:lista.maisAntigoEm,itens},{titulo:'Aulas sem presença marcada',chave:'semPresenca',agora,
+ const bloco=C.blocoLista({total,maisAntigoEm:lista.maisAntigoEm,itens},{titulo:'Aulas sem presença marcada',chave:'semPresenca',agora,aoBaixar:baixar('semPresenca'),
   item:i=>({meta:C.quando(i.em,agora)}),
   aoAbrirItem:abrirDia?i=>abrirDia(dia(i.em),{aulaId:i.id}):undefined,
   aoVerTodos:todas&&total>itens.length?todas:undefined,
@@ -92,12 +109,12 @@ const funcao=f=>typeof f==='function'?f:null;
 const semValor=n=>!n||(n.valor==null&&n.anterior==null);
 // 15/12/2026 (pedido do João): "Aulas dadas" abre o Histórico completo do mês atual em Realizadas. "Minha satisfação"
 // fica sem clique (as notas ficam com a autoescola, tarefa 8).
-function secaoMes(mes,ctx={}){
+function secaoMes(mes,ctx={},baixar=()=>undefined){
  if(!mes)return null;
  const hist=funcao(ctx.abrirHistorico);
  return C.secao('Neste mês',C.gradeNumeros([
-  numeroClicavel(mes.aulasDadas,{rotulo:'Aulas dadas',chave:'aulasDadas'},hist&&(()=>hist({filtro:'completo',situacao:'5'})),'Abrir as realizadas do mês no Histórico'),
-  aprovacao(mes.aprovacaoMeusAlunosPrimeira,hist),
+  numeroClicavel(mes.aulasDadas,{rotulo:'Aulas dadas',chave:'aulasDadas',aoBaixar:baixar('aulasDadas'),rotuloBaixar:'Aulas dadas (neste mês)'},hist&&(()=>hist({filtro:'completo',situacao:'5'})),'Abrir as realizadas do mês no Histórico'),
+  aprovacao(mes.aprovacaoMeusAlunosPrimeira,hist,baixar('aprovacaoMeusAlunosPrimeira')),
   semValor(mes.minhaSatisfacao)?null:C.cartaoNumero(mes.minhaSatisfacao,{rotulo:'Minha satisfação',chave:'minhaSatisfacao'})]),{chave:'mes'});
 }
 
@@ -107,12 +124,12 @@ function secaoMes(mes,ctx={}){
 // dele e a da unidade. Só os números dele: sem ranking, sem colegas e sem nota de aula.
 // 15/12/2026 (pedido do João): a lista dos alunos com a 1ª prova e o resultado pede rota na API; até lá, o cartão abre
 // Histórico > Provas em "Todos" (as provas com o veículo dele), o lugar mais próximo.
-function aprovacao(a,hist){
+function aprovacao(a,hist,aoBaixar){
  if(!a)return null;
  const dias=a.dias||90,extra=a.medianaAulas!=null
   ?[C.negrito(C.formatarValor(a.medianaAulas,'aulas')),' ',Number(a.medianaAulas)===1?'aula':'aulas',' até a prova',...(a.medianaAulasUnidade!=null?[' · unidade ',C.negrito(C.formatarValor(a.medianaAulasUnidade,'aulas'))]:[])]
   :null;
- return numeroClicavel(a,{rotulo:'Aprovação na 1ª · '+dias+' dias',chave:'aprovacaoMeusAlunosPrimeira',extra},
+ return numeroClicavel(a,{rotulo:'Aprovação na 1ª · '+dias+' dias',chave:'aprovacaoMeusAlunosPrimeira',extra,aoBaixar},
   hist&&(()=>hist({filtro:'provas',provas:'todos'})),'Abrir as provas no Histórico','sem amostra');
 }
 // Revisão (15/12/2026): o aria-label do cartão clicável é o texto dele (rótulo, valor, variação, status e a linha de
@@ -143,7 +160,8 @@ export function textoDoCartao(no,{semValor='sem valor'}={}){
 }
 function parte(n,semValor){
  if(ehTexto(n))return limpo(n.textContent);
- if(n.getAttribute?.('aria-hidden')==='true')return '';
+ // O botão de baixar do cartão não entra no nome do cartão (tem o nome dele).
+ if(n.getAttribute?.('aria-hidden')==='true'||n.dataset?.indBaixar!=null)return '';
  const elementos=nos(n).filter(x=>!ehTexto(x));
  if(n.tagName==='DL')return elementos.map(d=>nos(d).filter(x=>!ehTexto(x)).map(x=>limpo(x.textContent)).filter(Boolean).join(': ')).filter(Boolean).join(', ');
  if(n.classList?.contains('ind-delta'))return limpo(n.textContent)&&limpo(n.textContent)+' contra o período anterior';

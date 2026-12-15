@@ -25,18 +25,20 @@ export function dicaFaixas(faixas){
 // ---------------------------------------------------------------- cartões
 // 15/12/2026 (pedido do João: o clique leva direto ao lugar): ir = {conversao, abono, contratos, esperando} → a função de
 // cada cartão (sem ela, o cartão não clica). Montado em negocioDaUnidade.
-export function cartoesDoNegocio(n,ir={}){
+// 15/12/2026 (exportar os dados): baixar(chave) → aoBaixar (painel.js: baixadorDoPainel, grupo negocio) = o botão de baixar
+// de cada cartão (conversao, abono, contratosVencendo, alunosEsperando). Sem ele, sem botão.
+export function cartoesDoNegocio(n,ir={},baixar){
  const c=n?.conversao,a=n?.abono,at=n?.atendimento,cv=n?.contratosVencendo;
- const abre=(fn,rotulo)=>typeof fn==='function'?{aoClicar:fn,rotuloAcao:rotulo}:{};
+ const abre=(fn,rotulo,chave)=>({...(typeof fn==='function'?{aoClicar:fn,rotuloAcao:rotulo}:{}),aoBaixar:baixar?.(chave)});
  const cartoes=[
   c&&cartaoNumero(c,{rotulo:'Conversão de mais aulas',chave:'conversao',dica:juntar(c.dica,dicaFaixas(c.porTempoDeRetorno)),
-   extra:[negrito(String(c.aulasVendidas??0)),' ',c.aulasVendidas===1?'aula vendida':'aulas vendidas',' · n ',negrito(String(c.n??0))],...abre(ir.conversao,'Conversão de mais aulas: ver por atendente')}),
+   extra:[negrito(String(c.aulasVendidas??0)),' ',c.aulasVendidas===1?'aula vendida':'aulas vendidas',' · n ',negrito(String(c.n??0))],...abre(ir.conversao,'Conversão de mais aulas: ver por atendente','conversao')}),
   a&&cartaoNumero(a,{rotulo:'Aula sem receita',chave:'abono',
-   extra:['atestado ',negrito(String(a.atestados??0)),' · outro motivo ',negrito(String(a.outroAdministrativo??0))],...abre(ir.abono,'Aula sem receita: abrir o relatório de devoluções e decisões')}),
-  cv&&cartaoNumero({valor:Number(cv.total)||0,formato:'numero',sentido:'menor',dica:DICA_CONTRATOS},{rotulo:'Contratos vencendo com saldo',chave:'contratosVencendo',unidade:'',...abre(ir.contratos,'Contratos vencendo com saldo: abrir os alunos')}),
+   extra:['atestado ',negrito(String(a.atestados??0)),' · outro motivo ',negrito(String(a.outroAdministrativo??0))],...abre(ir.abono,'Aula sem receita: abrir o relatório de devoluções e decisões','abono')}),
+  cv&&cartaoNumero({valor:Number(cv.total)||0,formato:'numero',sentido:'menor',dica:DICA_CONTRATOS},{rotulo:'Contratos vencendo com saldo',chave:'contratosVencendo',unidade:'',...abre(ir.contratos,'Contratos vencendo com saldo: abrir os alunos','contratosVencendo')}),
   at&&cartaoNumero(at.alunos,{rotulo:'Alunos esperando a equipe',chave:'alunosEsperando',dica:juntar(at.alunos?.dica,at.idadeMaisAntigo?.dica,at.acimaDe2DiasUteis?.dica),
    extra:at.itens?['mais antigo ',negrito(textoValor(at.idadeMaisAntigo?.valor,'dias')),' · ',negrito(textoValor(at.acimaDe2DiasUteis?.valor,'percentual')),' acima de 2 dias úteis']:'Nada esperando',
-   ...abre(ir.esperando,'Alunos esperando a equipe: abrir os pedidos de liberação')})];
+   ...abre(ir.esperando,'Alunos esperando a equipe: abrir os pedidos de liberação','alunosEsperando')})];
  return gradeNumeros(cartoes.filter(Boolean),{colunas:4});
 }
 
@@ -75,14 +77,15 @@ function tabelaAbono(lista,{aoAbrirPessoa}={}){
 // A lista de ação dos contratos vencendo (a mesma da Recepção). 15/12/2026 (pedido do João): cada aluno abre a ficha no
 // bloco Contrato (a validade e a situação do contrato; o saldo está na aba Aulas) e o "Ver todos" (o título e o número
 // também), Alunos já filtrada em "contrato vencendo em 60 dias com saldo" na unidade do painel (recorte).
-export function listaContratos(lista,{ctx={},agora,recorte={}}={}){
+// 15/12/2026 (exportar os dados): aoBaixar() = o botão de baixar da lista (chave contratosVencendo, a mesma do cartão).
+export function listaContratos(lista,{ctx={},agora,recorte={},aoBaixar}={}){
  if(lista==null)return null;
  const ficha=typeof ctx.abrirFicha==='function'&&(!Array.isArray(ctx.op?.permissoes)||ctx.op.permissoes.includes('consultar'));
  const b=blocoLista({...lista,itens:(lista.itens||[]).map(i=>({...i,id:i.alunoId,tipo:'contratoVencendo'}))},{titulo:'Contratos vencendo com saldo',chave:'contratosVencendo',agora,
   sub:l=>l.total?textoMaisAntigo(l,{agora,futuro:'o 1º vence'}):'Nada vencendo',vazio:'Nada vencendo',
   item:i=>({meta:{texto:tempoRelativo(i.em,agora),classe:i.vencido?'crit':'warn',dica:i.dica}}),
   aoAbrirItem:ficha?i=>ctx.abrirFicha(i.alunoId,'cadastro',{bloco:'contrato'}):undefined,
-  aoVerTodos:Number(lista.total)>0?verContratos(ctx,recorte):undefined});
+  aoVerTodos:Number(lista.total)>0?verContratos(ctx,recorte):undefined,aoBaixar});
  const h=b?.querySelector?.('.ind-lista-titulo');if(h)h.title=DICA_CONTRATOS;
  return b;
 }
@@ -94,25 +97,28 @@ function verContratos(ctx,recorte){
 }
 
 // O bloco inteiro da unidade (Gerência e o Master numa unidade). n: a resposta ou {erro}. recorte: a unidade, a
-// categoria e o período do painel (destinos.js), que as idas levam.
-export function negocioDaUnidade(n,{ctx={},aoTentar,recorte={}}={}){
+// categoria e o período do painel (destinos.js), que as idas levam. 15/12/2026 (exportar os dados): baixar(chave) →
+// aoBaixar (painel.js: baixadorDoPainel, grupo negocio): o botão em cada cartão, nas 2 tabelas (conversaoPorPessoa e
+// abonoPorPessoa, no cabeçalho) e na lista de contratos (contratosVencendo).
+export function negocioDaUnidade(n,{ctx={},aoTentar,recorte={},baixar}={}){
  if(n==null)return null;
  if(n.erro)return secao('Negócio',estadoErro(n.erro,aoTentar),{chave:'negocio'});
  const lado=el('div',undefined,'ind-duas'),relatorioDecisoes=tem(ctx,'abrirRelatorio')?()=>ctx.abrirRelatorio(filtroConsulta(recorte,{tipo:'creditos'})):null;
- const conversao=secao('Conversão por atendente',tabelaConversao(n.conversaoPorPessoa,{aoAbrirPessoa:tem(ctx,'abrirMensagens')?()=>ctx.abrirMensagens({filtro:'Pedidos de aulas'}):null}),{chave:'conversaoPorPessoa'});
- const abono=secao('Aula sem receita por quem decidiu',tabelaAbono(n.abonoPorPessoa,{aoAbrirPessoa:relatorioDecisoes}),{chave:'abonoPorPessoa'});
+ const conversao=secao('Conversão por atendente',tabelaConversao(n.conversaoPorPessoa,{aoAbrirPessoa:tem(ctx,'abrirMensagens')?()=>ctx.abrirMensagens({filtro:'Pedidos de aulas'}):null}),{chave:'conversaoPorPessoa',aoBaixar:baixar?.('conversaoPorPessoa')});
+ const abono=secao('Aula sem receita por quem decidiu',tabelaAbono(n.abonoPorPessoa,{aoAbrirPessoa:relatorioDecisoes}),{chave:'abonoPorPessoa',aoBaixar:baixar?.('abonoPorPessoa')});
  lado.append(conversao,abono);
- const contratos=listaContratos(n.contratosVencendo,{ctx,agora:ctx.agora,recorte});
+ const contratos=listaContratos(n.contratosVencendo,{ctx,agora:ctx.agora,recorte,aoBaixar:baixar?.('contratosVencendo')});
  let caixaContratos=null;if(contratos){caixaContratos=secao('',contratos,{chave:'contratos',rotulo:'Contratos vencendo com saldo'});lado.append(caixaContratos);}
  const ir={conversao:()=>rolarAte(conversao),abono:relatorioDecisoes||(()=>rolarAte(abono)),
   contratos:verContratos(ctx,recorte)||(caixaContratos?()=>rolarAte(caixaContratos):null),
   esperando:tem(ctx,'abrirLiberacoes')?()=>ctx.abrirLiberacoes({visao:'pedidos'}):null};
- return secao('Negócio',[cartoesDoNegocio(n,ir),lado],{chave:'negocio'});
+ return secao('Negócio',[cartoesDoNegocio(n,ir,baixar),lado],{chave:'negocio'});
 }
 
 // ---------------------------------------------------------------- placar das unidades (Master)
-// 15/12/2026 (pedido do João): aoAbrirCelula(unidadeId, coluna) e acoes(linha), como no placarOrdenado.
-export function placarDoNegocio(placar,{aoAbrirUnidade,aoAbrirCelula,acoes}={}){
+// 15/12/2026 (pedido do João): aoAbrirCelula(unidadeId, coluna) e acoes(linha), como no placarOrdenado. aoBaixar() (exportar
+// os dados) = o botão de baixar no cabeçalho (chave placarNegocio, um botão só).
+export function placarDoNegocio(placar,{aoAbrirUnidade,aoAbrirCelula,acoes,aoBaixar}={}){
  if(!placar)return null;
- return secao('Negócio por unidade',placarOrdenado(placar,{chave:'placarNegocio',rotulo:'Negócio por unidade',aoAbrirUnidade,aoAbrirCelula,acoes}),{chave:'placarNegocio'});
+ return secao('Negócio por unidade',placarOrdenado(placar,{chave:'placarNegocio',rotulo:'Negócio por unidade',aoAbrirUnidade,aoAbrirCelula,acoes}),{chave:'placarNegocio',aoBaixar});
 }

@@ -29,17 +29,33 @@ function celula(coluna,bruto,apresentado,tipo){
  if(colunaDeTaxa(coluna)){const n=numero(bruto);if(n!=null)return {n,estilo:ESTILO.percentual};}
  return texto(apresentado,ESTILO.texto);
 }
+// 15/12/2026 (exportar os dados dos indicadores): coluna com tipo declarado (relatorio.tipos, paralelo a colunas: texto,
+// numero, percentual, data ou dataHora), sem passar pelos nomes de coluna dos relatórios. Data e hora sem fuso
+// ("2026-10-20T09:00:00", hora de Brasília da API) entra como está; com fuso, vira Brasília (dataExcel).
+function paredeExcel(s,comHora){
+ const p=String(s??'').trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);if(!p)return null;
+ return {n:serial(+p[1],+p[2],+p[3],comHora?+(p[4]||0):0,comHora?+(p[5]||0):0),estilo:comHora?ESTILO.dataHora:ESTILO.data};
+}
+export function celulaTipada(tipo,bruto){
+ if(bruto==null||bruto==='')return texto('',ESTILO.texto);
+ if(tipo==='numero'||tipo==='percentual'){const n=numero(bruto);if(n!=null)return {n,estilo:tipo==='percentual'?ESTILO.percentual:ESTILO.numero};}
+ if(tipo==='data'){const d=paredeExcel(bruto,false)||dataExcel(bruto);if(d)return d;}
+ if(tipo==='dataHora'){const s=String(bruto).trim(),d=/(Z|[+-]\d{2}:?\d{2})$/.test(s)?dataExcel(s):paredeExcel(s,true);if(d)return d;}
+ return texto(typeof bruto==='boolean'?(bruto?'Sim':'Não'):bruto,ESTILO.texto);
+}
 // Cabeçalho como o do PDF, filtros, tabela com TODAS as linhas, resumo do período e observação.
+// 15/12/2026: relatorio.tipos (colunas tipadas, ver celulaTipada) · meta.cabecalho (troca "Relatório de <titulo>") ·
+// meta.semResumo (sem o "Resumo do período") · meta.nomeArquivo (troca o nome do arquivo).
 export function linhasPlanilha(relatorio,meta={},agora=new Date()){
- const r=apresentarRelatorio(relatorio),tipo=relatorio.filtros?.tipo,linhas=[];
- linhas.push([texto('AgIA - Gestão Inteligente de Agenda',ESTILO.titulo)],[texto('Relatório de '+(meta.titulo||'Aulas'),ESTILO.negrito)],[texto('Unidade: '+(meta.unidade||r.filtros.unidade||'Todas as unidades autorizadas'))],[texto('Período: '+dataRelatorio(r.filtros.inicio)+' a '+dataRelatorio(r.filtros.fim))],[texto('Emitido em: '+dataRelatorio(agora.toISOString()))],[]);
+ const tipos=Array.isArray(relatorio.tipos)?relatorio.tipos:null,r=tipos?relatorio:apresentarRelatorio(relatorio),tipo=relatorio.filtros?.tipo,linhas=[];
+ linhas.push([texto('AgIA - Gestão Inteligente de Agenda',ESTILO.titulo)],[texto(meta.cabecalho||'Relatório de '+(meta.titulo||'Aulas'),ESTILO.negrito)],[texto('Unidade: '+(meta.unidade||r.filtros?.unidade||'Todas as unidades autorizadas'))],[texto('Período: '+dataRelatorio(r.filtros.inicio)+' a '+dataRelatorio(r.filtros.fim))],[texto('Emitido em: '+dataRelatorio(agora.toISOString()))],[]);
  if(meta.filtros?.length)linhas.push([texto('Filtros da consulta',ESTILO.cabecalho),texto('Seleção',ESTILO.cabecalho)],...meta.filtros.map(([a,b])=>[texto(a,ESTILO.texto),texto(b,ESTILO.texto)]),[]);
  const inicioTabela=linhas.length;
  linhas.push(r.colunas.map(c=>texto(c,ESTILO.cabecalho)));
  if(!relatorio.linhas.length)linhas.push([livre('Nenhum registro encontrado para os filtros selecionados.',ESTILO.texto)]);
- relatorio.linhas.forEach((l,i)=>linhas.push(r.colunas.map((c,j)=>celula(c,l[j],r.linhas[i][j],tipo))));
- linhas.push([],[texto('Resumo do período',ESTILO.negrito)]);
- for(const [k,v] of Object.entries(r.totais||{}))linhas.push([texto(ROTULOS_RESUMO[k]||k,ESTILO.texto),v==null?texto('Sem horários disponíveis no período',ESTILO.texto):typeof v==='number'?{n:v,estilo:k==='ocupacao'?ESTILO.percentual:ESTILO.numero}:texto(v,ESTILO.texto)]);
+ relatorio.linhas.forEach((l,i)=>linhas.push(r.colunas.map((c,j)=>tipos?celulaTipada(tipos[j],l[j]):celula(c,l[j],r.linhas[i][j],tipo))));
+ if(!meta.semResumo)linhas.push([],[texto('Resumo do período',ESTILO.negrito)]);
+ if(!meta.semResumo)for(const [k,v] of Object.entries(r.totais||{}))linhas.push([texto(ROTULOS_RESUMO[k]||k,ESTILO.texto),v==null?texto('Sem horários disponíveis no período',ESTILO.texto):typeof v==='number'?{n:v,estilo:k==='ocupacao'?ESTILO.percentual:ESTILO.numero}:texto(v,ESTILO.texto)]);
  // 06/12/2026: meta.observacao troca a observação padrão (a ocupação por hora leva o critério dela).
  linhas.push([],[livre(meta.observacao?'Observação: '+meta.observacao:OBSERVACAO)]);
  return {linhas,inicioTabela,colunas:r.colunas};
@@ -84,7 +100,7 @@ export function criarZip(arquivos,agora=new Date()){
 export function nomeArquivoRelatorio(r,meta={},extensao='xlsx'){return 'AgIA_Relatorio_'+(meta.titulo||'Aulas').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'_')+'_'+dataRelatorio(r.filtros.inicio).replaceAll('/','-')+'_a_'+dataRelatorio(r.filtros.fim).replaceAll('/','-')+'.'+extensao;}
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 export function criarExcelRelatorio(relatorio,meta={},agora=new Date()){
- const titulo=xml('AgIA - Relatório de '+(meta.titulo||'Aulas'));
+ const titulo=xml('AgIA - '+(meta.cabecalho||'Relatório de '+(meta.titulo||'Aulas')));
  const arquivos=[
   ['[Content_Types].xml',XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
   ['_rels/.rels',XML+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>'],
@@ -94,7 +110,7 @@ export function criarExcelRelatorio(relatorio,meta={},agora=new Date()){
   ['xl/worksheets/sheet1.xml',planilhaXml(linhasPlanilha(relatorio,meta,agora))],
   ['xl/styles.xml',ESTILOS]
  ];
- return {bytes:criarZip(arquivos,agora),nome:nomeArquivoRelatorio(relatorio,meta),tipo:TIPO_XLSX};
+ return {bytes:criarZip(arquivos,agora),nome:meta.nomeArquivo||nomeArquivoRelatorio(relatorio,meta),tipo:TIPO_XLSX};
 }
 export async function exportarExcelRelatorio(r,meta){
  const {bytes,nome,tipo}=criarExcelRelatorio(r,typeof meta==='string'?{titulo:meta}:meta||{}),url=URL.createObjectURL(new Blob([bytes],{type:tipo})),a=document.createElement('a');

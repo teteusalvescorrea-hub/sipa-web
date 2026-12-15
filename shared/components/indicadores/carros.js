@@ -50,9 +50,11 @@ const tag=(texto,classe)=>el('span',texto,'ind-tag'+(classe?' ind-'+classe:''));
 // "Veículos e ocupação" do carro no período; Cancel. · faltas, o de cancelamentos do carro; Parado, o Status e manutenção;
 // Checklist, os checklists do carro; "Ver agenda", a Consulta de agendas da semana no carro. sec.carros ganha
 // filtrar({situacao, categoria, busca}) (o cartão Frota disponível mostra os carros fora de operação).
-export function blocoCarros(dados,{ctx={},escolherUnidade=false,carregar,hoje,fimSemana,recorte={}}={}){
+// 15/12/2026 (exportar os dados): aoBaixar() = o botão de baixar no cabeçalho (chave carros). Segue os filtros da API (o
+// período, a categoria e a unidade: quem chama manda a unidade escolhida no bloco), não a busca nem a situação locais.
+export function blocoCarros(dados,{ctx={},escolherUnidade=false,carregar,hoje,fimSemana,recorte={},aoBaixar}={}){
  if(dados==null)return null;
- const sec=secao('Carros',[],{chave:'carros',acao:verFrota(ctx,recorte)});
+ const sec=secao('Carros',[],{chave:'carros',acao:verFrota(ctx,recorte),aoBaixar});
  const caixa=el('div',undefined,'ind-cartao ind-carros');sec.append(caixa);
  let atual=dados,versao=0;const filtro={busca:'',situacao:'',categoria:''};
  async function trocarUnidade(unidadeId){

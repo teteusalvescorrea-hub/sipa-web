@@ -256,7 +256,8 @@ test('BI do Início da Gerência e o painelAdministrativo: as idas filtradas no 
  // A fila de antecipação sem a tela não vira botão (antes caía na agenda geral).
  assert.match(bi,/fn:ir\('abrirAntecipacao',\{aba:'liberados'\}\)\|\|\(typeof idas\.temSecao!=='function'\|\|idas\.temSecao\('antecipacao'\)\?\(\)=>abrir\('antecipacao'\):null\)/);
  const adm=ler('shared/components/painelAdministrativo.js');
- assert.match(adm,/const ctx=\{servico,raiz:root,op,master,ui,abrir:abrirNaSecao,\.\.\.idasAdm\(\)\};/);
+ // 15/12/2026 (exportar os dados): + notificar (o aviso de erro do botão de baixar).
+ assert.match(adm,/const ctx=\{servico,raiz:root,op,master,ui,abrir:abrirNaSecao,notificar,\.\.\.idasAdm\(\)\};/);
  assert.match(adm,/montarPainelGerencia\(destino,\{servico,acoes,abrir,idas:idasAdm\(\),extras,/);
  assert.match(adm,/host\.append\(comMarca\('admExcecoes',card\('Pendências e exceções',/);
  assert.match(adm,/const destino=destinoProvas\|\|\{\};destinoProvas=null;pain\('provas'\)\.replaceChildren\(cartaoDiasProva\(servico,\{\.\.\.destino,/);
@@ -287,10 +288,12 @@ test('revisão: sem as idas, títulos, números, itens e "Ver todos" das listas 
  const pr=secao(host,'paraResolver');assert.ok(pr);
  assert.equal(todos(pr,'[data-ind-abrir-lista]').length,0);assert.equal(todos(pr,'.ind-item-abrir').length,0);assert.equal(todos(pr,'.ind-lista-ver').length,0);
  assert.ok(todos(pr,'.ind-item-linha').length>0);
- assert.equal(buscar(buscar(secao(host,'instrutores'),'.ind-secao-cab'),'button'),null);
+ // 15/12/2026 (exportar): o botão de baixar (data-ind-baixar) não é ida: fica de fora da conta.
+ const semBaixar=bs=>bs.filter(b=>!('indBaixar' in b.dataset));
+ assert.equal(semBaixar(todos(buscar(secao(host,'instrutores'),'.ind-secao-cab'),'button')).length,0);
  // Só com abrir (o laboratório antigo): a frota e os instrutores caem na seção; aulas em risco e documentos, sem clique.
  const h2=document.createElement('div'),abertos=[];await montarIndicadoresGerencia(h2,{agora:AGORA,op:gerente,servico:L.indicadoresLocal(gerente),abrir:(...a)=>abertos.push(a)});
- assert.equal(todos(lista(h2,'aulasEmRisco'),'button').length,0);assert.equal(todos(lista(h2,'documentosInstrutor'),'.ind-item-abrir').length,0);
+ assert.equal(semBaixar(todos(lista(h2,'aulasEmRisco'),'button')).length,0);assert.equal(todos(lista(h2,'documentosInstrutor'),'.ind-item-abrir').length,0);
  buscar(lista(h2,'frota'),'.ind-lista-ver').click();buscar(lista(h2,'documentosInstrutor'),'.ind-lista-ver').click();
  assert.deepEqual(abertos,[['recursos','[data-op-manutencoes]'],['instrutores']]);
 });

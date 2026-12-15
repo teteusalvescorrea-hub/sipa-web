@@ -22,17 +22,19 @@ const nDe=t=>['n ',negrito(String(t?.n??0))];
 // 15/12/2026 (pedido do João: o clique leva direto ao lugar): ctx e recorte (destinos.js) fazem cada cartão abrir onde
 // está a informação: a 1ª prática no Histórico de provas do período; a 1ª teórica em Alunos na etapa Prova teórica (não
 // há lista da 1ª teórica); o custo no relatório "Marketing: alunos reprovados"; a satisfação nas Avaliações dos alunos.
-export function resultadoDoAluno(resumo,{titulo='Resultado do aluno',chave='resultadoAluno',ctx={},recorte={}}={}){
+// 15/12/2026 (exportar os dados): baixar(chave) → aoBaixar (painel.js: baixadorDoPainel, grupo aprovacao) põe o botão de
+// baixar em cada cartão (aprovacaoPratica, aprovacaoTeorica, custoReprovacao, satisfacaoLiquida). Sem ele, sem botão.
+export function resultadoDoAluno(resumo,{titulo='Resultado do aluno',chave='resultadoAluno',ctx={},recorte={},baixar}={}){
  if(!resumo)return null;
- const r=resumo,mediana=r.medianaAulasAtePratica,ida=idasDoResultado(ctx,recorte);
+ const r=resumo,mediana=r.medianaAulasAtePratica,ida=idasDoResultado(ctx,recorte),bx=c=>({aoBaixar:baixar?.(c)});
  const cartoes=[
   cartaoNumero(r.pratica,{rotulo:'Aprovação 1ª prática',chave:'aprovacaoPratica',extra:[...comRede(r.pratica,'percentual'),...nDe(r.pratica)],
-   dica:juntar(r.pratica?.dica,mediana?.dica),...ida.pratica}),
-  cartaoNumero(r.teorica,{rotulo:'Aprovação 1ª teórica',chave:'aprovacaoTeorica',extra:[...comRede(r.teorica,'percentual'),...nDe(r.teorica)],...ida.teorica}),
+   dica:juntar(r.pratica?.dica,mediana?.dica),...ida.pratica,...bx('aprovacaoPratica')}),
+  cartaoNumero(r.teorica,{rotulo:'Aprovação 1ª teórica',chave:'aprovacaoTeorica',extra:[...comRede(r.teorica,'percentual'),...nDe(r.teorica)],...ida.teorica,...bx('aprovacaoTeorica')}),
   cartaoNumero(r.custoReprovacao,{rotulo:'Custo da reprovação',chave:'custoReprovacao',
-   extra:[...comRede(r.custoReprovacao,'aulas'),negrito(String(r.custoReprovacao?.n??0)),' ',(r.custoReprovacao?.n===1?'reprovação':'reprovações')],...ida.custo}),
+   extra:[...comRede(r.custoReprovacao,'aulas'),negrito(String(r.custoReprovacao?.n??0)),' ',(r.custoReprovacao?.n===1?'reprovação':'reprovações')],...ida.custo,...bx('custoReprovacao')}),
   cartaoNumero(r.satisfacao,{rotulo:'Satisfação líquida',chave:'satisfacaoLiquida',
-   extra:[...comRede(r.satisfacao,'pontos'),...(r.satisfacao?.taxaResposta!=null?['resposta ',negrito(textoNumero(r.satisfacao.taxaResposta,'percentual'))]:nDe(r.satisfacao))],...ida.satisfacao})];
+   extra:[...comRede(r.satisfacao,'pontos'),...(r.satisfacao?.taxaResposta!=null?['resposta ',negrito(textoNumero(r.satisfacao.taxaResposta,'percentual'))]:nDe(r.satisfacao))],...ida.satisfacao,...bx('satisfacaoLiquida')})];
  return secao(titulo,gradeNumeros(cartoes,{colunas:4}),{chave});
 }
 // {aoClicar, rotuloAcao} de cada cartão (vazio sem a ida no ctx).
@@ -47,10 +49,11 @@ function idasDoResultado(ctx,rc){
 // ---------------------------------------------------------------- placar das unidades (Master)
 // 15/12/2026 (pedido do João: o clique leva direto ao lugar): aoAbrirCelula(unidadeId, coluna), aoAbrirRede(coluna) e
 // acoes(linha) (os itens a mais do ⋯), como no placarOrdenado.
-export function placarDoResultado(placar,{aoAbrirUnidade,aoAbrirCelula,aoAbrirRede,acoes}={}){
+// 15/12/2026 (exportar os dados): aoBaixar() = o botão de baixar no cabeçalho (chave placarResultado, um botão só).
+export function placarDoResultado(placar,{aoAbrirUnidade,aoAbrirCelula,aoAbrirRede,acoes,aoBaixar}={}){
  if(!placar)return null;
  return secao('Aprovação por unidade',placarOrdenado(placar,{chave:'placarResultado',rotulo:'Resultado do aluno por unidade',aoAbrirUnidade,aoAbrirCelula,aoAbrirRede,acoes,posicao:true,
-  brutas:['aprovacaoPratica','aprovacaoTeorica'],padrao:'aprovacaoPratica'}),{chave:'placarResultado'});
+  brutas:['aprovacaoPratica','aprovacaoTeorica'],padrao:'aprovacaoPratica'}),{chave:'placarResultado',aoBaixar});
 }
 
 // ---------------------------------------------------------------- ranking dos instrutores
@@ -63,9 +66,13 @@ export function placarDoResultado(placar,{aoAbrirUnidade,aoAbrirCelula,aoAbrirRe
 // instrutor no período do painel (a satisfação, já nas Avaliações; o resto, no Desempenho: a ficha não tem as provas dos
 // alunos dele); "Ver agenda" abre a Consulta de agendas filtrada nele e na unidade dele. sec.ranking ganha
 // ordenarPor(chave) (a ordem da coluna, o melhor primeiro) e mostrar(chave) (Todas as unidades, a coluna e a rolagem).
-export function rankingDeInstrutores(ranking,{titulo='Instrutores por aprovação',comUnidade=false,unidades=[],unidadeId=null,carregar,ctx={},hoje,fimSemana,recorte={},aoAbrirUnidade}={}){
+// 15/12/2026 (exportar os dados): baixar(chave, extra) → aoBaixar (painel.js: baixadorDoPainel, grupo aprovacao) = o botão
+// de baixar no cabeçalho (chave rankingInstrutores). Com comUnidade (Master), vai a unidade escolhida no bloco na hora do
+// clique (Todas = sem unidade).
+export function rankingDeInstrutores(ranking,{titulo='Instrutores por aprovação',comUnidade=false,unidades=[],unidadeId=null,carregar,ctx={},hoje,fimSemana,recorte={},aoAbrirUnidade,baixar}={}){
  if(ranking==null)return null;
- const sec=secao(titulo,[],{chave:'rankingInstrutores'}),caixa=el('div',undefined,'ind-ranking');sec.append(caixa);
+ const aoBaixar=typeof baixar?.('rankingInstrutores')==='function'?()=>baixar('rankingInstrutores',comUnidade?()=>({unidadeId:escolhida||undefined}):undefined)():undefined;
+ const sec=secao(titulo,[],{chave:'rankingInstrutores',aoBaixar}),caixa=el('div',undefined,'ind-ranking');sec.append(caixa);
  let atual=ranking,escolhida=unidadeId,versao=0;
  async function trocar(id){
   if(!carregar)return;const v=++versao;escolhida=id||null;caixa.setAttribute('aria-busy','true');caixa.classList.add('ind-lendo');
