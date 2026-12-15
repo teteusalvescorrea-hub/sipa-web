@@ -264,10 +264,10 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         // 07/12/2026 (Adriano 6.1): "Habilitar agendamento" no ⋯ só em Pendente ou Pedido; em Não elegível, desabilitado com o que falta.
         const habilitar=podeHabilitarAgendamento(a)?[naoElegivel(a)?['Habilitar agendamento',false,undefined,faltaParaHabilitar(a)]:['Habilitar agendamento',()=>habilitarAgendamento(a)]]:[];
         const menu=menuAcoes(a.nome,[['Visualizar',()=>abrirFicha(a.id),'olho'],['Editar',podeEditar&&(()=>abrirFicha(a.id,'cadastro',{editar:true})),'lapis'],['Enviar mensagem',podeEnviarMensagem()&&(()=>pedirMensagem(a))],...habilitar]);menu.gatilho.dataset.opAlunoAcoes=a.id;acoes.append(menu.caixa);
-        // 06/12/2026 a 07/12/2026 (Adriano 6.1, 7.2 e 7.6): o status do agendamento, as pendências (agora abrem com clique,
-        // toque ou teclado), o selo da LADV e o "Sem modalidade" (contrato sem modalidade de ingresso) seguem na lista,
-        // na coluna Agendamento.
-        const sit=situacaoLib(a),extras=[seloDaLadv(a)];
+        // 06/12/2026 a 07/12/2026 (Adriano 6.1 e 7.2): o status do agendamento, as pendências (agora abrem com clique,
+        // toque ou teclado) e o "Sem modalidade" (contrato sem modalidade de ingresso) seguem na lista, na coluna Agendamento.
+        // 15/12/2026 (Matheus): o selo da LADV saiu da lista (fica só liberado ou não); continua na ficha do aluno.
+        const sit=situacaoLib(a),extras=[];
         if(a.contrato&&!a.contrato.tipoCnh){const m=selo('Sem modalidade','pendente');m.title=ROTULO_MODALIDADE+' não informada.';m.dataset.opSemModalidade='';extras.push(m);}
         const cats=categoriasDoAluno(a);
         return {id:a.id,celulas:[celulaAluno(a,{termo,abrir:()=>abrirFicha(a.id)}),celulaCategoria(textoCategorias(a),nomesDasCategorias(cats)),celulaUnidades(nomeUnidade(principal(a)),carro(a)?nomeUnidade(carro(a)):''),celulaEtapa(a,etapaDaBusca(a)),
