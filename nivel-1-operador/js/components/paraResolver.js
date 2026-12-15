@@ -50,15 +50,23 @@ const comFicha=(ctx,itens,antes)=>podeAbrirFicha(ctx)&&itens.some(i=>i?.alunoId)
 export function montarParaResolver(host,ctx={}){
  return C.montarPainelIndicadores(host,{chave:'recepcao',rotulo:'Para resolver',
   carregar:async()=>(await ctx.servico?.indicadoresRecepcao?.())??null,
-  desenhar:d=>{const grade=C.gradeListas(LISTAS_RECEPCAO.map(def=>lista(d?.[def.chave],def,ctx)),{auto:true});
+  desenhar:d=>{const grade=C.gradeListas(LISTAS_RECEPCAO.map(def=>lista(d?.[def.chave],def,ctx)));
    return [minhaConversao(d?.minhaConversao),grade||C.estadoVazio('Sem listas para este acesso.')];}});
 }
 
-// 14/12/2026 (indicadores de negócio): o próprio número da pessoa (sem colegas, sem a taxa da unidade). null: sem o cartão.
+// 14/12/2026 (indicadores de negócio): os números da própria pessoa em 30 dias (sem colegas, sem a taxa da unidade). null:
+// sem a linha. 14/12/2026 (João, "não está simétrico"): 4 cartões na mesma grade de 4 colunas das listas de baixo (4, 2
+// e 1 coluna nas mesmas larguras), em vez de 1 cartão sozinho no canto.
 function minhaConversao(m){
  if(!m?.conversao)return null;
- const extra=m.atendidos?[C.negrito(String(m.convertidos??0)),' de ',C.negrito(String(m.atendidos)),' · ',C.plural(m.aulasVendidas??0,'aula vendida','aulas vendidas')]:'Nenhum pedido atendido';
- return C.secao('',C.gradeNumeros([C.cartaoNumero(m.conversao,{rotulo:'Minha conversão · 30 dias',chave:'minhaConversao',extra})]),{chave:'minhaConversao',rotulo:'Minha conversão'});
+ const qtd=v=>({valor:v??0,formato:'numero'});
+ return C.secao('',C.gradeNumeros([
+  C.cartaoNumero(m.conversao,{rotulo:'Minha conversão · 30 dias',chave:'minhaConversao'}),
+  C.cartaoNumero(qtd(m.atendidos),{rotulo:'Pedidos atendidos',chave:'pedidosAtendidos',dica:'Pedidos de mais aulas que você atendeu nos últimos 30 dias.',
+   extra:m.atendidos?[C.negrito(String(m.convertidos??0)),' viraram compra']:'Nenhum pedido atendido'}),
+  C.cartaoNumero(qtd(m.aulasVendidas),{rotulo:'Aulas vendidas',chave:'aulasVendidas',dica:'Aulas compradas depois do seu atendimento, nos últimos 30 dias.'}),
+  C.cartaoNumero({valor:m.medianaHorasUteisRetorno??null,formato:'numero'},{rotulo:'Tempo de retorno',chave:'tempoRetorno',unidade:m.medianaHorasUteisRetorno==null?'':' h',
+   dica:'Mediana de horas úteis do pedido ao seu atendimento. Quanto menor, melhor.'})],{colunas:4}),{chave:'minhaConversao',rotulo:'Minha conversão'});
 }
 
 // O menu da Recepção (no laboratório e nos testes sem menu, vale tudo).

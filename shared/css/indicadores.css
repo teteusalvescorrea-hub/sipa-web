@@ -68,7 +68,7 @@ html[data-theme=dark] .ind{
 html[data-theme=dark] .ind .ind-filtros select.ind-sel.ind-sel{color:var(--ind-text);background-color:var(--ind-card);border-color:var(--ind-line);color-scheme:dark}
 
 /* ---------- seções e caixa ---------- */
-.ind-secao + .ind-secao{margin-top:24px}
+.ind-secao + .ind-secao,.ind-secao + .ind-listas{margin-top:24px}
 .ind-secao-cab{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-bottom:10px}
 .ind-secao-titulo{font-size:16.5px;font-weight:650;line-height:1.25;color:var(--ind-text)}
 .ind-cartao{background:var(--ind-card);border:1px solid var(--ind-line);border-radius:8px;color:var(--ind-text);min-width:0}
@@ -226,7 +226,7 @@ html[data-theme=dark] .ind .ind-filtros select.ind-sel.ind-sel{color:var(--ind-t
   .ind-numeros,.ind-numeros-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container ind (max-width:640px){
-  .ind-secao + .ind-secao{margin-top:20px}
+  .ind-secao + .ind-secao,.ind-secao + .ind-listas{margin-top:20px}
   .ind-numeros,.ind-numeros-4,.ind-esqueleto{gap:10px}
   .ind-esqueleto{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ind-num{padding:13px 13px 12px}

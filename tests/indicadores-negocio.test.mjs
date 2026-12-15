@@ -102,8 +102,12 @@ test('Recepção: "Minha conversão" (só a dela), contratos vencendo na lista e
  await montarParaResolver(host,ctx);
  const minha=buscar(host,'[data-ind-numero="minhaConversao"]');
  assert.equal(buscar(minha,'.ind-num-rot').textContent,'Minha conversão · 30 dias');assert.equal(buscar(minha,'.ind-num-val').textContent,'50%');
- assert.match(buscar(minha,'.ind-num-extra').textContent,/6 de 12 · 72 aulas vendidas/);
- assert.equal(todos(host,'.ind-num').length,1);assert.doesNotMatch(host.textContent,/R\$|Fernanda|Renata|Rodrigo|Pos\./);
+ // 4 cartões na grade de 4 colunas, como as listas de baixo.
+ assert.ok(buscar(host,'.ind-numeros').classList.contains('ind-numeros-4'));assert.ok(!buscar(host,'.ind-listas').classList.contains('ind-listas-auto'));
+ assert.deepEqual(todos(host,'.ind-num').map(n=>n.dataset.indNumero),['minhaConversao','pedidosAtendidos','aulasVendidas','tempoRetorno']);
+ const ped=buscar(host,'[data-ind-numero="pedidosAtendidos"]');assert.equal(buscar(ped,'.ind-num-val').textContent,'12');assert.match(buscar(ped,'.ind-num-extra').textContent,/6 viraram compra/);
+ assert.equal(buscar(buscar(host,'[data-ind-numero="aulasVendidas"]'),'.ind-num-val').textContent,'72');
+ assert.match(buscar(buscar(host,'[data-ind-numero="tempoRetorno"]'),'.ind-num-val').textContent,/^2 ?h$/);assert.doesNotMatch(host.textContent,/R\$|Fernanda|Renata|Rodrigo|Pos\./);
  const contratos=buscar(host,'[data-ind-lista="contratosVencendo"]');
  assert.equal(buscar(contratos,'.ind-lista-titulo').textContent,'Contratos vencendo com saldo');assert.ok(todos(contratos,'.ind-item').length<=3);
  buscar(contratos,'.ind-item-abrir').click();assert.deepEqual(idas.at(-1).slice(0,2),['ficha','a-bruno']);

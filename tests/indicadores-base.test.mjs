@@ -215,7 +215,7 @@ test('telas (stub da base): cada perfil desenha com o serviço e os componentes 
  const m=document.createElement('div');await (await import('../nivel-3-master/js/indicadoresMaster.js')).montarIndicadoresMaster(m,{servico:L.indicadoresLocal(master)});
  assert.equal(todos(m,'.ind-num').length,4);
  const r=document.createElement('div');await (await import('../nivel-1-operador/js/components/paraResolver.js')).montarParaResolver(r,{servico:L.indicadoresLocal(recepcao)});
- assert.equal(todos(r,'.ind-lista').length,8);assert.equal(todos(r,'.ind-num').length,1);assert.equal(todos(r,'[data-ind-periodo]').length,0);
+ assert.equal(todos(r,'.ind-lista').length,8);assert.equal(todos(r,'.ind-num').length,4);assert.equal(todos(r,'[data-ind-periodo]').length,0);
  const i=document.createElement('section'),estado={aulas:[]};
  const controle=await (await import('../instrutor/js/indicadoresInstrutor.js')).montarIndicadoresInstrutor(i,{servico:{indicadores:async()=>L.indicadoresInstrutorLocal()},estado:()=>estado});
  // 06/12/2026 (indicadores): "Minha satisfação" vem sem valor nos dados locais e não aparece.
