@@ -42,7 +42,7 @@ import {montarAtestadosAluno,garantirCssAtestados} from './atestadosAluno.js';
 // 07/12/2026 (plano item 7): a visão "Pendências" das Liberações.
 import {montarPendenciasAlunos} from './pendenciasAlunos.js';
 // 14/12/2026 (rodada da agIA, 2.1): a busca de alunos nova (prévia previa-busca-alunos).
-import {STATUS_DO_ALUNO,SITUACOES_DOS_EXAMES,SITUACOES_DAS_AULAS,SITUACOES_DO_AGENDAMENTO,HABILITACAO_PARA_AGENDAR,ETAPAS_DA_BUSCA,MENSAGEM_BUSCA_CURTA,buscaCurta,filtrarAlunos,ordenarAlunos as ordenarPelaColuna,filtrosAtivos,contarMaisFiltros,textoMaisFiltros,statusDoAluno,ordemDaEtapa,ordemDaHabilitacao,nomesDasCategorias} from '../buscaAlunos.js';
+import {STATUS_DO_ALUNO,SITUACOES_DOS_EXAMES,SITUACOES_DAS_AULAS,SITUACOES_DO_AGENDAMENTO,HABILITACAO_PARA_AGENDAR,ETAPAS_DA_BUSCA,MENSAGEM_BUSCA_CURTA,buscaCurta,filtrarAlunos,ordenarAlunos as ordenarPelaColuna,filtrosAtivos,contarMaisFiltros,textoMaisFiltros,statusDoAluno,ordemDaEtapa,ordemDaHabilitacao,nomesDasCategorias,FILTRO_DO_EVENTO,valorDoEvento} from '../buscaAlunos.js';
 import {tabelaDaBusca,celulaAluno,celulaCategoria,celulaUnidades,celulaEtapa,celulaAgendamento,listaVazia,tabelaCarregando,etiquetasDosFiltros} from './buscaAlunosLista.js';
 
 const nomeUnidade=u=>nomeUnidadeInstitucional(unidade(u));
@@ -205,17 +205,40 @@ export async function montarUnidade(raiz,template,servico,{sair,avisoInicial=''}
         // Dropdown aplica ao escolher (sem lupa); a lupa fica só na busca.
         if(k==='busca')linha.append(filtros[k],lupa);else{linha.append(filtros[k]);filtros[k].addEventListener('change',pesquisar);}grupo.append(label,linha);(NA_LINHA.includes(k)?barra:painelMais).append(grupo);
     }
+    // 15/12/2026 (pedido da sessão de indicadores): filtros sem campo na tela, que só chegam pelo evento sipa-alunos-filtrar
+    // (o clique num painel de indicadores): contrato, período do cadastro e o rótulo do painel. Viram etiquetas removíveis.
+    const EXTRAS=[['contrato','Contrato'],['cadastradoDe','Cadastrado desde'],['cadastradoAte','Cadastrado até'],['painel','Indicador']];
+    for(const [k] of EXTRAS){filtros[k]=entrada('hidden');filtros[k].dataset.opFiltro=k;filtros[k].addEventListener('change',pesquisar);}
+    const rotulosEtiquetas=[...rotulosFiltro,...EXTRAS],SEM_CAMPO_NO_PAINEL=[...NA_LINHA,...EXTRAS.map(([k])=>k)];
     const limparFiltros=()=>{Object.values(filtros).forEach(c=>c.value='');filtrosAplicados=filtrosVazios();pagina=1;listar();};
     const limparBusca=botao('Limpar filtros',limparFiltros,'op-button op-button-outline');limparBusca.dataset.opLimparBusca='';const acoesBusca=el('div',undefined,'op-aluno-filter-actions');acoesBusca.append(limparBusca);barra.append(acoesBusca,maisFiltros,ativos);
     // A máscara de CPF saiu da busca (a prévia): o mesmo campo recebe telefone e e-mail, e a busca ignora a pontuação.
     filtros.busca.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();pesquisar();}});
     // Etiquetas dos filtros aplicados (a busca curta não conta) e o "Mais filtros · N ativo(s)".
-    const textoDoFiltro=(k,v)=>filtros[k].selectedOptions?.[0]?.textContent||v;
+    const textoDoFiltro=(k,v)=>k==='cadastradoDe'||k==='cadastradoAte'?formatarData(v):filtros[k].selectedOptions?.[0]?.textContent||v;
     function etiquetas(){
         const f=filtrosAplicados;
-        etiquetasDosFiltros(ativos,filtrosAtivos(f,rotulosFiltro,textoDoFiltro),{focoFinal:resumoMais,aoRemover:(k,focar)=>{filtros[k].value='';filtros[k].dispatchEvent(new Event('change'));if(k==='busca')pesquisar();focar();}});
-        resumoMais.textContent=textoMaisFiltros(contarMaisFiltros(f,NA_LINHA));
+        // A etiqueta do painel (Indicador) tira o filtro inteiro que veio do clique.
+        etiquetasDosFiltros(ativos,filtrosAtivos(f,rotulosEtiquetas,textoDoFiltro),{focoFinal:resumoMais,aoRemover:(k,focar)=>{if(k==='painel'){limparFiltros();focar();return;}filtros[k].value='';filtros[k].dispatchEvent(new Event('change'));if(k==='busca')pesquisar();focar();}});
+        resumoMais.textContent=textoMaisFiltros(contarMaisFiltros(f,SEM_CAMPO_NO_PAINEL));
     }
+    // 15/12/2026 (pedido da sessão de indicadores): o clique num painel abre Alunos e dispara no raiz
+    // sipa-alunos-filtrar com {status, etapa, exames, psicologico, aulas, agendamento, liberacao, contrato, cadastradoDe,
+    // cadastradoAte, unidadeId, rotulo}. Limpa os filtros, aplica os que a tela tem (valor fora das opções e chave
+    // desconhecida ficam de fora) e lista.
+    const chaveDaUnidade=id=>{const s=String(id??'').trim();if(!s)return '';if([...filtros.principal.options].some(o=>o.value===s))return s;
+        for(const a of dados.alunos||[])for(const u of a.api?.unidades||[])if(String(u?.id??'')===s)return unidade(u.nome)||'';return unidade(s)||'';};
+    function aplicarFiltroDoEvento(detalhe){
+        if(!detalhe||typeof detalhe!=='object')return;
+        Object.values(filtros).forEach(c=>c.value='');
+        for(const [chave,campo] of Object.entries(FILTRO_DO_EVENTO)){
+            const c=filtros[campo];if(!c||!Object.hasOwn(detalhe,chave))continue;
+            const v=campo==='principal'?chaveDaUnidade(detalhe[chave]):valorDoEvento(campo,detalhe[chave]);if(!v)continue;
+            if(c.tagName==='SELECT'){if([...c.options].some(o=>o.value===v))c.value=v;}else c.value=v;
+        }
+        filtrosAplicados=Object.fromEntries(Object.entries(filtros).map(([k,c])=>[k,c.value]));pagina=1;listar();
+    }
+    raiz.addEventListener('sipa-alunos-filtrar',e=>aplicarFiltroDoEvento(e.detail));
     const lista=el('div'),paginacao=el('nav',undefined,'op-local-pagination');paginacao.setAttribute('aria-label','Páginas de alunos');const quantidade=el('p',undefined,'op-help');quantidade.dataset.opContagem='';quantidade.setAttribute('role','status');lista.id='op-busca-lista';
     const cardAlunos=card('Alunos autorizados',barra,quantidade,lista,paginacao);painel('alunos').replaceChildren(cardAlunos);
     const ordemAlunos=estadoOrdenacao();

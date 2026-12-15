@@ -114,10 +114,25 @@ export function resumoDoAgendamento(a){
 // Todos os filtros da busca juntos (busca, categoria, unidades, situações, modalidade e LADV). ctx traz o que depende da
 // tela: etapa(a), categorias(a), principal(a) e carro(a).
 export const bateCategoria=(categorias,filtro)=>!filtro||[...String(filtro)].every(c=>(categorias||[]).includes(c));
+// 15/12/2026 (pedido da sessão de indicadores): filtros que só chegam pelo evento sipa-alunos-filtrar (clique num painel),
+// sem campo na tela. Contrato pelos dias até vencer que a API calcula (diasParaVencer); cadastro pela data de criação do aluno.
+export const SITUACOES_DO_CONTRATO=Object.freeze(['Vencendo em 60 dias','Vencido']);
+export function bateContrato(a,filtro){
+    if(!filtro)return true;
+    const d=a?.contrato?.diasParaVencer;if(typeof d!=='number'||!Number.isFinite(d))return false;
+    return filtro==='Vencendo em 60 dias'?d>=0&&d<=60:filtro==='Vencido'?d<0:false;
+}
+export const DATA_ISO=/^\d{4}-\d{2}-\d{2}$/;
+export function bateCadastro(a,de,ate){
+    if(!de&&!ate)return true;
+    const c=String(a?.criadoEm||'').slice(0,10);if(!DATA_ISO.test(c))return false;
+    return (!de||c>=de)&&(!ate||c<=ate);
+}
 export function bateFiltros(a,f,ctx){
     return bateBusca(a,f.busca)&&bateCategoria(ctx.categorias(a),f.categoria)
         &&(!f.principal||ctx.principal(a)===f.principal)&&(!f.carro||ctx.carro(a)===f.carro)
-        &&bateSituacoes(a,f,ctx.etapa(a))&&daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||'');
+        &&bateSituacoes(a,f,ctx.etapa(a))&&daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||'')
+        &&bateContrato(a,f.contrato)&&bateCadastro(a,f.cadastradoDe,f.cadastradoAte);
 }
 export const filtrarAlunos=(alunos,f,ctx)=>(alunos||[]).filter(a=>bateFiltros(a,f,ctx));
 // Ordena pela coluna escolhida (o estado da ordenacaoTabela): número compara como número; texto em pt-BR.
@@ -129,6 +144,17 @@ export function ordenarAlunos(alunos,estado,chaves){
 export function filtrosAtivos(f,rotulos,texto=(k,v)=>v){
     return rotulos.filter(([k])=>f[k]&&!(k==='busca'&&(buscaCurta(f.busca)||!String(f.busca).trim())))
         .map(([chave,rotulo])=>({chave,rotulo,valor:chave==='busca'?String(f.busca).trim():texto(chave,f[chave])}));
+}
+// 15/12/2026: as chaves do evento sipa-alunos-filtrar e o campo da busca de cada uma (chave desconhecida é ignorada).
+export const FILTRO_DO_EVENTO=Object.freeze({status:'status',etapa:'situacao',exames:'exames',psicologico:'psicologica',aulas:'aulas',agendamento:'agendamento',
+    liberacao:'habilitacao',contrato:'contrato',cadastradoDe:'cadastradoDe',cadastradoAte:'cadastradoAte',unidadeId:'principal',rotulo:'painel'});
+// Valida um valor do evento para um filtro sem campo visível (contrato, datas do cadastro e o rótulo do painel).
+export function valorDoEvento(campo,v){
+    const s=String(v??'').trim();if(!s)return '';
+    if(campo==='contrato')return SITUACOES_DO_CONTRATO.includes(s)?s:'';
+    if(campo==='cadastradoDe'||campo==='cadastradoAte')return DATA_ISO.test(s)?s:'';
+    if(campo==='painel')return s.slice(0,80);
+    return s;
 }
 export const contarMaisFiltros=(f,naLinha)=>Object.keys(f).filter(k=>!naLinha.includes(k)&&f[k]).length;
 export const textoMaisFiltros=n=>'Mais filtros'+(n?' · '+n+' ativo(s)':'');
