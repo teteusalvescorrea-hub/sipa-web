@@ -2948,7 +2948,6 @@ html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .local-lesson-falta-i
 
 /* Lista das próximas aulas recolhida na entrada (a próxima aula e os compromissos já estão no topo). */
 [data-sipa-aluno] .lessons-main .aulas-recolhida{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin-top:2px}
-[data-sipa-aluno] .lessons-main .aulas-recolhida p{flex:1 1 300px;min-width:0;margin:0;font-size:14px;line-height:1.5}
 [data-sipa-aluno] .lessons-main :is(.aulas-recolhida,.aulas-recolher) button{min-height:40px;margin:0;padding:0 18px;border:1px solid #1769aa;border-radius:8px;background:#fff;color:#1769aa;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 [data-sipa-aluno] .lessons-main .aulas-recolhida button{background:#1769aa;color:#fff}
 [data-sipa-aluno] .lessons-main .aulas-recolhida button:hover{background:#12578f}
@@ -3062,3 +3061,13 @@ html[data-theme=dark] .aulas-tipos-ajuda>summary{color:#82c4fa}
 html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-aviso{background:#1d3044;border-color:#3a526b}
 html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-aviso[data-tom=erro]{background:#3a2326;border-color:#7a3a36}
 html[data-theme=dark] [data-sipa-aluno] .lessons-main .aula-destacada{outline-color:#82c4fa}
+/* 14/12/2026 (rodada da agIA, seção 8, premissa 8 da prévia): as reposições geradas no cartão do atestado. */
+.medical-request-reposicoes{display:grid;gap:6px;margin:10px 0 4px;padding:10px 12px;border:1px solid #d9e5ef;border-radius:8px;background:#f7fafd;min-width:0}
+.medical-request-reposicoes-titulo{font-size:12.5px;font-weight:700;color:#12578f}
+.medical-request-reposicoes ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.medical-request-reposicoes li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13px;min-width:0}
+.medical-request-reposicoes li .tipo-aula{margin:0}
+.medical-request-reposicao-situacao{font-weight:600}
+[data-sipa-aluno] .lessons-main .medical-request-reposicoes .medical-request-reposicoes-dica{margin:0;font-size:12.5px;line-height:1.45}
+html[data-theme=dark] .medical-request-reposicoes{background:#13263a;border-color:#2b4157}
+html[data-theme=dark] .medical-request-reposicoes-titulo{color:#8cc4ef}

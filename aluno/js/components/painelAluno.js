@@ -364,7 +364,6 @@ export function situacaoDaAulaDoAluno(aula,agora=Date.now()){
 const VAZIO_DA_ABA=Object.freeze({realizadas:'Nenhuma presença ou falta registrada até o momento.',canceladas:'Nenhuma aula cancelada'});
 async function listarAulasAlunoLocal(servico,dados){
     const agora=Date.now();
-    const futuras=dados.aulas.filter(a=>a.status===1&&Date.parse(a.inicio)>agora).sort((a,b)=>Date.parse(a.inicio)-Date.parse(b.inicio));
     const {confirmadas,passadas,realizadas,canceladas,atestados:comAtestado}=separarAulasDoAluno(dados.aulas,agora);
     // 17/11/2026 (pedido do usuário): as aulas realizadas ainda sem avaliação ganham "Avaliar minha aula" no cartão.
     let pendentesAvaliacao=new Map(),avaliacao=null;
@@ -378,7 +377,9 @@ async function listarAulasAlunoLocal(servico,dados){
     const principal=document.getElementById('lessons-list').closest('section')||document.getElementById('lessons-list').parentElement;
     const anterior=document.getElementById('past-lessons-list').closest('section')||document.getElementById('past-lessons-list').parentElement;
     document.getElementById('student-medical-requests')?.remove();
-    const atestados=montarAtestadosAluno(servico,dados);principal.after(atestados.painel);
+    // A aula aberta na lista (Próximos compromissos e o "Ver aula" das reposições do atestado), em destaque por um instante.
+    const destacar=card=>{if(!card)return;card.classList.add('aula-destacada');card.scrollIntoView?.({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});card.focus?.({preventScroll:true});setTimeout(()=>card.classList.remove('aula-destacada'),2600);};
+    const atestados=montarAtestadosAluno(servico,dados,{irAula:id=>destacar(controle?.mostrarAula(id)),situacao:aula=>situacaoDaAulaDoAluno(aula,agora)});principal.after(atestados.painel);
     const abaFila=()=>tabs.querySelector('[data-vista=interesses]');
     document.getElementById('student-interests')?.remove();const interesses=servico.capacidades?.interesse?montarInteressesAluno(servico,n=>{const b=abaFila();if(b)b.textContent='Fila de espera ('+n+')';}):null;if(interesses)principal.after(interesses.painel);
     // 16/11/2026 (pedido do usuário): os avisos e as ofertas de horário (antes na página Mensagens) numa aba daqui, como
@@ -397,8 +398,9 @@ async function listarAulasAlunoLocal(servico,dados){
     const reposicoes=dados.aluno?.reposicoes||[],comTipo=new Map();
     for(const a of dados.aulas){const r=reposicaoDaAula(a,reposicoes,dados.aulas);if(r)comTipo.set(a.id,r);}
     const aulaComTipo=aula=>comTipo.get(aula.id)||aula,tipoDe=aula=>tipoDaAula(aulaComTipo(aula))?.id||0;
-    // Período do histórico: 90 dias; com "Ver aulas anteriores", desde a data da última janela lida.
-    const periodo=()=>dados.historicoEstendido&&dados.historicoDesde?'desde '+formatarData(dados.historicoDesde):'nos últimos 90 dias';
+    // Período do histórico (só com a API, que lê por janelas; no laboratório, todas as aulas vêm): 90 dias; com "Ver aulas
+    // anteriores" ou com o histórico todo lido, desde a data da última janela (ou da primeira contratação).
+    const periodo=()=>!dados.historicoDesde?'':dados.historicoEstendido||dados.historicoCompleto?'desde '+formatarData(dados.historicoDesde):'nos últimos 90 dias';
     let controle=null;
     for(const [valor,nome] of [['confirmadas','Próximas aulas'],['realizadas','Aulas realizadas e faltas'],['canceladas','Aulas canceladas'],...(interesses?[['interesses','Fila de espera']]:[]),...(avisos?[['avisos','Avisos e ofertas']]:[]),['atestados','Atestados médicos']]){
         const n={confirmadas:confirmadas.length,realizadas:realizadas.length,canceladas:canceladas.length}[valor];
@@ -408,7 +410,7 @@ async function listarAulasAlunoLocal(servico,dados){
             if(grupos[valor]){
                 const grupo=grupos[valor],ids=new Set(grupo.map(a=>a.id));document.querySelectorAll('#past-lessons-list [data-aula-local]').forEach(n=>n.hidden=!ids.has(n.dataset.aulaLocal));
                 const h=anterior.querySelector('h2');if(h)h.textContent=nome;const legenda=anterior.querySelector('.lessons-card-header > div > span');if(legenda)legenda.textContent=({canceladas:'HISTÓRICO DE CANCELAMENTOS',realizadas:'PRESENÇAS E FALTAS'})[valor]||'REGISTROS PRESERVADOS';anterior.querySelector('.local-view-empty')?.remove();
-                if(!grupo.length){const p=document.createElement('p');p.className='local-view-empty';p.textContent=valor==='canceladas'?VAZIO_DA_ABA.canceladas+' '+periodo()+'.':VAZIO_DA_ABA[valor]||'Nenhuma aula nesta visualização.';(document.getElementById('past-lessons-list')||anterior).append(p);}
+                if(!grupo.length){const p=document.createElement('p');p.className='local-view-empty';p.textContent=valor==='canceladas'?VAZIO_DA_ABA.canceladas+(periodo()?' '+periodo():'')+'.':VAZIO_DA_ABA[valor]||'Nenhuma aula nesta visualização.';(document.getElementById('past-lessons-list')||anterior).append(p);}
             }
             // A lista e os filtros da aba (a lista das próximas abre ao clicar na aba).
             controle?.aplicar({abrir:valor==='confirmadas'});
@@ -519,21 +521,25 @@ async function listarAulasAlunoLocal(servico,dados){
             lista.append(cartaoDaAula(aula,mes));
         }
     }
-    const texto=(id,v)=>{const n=document.getElementById(id);if(n)n.textContent=v;};texto('total-lessons',String(futuras.length));texto('lessons-count',String(confirmadas.length));texto('past-lessons-count',String(passadas.length));texto('next-lesson-summary',futuras.length?dataHoraBrasilia(futuras[0].inicio):'Nenhuma aula agendada');
+    const texto=(id,v)=>{const n=document.getElementById(id);if(n)n.textContent=v;};texto('lessons-count',String(confirmadas.length));texto('past-lessons-count',String(passadas.length));
     if(vistaAnterior!=='confirmadas')tabs.querySelector('[data-vista='+vistaAnterior+']')?.click();
     controle=montarFiltrosAulas(principal,anterior,{confirmadas,...grupos},tabs,{tipoDe});
-    // "Ver aulas anteriores": mais 92 dias de histórico por vez (só com a API; no laboratório, tudo já vem).
+    // "Ver aulas anteriores": mais 92 dias de histórico por vez (só com a API; no laboratório, tudo já vem). Sem mais
+    // histórico (antes da primeira contratação ou janela vazia), só o "Mostrando desde", sem o botão.
     document.querySelectorAll('.aulas-anteriores').forEach(n=>n.remove());
-    if(servico.carregarAulasAnteriores){
-        const rodape=document.createElement('div');rodape.className='aulas-anteriores';const info=document.createElement('span');info.textContent='Mostrando '+(dados.historicoEstendido&&dados.historicoDesde?'desde '+formatarData(dados.historicoDesde):'os últimos 90 dias')+'.';info.setAttribute('aria-live','polite');
-        const mais=document.createElement('button');mais.type='button';mais.dataset.anteriores='';mais.textContent='Ver aulas anteriores';
-        mais.onclick=async()=>{if(mais.disabled)return;mais.disabled=true;info.textContent='Buscando aulas anteriores…';try{await listarAulasAlunoLocal(servico,await servico.carregarAulasAnteriores());document.querySelector('.aulas-anteriores button')?.focus?.();}catch(e){mais.disabled=false;info.textContent=e?.message||'Não foi possível buscar as aulas anteriores. Tente novamente.';}};
-        rodape.append(info,mais);anterior.append(rodape);
+    if(servico.carregarAulasAnteriores&&dados.historicoDesde){
+        const rodape=document.createElement('div');rodape.className='aulas-anteriores';const info=document.createElement('span');info.textContent='Mostrando '+(periodo()==='nos últimos 90 dias'?'os últimos 90 dias':periodo())+'.';info.setAttribute('aria-live','polite');
+        rodape.append(info);
+        if(!dados.historicoCompleto){
+            const mais=document.createElement('button');mais.type='button';mais.dataset.anteriores='';mais.textContent='Ver aulas anteriores';
+            mais.onclick=async()=>{if(mais.disabled)return;mais.disabled=true;info.textContent='Buscando aulas anteriores…';try{await listarAulasAlunoLocal(servico,await servico.carregarAulasAnteriores());(document.querySelector('.aulas-anteriores button')||document.querySelector('.aulas-anteriores span'))?.focus?.();}catch(e){mais.disabled=false;info.textContent=e?.message||'Não foi possível buscar as aulas anteriores. Tente novamente.';}};
+            rodape.append(mais);
+        }
+        anterior.append(rodape);
     }
     // A entrada: a próxima aula em destaque, com as mesmas peças do cartão da lista.
     const destaque=document.getElementById('proxima-aula');
     if(destaque){
-        const destacar=card=>{if(!card)return;card.classList.add('aula-destacada');card.scrollIntoView?.({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});card.focus?.({preventScroll:true});setTimeout(()=>card.classList.remove('aula-destacada'),2600);};
         const antesDaAula=()=>{const aviso=orientacoesComparecimento(true),bloco=document.createElement('details'),resumo=document.createElement('summary');resumo.textContent=aviso.firstElementChild.textContent;bloco.id='lesson-attendance';bloco.className='lesson-attendance lesson-attendance-recolhivel';bloco.append(resumo,...[...aviso.children].slice(1));bloco.open=!matchMedia('(max-width:767px)').matches;return bloco;};
         montarProximaAula(destaque,{proximas:confirmadas,agora,pecas:{
             selo:seloDe,situacao:aula=>situacaoDaAulaDoAluno(aula,agora),notaReposicao:notaReposicaoDe,nomeTipo:aula=>tipoDaAula(aulaComTipo(aula))?.nome||'',
@@ -543,8 +549,6 @@ async function listarAulasAlunoLocal(servico,dados){
         // A faixa da agIA com a busca da antecipação chega depois (não segura a tela).
         if(confirmadas.length&&servico.consultarAntecipacao)servico.consultarAntecipacao().then(r=>trocarFaixaDaAgia(destaque,r),()=>{});
     }
-    const campo=document.querySelector('.lessons-summary .summary-card:last-child > div');if(campo){campo.querySelector('span').textContent='LOCAL DA PRÓXIMA AULA';campo.querySelector('strong').textContent=futuras.length?nomeLocalDaReserva(futuras[0]):'Nenhuma aula agendada';}
-
 }
 
 async function iniciarReservaAlunoLocal(servico, inicial) {

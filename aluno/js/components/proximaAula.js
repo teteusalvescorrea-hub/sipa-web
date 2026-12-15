@@ -72,11 +72,11 @@ export function montarProximaAula(secao,{proximas=[],agora=Date.now(),pecas,ante
   secao.classList.add('proxima-aula-unica');delete secao.dataset.aulaDestaque;
   const vazio=el('div',undefined,'proxima-aula-principal proxima-aula-vazia');
   const agendar=el('a',undefined,'new-lesson-button');agendar.href='agendamento.html';agendar.append(el('span','+'),'Agendar nova aula');
-  vazio.append(el('span','Próxima aula','proxima-aula-rotulo'),el('h2','Nenhuma aula agendada','proxima-aula-quando'),el('p','Quando você agendar, sua próxima aula aparece aqui, com as ações e o local.'),agendar);
+  vazio.append(el('span','Próxima aula','proxima-aula-rotulo'),el('h2','Nenhuma aula agendada','proxima-aula-quando'),agendar);
   secao.replaceChildren(vazio);return vazio;
  }
  secao.dataset.aulaDestaque=aula.id;
- const p=partesBrasilia(aula.inicio),fim=partesBrasilia(aula.fim),aguardando=aula.status===3;
+ const p=partesBrasilia(aula.inicio),fim=partesBrasilia(aula.fim);
  const principal=el('div',undefined,'proxima-aula-principal');principal.dataset.aulaDestaque=aula.id;
  const topo=el('div',undefined,'proxima-aula-topo');topo.append(el('span','Próxima aula','proxima-aula-rotulo'),el('span',quandoRelativo(aula.inicio,agora),'proxima-aula-relativo'));
  const quando=el('h2',p?DIAS_LONGOS[p.dia]+', '+p.ddmmaaaa:'Data não informada','proxima-aula-quando');
@@ -84,7 +84,6 @@ export function montarProximaAula(secao,{proximas=[],agora=Date.now(),pecas,ante
  const selos=el('div',undefined,'proxima-aula-selos');selos.dataset.status=String(aula.status);
  const selo=pecas.selo(aula);if(selo)selos.append(selo);selos.append(el('strong',pecas.situacao(aula),'local-lesson-status'));
  principal.append(topo,quando,selos);
- if(aguardando)principal.append(el('p','A '+MARCA+' está aguardando o aceite do instrutor. Quando ele aceitar, a aula aparece aqui como Confirmada.'));
  const nota=pecas.notaReposicao(aula);if(nota)principal.append(nota);
  const campos=el('dl',undefined,'local-lesson-fields proxima-aula-campos');
  for(const [rotulo,valor] of pecas.campos(aula)){const c=el('div');c.append(el('dt',rotulo),el('dd',valor));campos.append(c);}

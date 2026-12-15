@@ -102,7 +102,7 @@ export function montarFiltrosAulas(principal,anterior,grupos,tabs,opcoes={}){
  for(const secao of [principal,anterior]){const nav=document.createElement('nav');nav.className='student-lesson-pagination';nav.setAttribute('aria-label','Paginação das aulas');nav.hidden=true;secao.append(nav);barras.set(secao,nav);}
  // Entrada: a lista das próximas recolhida, com "Ver lista completa"; aberta, "Recolher lista" no fim.
  const recolhida=el('div',undefined,'aulas-recolhida'),abrir=el('button','Ver lista completa');abrir.type='button';abrir.dataset.abrirLista='';abrir.setAttribute('aria-expanded','false');
- recolhida.append(el('p','A próxima aula e os próximos compromissos estão no topo. Na lista completa, você vê todas as aulas e filtra por tipo e categoria.'),abrir);recolhida.hidden=true;
+ recolhida.append(abrir);recolhida.hidden=true;
  const listaPrincipal=principal.querySelector('#lessons-list')||document.getElementById('lessons-list');listaPrincipal?.before(recolhida);
  const recolher=el('div',undefined,'aulas-recolher'),botaoRecolher=el('button','Recolher lista');botaoRecolher.type='button';botaoRecolher.dataset.recolherLista='';recolher.append(botaoRecolher);recolher.hidden=true;principal.append(recolher);
  abrir.onclick=()=>{abrirLista();principal.querySelector('h2')?.focus?.({preventScroll:true});};

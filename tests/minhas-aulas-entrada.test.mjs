@@ -13,7 +13,7 @@ const {MARCA}=await import('../shared/js/marca.js');
 const {quandoRelativo,resumoDasProximas,situacaoDaAntecipacao,partesBrasilia,ROTA_ANTECIPACAO}=await import('../aluno/js/components/proximaAula.js');
 const {selecionarPaginaAulas,tiposPresentes,categoriasPresentes,mesDaAula}=await import('../aluno/js/components/filtrosAulas.js');
 const {situacaoDaAulaDoAluno}=await import('../aluno/js/components/painelAluno.js');
-const {janelas,inicioDoHistorico}=await import('../aluno/js/services/alunoIntegrado.js');
+const {janelas,inicioDoHistorico,comecoDoHistorico,situacaoDoHistorico}=await import('../aluno/js/services/alunoIntegrado.js');
 const ler=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
 test('próxima aula: "Hoje", "Amanhã" e "Em N dias" pelo dia de Brasília; o total separa as que aguardam aceite',()=>{
@@ -87,11 +87,22 @@ test('"Ver aulas anteriores": cada clique soma 92 dias para trás, em janelas de
  for(const j of mais){assert.ok(dias(j.de,j.ate)<=92,j.de+' a '+j.ate);assert.deepEqual(j.status,[1,2,3,4,5,6,7]);}
  assert.equal(inicioDoHistorico('2026-12-14'),'2026-09-14');
  assert.equal(inicioDoHistorico('2026-12-14',2),'2026-03-14');
- // O serviço guarda as janelas a mais e diz até onde o histórico foi; a busca da antecipação é só leitura.
- const c=ler('aluno/js/services/alunoIntegrado.js');
- assert.match(c,/carregarAulasAnteriores:async\(\)=>\{anteriores\+\+;invalidar\(\);/);
- assert.match(c,/novo\.historicoDesde=inicioDoHistorico\(hojeBrasil\(\),anteriores\);novo\.historicoEstendido=anteriores>0;/);
- assert.match(c,/consultarAntecipacao:async\(\)=>\{try\{return await api\.Get\('alunos\/me\/antecipacao'\);\}/);
+ // O serviço com a API (janelas pedidas, cache e fim do histórico) está em minhas-aulas-historico.test.mjs.
+});
+
+test('"Ver aulas anteriores" tem fim: antes da primeira contratação ou, sem a data dela, na janela anterior vazia',()=>{
+ // O começo do histórico: o dia da primeira contratação; com aula lida antes dela, não vale.
+ assert.equal(comecoDoHistorico([{criadoEm:'2026-05-10T09:00:00'},{criadoEm:'2026-03-02T15:00:00'},{criadoEm:null}],[]),'2026-03-02');
+ assert.equal(comecoDoHistorico([],[]),null);
+ assert.equal(comecoDoHistorico([{criadoEm:'2026-03-02T15:00:00'}],[{dataHoraInicio:'2026-02-20T08:00:00'}]),null);
+ // Com a data: a tela mostra desde a contratação quando a janela já passou dela.
+ assert.deepEqual(situacaoDoHistorico({hoje:'2026-12-14',comeco:'2026-03-02'}),{historicoDesde:'2026-09-14',historicoEstendido:false,historicoCompleto:false});
+ assert.deepEqual(situacaoDoHistorico({hoje:'2026-12-14',anteriores:2,comeco:'2026-03-20'}),{historicoDesde:'2026-03-20',historicoEstendido:true,historicoCompleto:true});
+ assert.deepEqual(situacaoDoHistorico({hoje:'2026-12-14',comeco:'2026-10-01'}),{historicoDesde:'2026-10-01',historicoEstendido:false,historicoCompleto:true},'aluno novo: nada antes');
+ // Sem a data: acaba na primeira janela anterior vazia (a de sempre, vazia, não encerra).
+ assert.equal(situacaoDoHistorico({hoje:'2026-12-14',ultimaVazia:true}).historicoCompleto,false);
+ assert.deepEqual(situacaoDoHistorico({hoje:'2026-12-14',anteriores:1,ultimaVazia:true}),{historicoDesde:'2026-06-14',historicoEstendido:true,historicoCompleto:true});
+ assert.equal(situacaoDoHistorico({hoje:'2026-12-14',anteriores:1,ultimaVazia:false}).historicoCompleto,false);
 });
 
 test('Minhas aulas: a página troca o resumo pelo cartão da próxima aula; textos novos na voz da agIA, sem setor',()=>{
@@ -101,8 +112,18 @@ test('Minhas aulas: a página troca o resumo pelo cartão da próxima aula; text
  assert.match(html,/id="lessons-count"/);
  assert.match(html,/<link rel="modulepreload" href="\.\.\/js\/components\/proximaAula\.js">/);
  const semComentarios=p=>ler(p).replace(/^\s*\/\/.*$/gm,'');
+ // 14/12/2026 (revisão): o erro de carregamento (integrado.js) e o cartão do atestado entram; "equipe da autoescola"
+ // também é setor (seção 1.1: "fale com a sua unidade pelo chat").
+ for(const p of ['aluno/js/components/proximaAula.js','aluno/js/components/filtrosAulas.js','aluno/js/integrado.js','aluno/js/components/atestadosAluno.js'])
+  assert.doesNotMatch(semComentarios(p),/equipe da autoescola|Recepção|Gerência|Diretoria|AgIA/,p);
+ assert.match(ler('aluno/js/integrado.js'),/'Não foi possível falar com o servidor\. Tente novamente em instantes\.'/);
+ // Painéis enxutos: sem texto explicativo na entrada (a situação "aguardando aceite" já está no selo).
  for(const p of ['aluno/js/components/proximaAula.js','aluno/js/components/filtrosAulas.js'])
-  assert.doesNotMatch(semComentarios(p),/Recepção|Gerência|Diretoria|AgIA/,p);
+  assert.doesNotMatch(semComentarios(p),/Quando você agendar|está aguardando o aceite|estão no topo/,p);
+ // O resumo antigo saiu do HTML e o painel não escreve mais nele.
+ assert.doesNotMatch(semComentarios('aluno/js/components/painelAluno.js'),/total-lessons|next-lesson-summary|\.lessons-summary/);
+ // A faixa da agIA usa o consultarAntecipacao da página Antecipar aulas (adaptado); este serviço não tem o seu.
+ assert.doesNotMatch(semComentarios('aluno/js/services/alunoIntegrado.js'),/consultarAntecipacao/);
  const css=ler('aluno/css/minhas-aulas.css');
  for(const classe of ['.proxima-aula-principal','.proxima-aula-seguintes','.proxima-aula-agia','.aulas-filtros','.aulas-tipos-ajuda','.aulas-mes','.aulas-anteriores','.aulas-recolhida','.aula-selos'])
   assert.ok(css.includes(classe),classe);

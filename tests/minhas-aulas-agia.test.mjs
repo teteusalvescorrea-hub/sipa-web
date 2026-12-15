@@ -62,6 +62,7 @@ class El{
  addEventListener(){}
  removeEventListener(){}
  focus(){}
+ click(){this.onclick?.();}
  todos(){const r=[],ir=n=>{for(const c of n.children){r.push(c);ir(c);}};ir(this);return r;}
  querySelectorAll(sel){return this.todos().filter(seletor(sel));}
  querySelector(sel){return this.querySelectorAll(sel)[0]??null;}
@@ -224,8 +225,8 @@ test('Minhas aulas (entrada): abas com contagem, a lista das próximas recolhida
 
 test('Minhas aulas (histórico): por mês, a reserva que passou sem aceite é "Expirada sem aceite" e "Ver aulas anteriores"',async()=>{
  telaComDestaque();
- let pedidos=0;const dados=dadosEntrada();
- const servico=servicoEntrada({carregarAulasAnteriores:async()=>{pedidos++;return {...dados,historicoDesde:'2026-06-01',historicoEstendido:true};}});
+ let pedidos=0;const dados={...dadosEntrada(),historicoDesde:'2026-09-14'};
+ const servico=servicoEntrada({carregarAulasAnteriores:async()=>{pedidos++;return pedidos===1?{...dados,historicoDesde:'2026-06-01',historicoEstendido:true}:{...dados,historicoDesde:'2026-04-10',historicoEstendido:true,historicoCompleto:true};}});
  await apresentarAulas(servico,dados);
  assert.equal(cartao('x1').querySelector('.local-lesson-status').textContent,'Expirada sem aceite');
  assert.equal(cartao('p2').querySelector('.local-lesson-status').textContent,'Reservada · aguardando aceite','a que ainda vai acontecer continua aguardando aceite');
@@ -243,6 +244,11 @@ test('Minhas aulas (histórico): por mês, a reserva que passou sem aceite é "E
  await rodape.querySelector('button').onclick();
  assert.equal(pedidos,1);
  assert.equal(document.querySelector('.aulas-anteriores').querySelector('span').textContent,'Mostrando desde 01/06/2026.');
+ // Sem mais histórico (antes da primeira contratação): só o "Mostrando desde", sem o botão.
+ await document.querySelector('.aulas-anteriores').querySelector('button').onclick();
+ assert.equal(pedidos,2);
+ assert.equal(document.querySelector('.aulas-anteriores').querySelector('span').textContent,'Mostrando desde 10/04/2026.');
+ assert.equal(document.querySelector('.aulas-anteriores').querySelector('button'),null);
  // Sem o serviço (laboratório), nada de "Ver aulas anteriores".
  telaComDestaque();
  await apresentarAulas(servicoEntrada(),dadosEntrada());
@@ -258,4 +264,54 @@ test('Minhas aulas (entrada): sem aulas, o cartão vazio leva para Agendar aula;
  assert.equal(d.querySelector('.proxima-aula-agia'),null);
  assert.equal(document.querySelector('.aulas-recolhida').hidden,true,'sem aulas, a lista não fica recolhida');
  assert.equal(dentro('lessons-list','.sipa-local-empty')[0].textContent,'Você ainda não possui aulas futuras agendadas.');
+});
+
+// 14/12/2026 (revisão da seção 8): o período da aba Canceladas só com a API (que lê por janelas); no laboratório, todas
+// as aulas vêm e o texto não fala em 90 dias.
+test('Minhas aulas: "Aulas canceladas" vazia fala do período só com a API',async()=>{
+ const base=()=>({integrado:false,registros:[],aluno:{id:'aluno-1',reposicoes:[]},aulas:[aula('p1',futuro(2),1)]});
+ const vazio=()=>dentro('past-lessons-list','.local-view-empty')[0]?.textContent;
+ telaComDestaque();
+ await apresentarAulas(servicoEntrada(),base());
+ document.querySelector('[data-vista=canceladas]').onclick();
+ assert.equal(vazio(),'Nenhuma aula cancelada.');
+ telaComDestaque();
+ await apresentarAulas(servicoEntrada(),{...base(),historicoDesde:'2026-09-14'});
+ document.querySelector('[data-vista=canceladas]').onclick();
+ assert.equal(vazio(),'Nenhuma aula cancelada nos últimos 90 dias.');
+ telaComDestaque();
+ await apresentarAulas(servicoEntrada(),{...base(),historicoDesde:'2026-06-14',historicoEstendido:true});
+ document.querySelector('[data-vista=canceladas]').onclick();
+ assert.equal(vazio(),'Nenhuma aula cancelada desde 14/06/2026.');
+});
+
+// 14/12/2026 (revisão da seção 8, premissa 8 da prévia): "Reposições geradas" no cartão do atestado aprovado. A já
+// agendada abre a aula na lista ("Ver aula"); a que falta agendar leva à agenda. A reposição de outro atestado não entra.
+test('Minhas aulas: o atestado aprovado mostra as reposições geradas, com "Ver aula" e "Agendar aula"',async()=>{
+ const solicitacao={id:'s1',alunoId:'aluno-1',status:'aprovado',categoria:'B',criadaEm:'2026-11-20T10:00:00-03:00',
+  aulasDoAfastamento:[{id:'o2',inicio:'2026-11-21T10:00:00-03:00',fim:'2026-11-21T10:50:00-03:00',categoria:'B'}]};
+ const dados={integrado:false,registros:[],
+  aluno:{id:'aluno-1',reposicoes:[{id:'rp1',categoria:'B',aulaOrigemId:'o1',aulaReposicaoId:'rep1'},{id:'rp2',categoria:'Carro',aulaOrigemId:'o2',aulaReposicaoId:null},{id:'rp3',categoria:'B',aulaOrigemId:'outra',aulaReposicaoId:null}]},
+  aulas:[aula('o1','2026-11-20T10:00:00-03:00',2,{categoria:'B',alunoId:'aluno-1',solicitacaoMedica:solicitacao}),aula('rep1',futuro(3),1,{categoria:'B'}),aula('p1',futuro(2),1,{categoria:'B'})]};
+ telaComDestaque();
+ await apresentarAulas(servicoEntrada(),dados);
+ const card=document.querySelector('[data-medical-request-card=s1]');assert.ok(card,'cartão do atestado');
+ const bloco=card.querySelector('.medical-request-reposicoes');assert.ok(bloco,'bloco das reposições');
+ assert.equal(bloco.querySelector('.medical-request-reposicoes-titulo').textContent,'Reposições geradas (2)');
+ const itens=bloco.querySelectorAll('li');
+ assert.deepEqual(itens.map(li=>li.dataset.reposicao),['rp1','rp2']);
+ assert.deepEqual(itens.map(li=>li.querySelector('.tipo-aula').textContent),['REP','REP']);
+ assert.deepEqual(itens.map(li=>li.querySelector('.medical-request-reposicao-situacao').textContent),['Confirmada','A agendar']);
+ assert.equal(itens[1].querySelector('a').href,'agendamento.html');
+ assert.equal(bloco.querySelector('.medical-request-reposicoes-dica').textContent,'A próxima aula de carro que você agendar será a reposição.');
+ // "Ver aula": a aba Próximas aulas, com a lista aberta e a aula visível.
+ document.querySelector('[data-vista=atestados]').onclick();
+ itens[0].querySelector('button').onclick();
+ assert.equal(document.querySelector('[data-vista=confirmadas]').getAttribute('aria-pressed'),'true');
+ assert.equal(cartao('rep1').hidden,false);
+ assert.doesNotMatch(card.textContent,/Recepção|Gerência|Diretoria|equipe da autoescola/);
+ // Sem reposição ligada ao atestado, o bloco não aparece.
+ telaComDestaque();
+ await apresentarAulas(servicoEntrada(),{...dados,aluno:{id:'aluno-1',reposicoes:[]}});
+ assert.equal(document.querySelector('[data-medical-request-card=s1]').querySelector('.medical-request-reposicoes'),null);
 });

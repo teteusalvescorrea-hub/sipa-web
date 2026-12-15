@@ -42,7 +42,7 @@ async function iniciar(){
   document.addEventListener('sipa-pedir-liberacao',async e=>{try{await servico.solicitarLiberacao();apresentarProgresso(await servico.carregar());aviso('Pedido enviado. A '+MARCA+' avisa você quando o agendamento for liberado.');}catch(x){if(e.detail?.botao)e.detail.botao.disabled=false;aviso(x.message||'Não foi possível enviar o pedido.');}});}
  else if(pagina==='meu-perfil.html'){apresentarPerfil(dados);montarAlteracaoSenha(servico);}
  if(['dashboard.html','meu-progresso.html'].includes(pagina))aviso(Object.values(dados.resumo.categorias).some(c=>c.total===null)?'O saldo conjunto está disponível. A separação por categoria ainda não foi informada pelo serviço.':'');
- }catch(e){(pagina==='minhas-aulas.html'?erroComNovaTentativa:aviso)(e.status===0?'Não foi possível falar com o servidor. Tente novamente em instantes ou fale com a equipe da autoescola.':e.message||'Não foi possível carregar seus dados. Tente novamente.');}
+ }catch(e){(pagina==='minhas-aulas.html'?erroComNovaTentativa:aviso)(e.status===0?'Não foi possível falar com o servidor. Tente novamente em instantes.':e.message||'Não foi possível carregar seus dados. Tente novamente.');}
  // Depois de desenhar: junto com a leitura da página, as 3 consultas do contador disputavam as conexões com ela.
  acompanharNaoLidas(servico);
 }
