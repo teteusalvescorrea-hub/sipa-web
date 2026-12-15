@@ -1,6 +1,7 @@
 // Sua habilitação (Meu progresso): situação dos exames pela validade e das provas como etapas.
 // Vale nos dois modos: os dados vêm de adaptarAcompanhamento (API) ou de acompanhamentoDaConta (laboratório).
 import {MARCA} from '../../../shared/js/marca.js';
+import {fasesDaJornada,etapaDaJornada,diaDoInstante,ETAPAS_INFORMATIVAS} from '../../../shared/js/jornada.js';
 export const DIAS_AVISO_VALIDADE=30;
 const PRATICAS=Object.freeze({praticaCarro:'Prática · Carro B',praticaMoto:'Prática · Moto A',praticaOnibus:'Prática · Ônibus D'});
 const dia=d=>/^\d{4}-\d{2}-\d{2}/.test(String(d||''))?String(d).slice(0,10):'';
@@ -65,6 +66,57 @@ export function etapasHabilitacao(acompanhamento,hoje){
  const proxima=etapas.find(e=>e.estado!=='feito');if(proxima?.estado==='pendente')proxima.estado='atual';
  return etapas;
 }
+
+// 14/12/2026 (rodada da agIA, seções 3 e 3.1, prévia "Jornada do aluno" aprovada): "Sua jornada" lida da API
+// (acompanhamento.jornadas, uma por matrícula ativa). Só traduz o estado e o texto de cada etapa para o aluno; as regras
+// (o que está concluído, a etapa atual, o que falta para liberar) vêm prontas do JornadaHelper.
+// estado na tela do aluno: feito, atual, pendente, aguardando, falhou ou dispensada.
+const ESTADO_DO_ALUNO=Object.freeze({concluida:'feito',atual:'atual',pendente:'pendente',aguardando:'aguardando',alerta:'falhou',dispensada:'dispensada'});
+const diaDe=diaDoInstante;
+const frase=t=>{const s=String(t||'').trim();return !s||/[.!?]$/.test(s)?s:s+'.';};
+// A etapa da liberação para o aluno: o pedido dele e se ele já pode pedir vêm da matrícula (GET alunos/me).
+function liberacaoParaOAluno(e,l){
+ if(e.estado==='concluida')return {estado:'feito',selo:e.situacao||'Liberado',detalhe:diaDe(e.data)?'Em '+diaDe(e.data):''};
+ if(!l)return {estado:ESTADO_DO_ALUNO[e.tela],selo:e.situacao||'Pendente',detalhe:e.detalhe};
+ const espera=e.tela==='atual'?'atual':'pendente';
+ if(l.solicitadaEm)return {estado:espera,selo:'Pedido enviado',detalhe:diaDe(l.solicitadaEm)?'Em '+diaDe(l.solicitadaEm):''};
+ if(l.podeSolicitar)return {estado:espera,selo:'Disponível para pedir',detalhe:''};
+ return {estado:e.tela==='atual'?'atual':'aguardando',selo:e.tela==='atual'?'Você está aqui':'Aguardando',detalhe:'Você pode pedir depois da aprovação na prova teórica'};
+}
+function seloDoAluno(e){
+ if(e.tela==='concluida')return e.chave==='conclusao'&&e.situacao?e.situacao:'Concluída';
+ if(e.tela==='atual')return 'Você está aqui';
+ if(e.tela==='aguardando')return 'Aguardando';
+ if(e.tela==='alerta')return e.situacao||'Atenção';
+ if(e.tela==='dispensada')return e.situacao||'Não se aplica';
+ return 'Pendente';
+}
+export function fasesDoAluno(jornada){
+ return fasesDaJornada(jornada?.etapas).map(f=>({...f,etapas:f.etapas.map(e=>{
+  if(e.chave==='liberacao')return {chave:e.chave,titulo:e.titulo,informativa:e.informativa,...liberacaoParaOAluno(e,jornada?.liberacao)};
+  return {chave:e.chave,titulo:e.titulo,informativa:e.informativa,estado:ESTADO_DO_ALUNO[e.tela]||'pendente',selo:seloDoAluno(e),detalhe:e.tela==='dispensada'?'':e.detalhe};
+ })}));
+}
+// O quadro "Próximo passo". tom: ok (verde), espera (laranja), alerta (vermelho) ou vazio (azul). pedir = mostra o botão.
+export function proximoPassoDaJornada(jornada,{agendadas=0}={}){
+ const etapas=jornada?.etapas||[],l=jornada?.liberacao,lib=etapaDaJornada(etapas,'liberacao'),fim=etapaDaJornada(etapas,'conclusao');
+ const teorica=etapaDaJornada(etapas,'prova_teorica'),teoricaFeita=!teorica||['concluida','nao-se-aplica'].includes(teorica.estado);
+ if(fim?.estado==='concluida')return {tom:'ok',titulo:'Sua jornada está concluída.',texto:''};
+ if(lib?.estado==='concluida')return {tom:'ok',titulo:'Suas aulas práticas estão liberadas.',texto:agendadas?'Você tem '+agendadas+(agendadas===1?' aula agendada':' aulas agendadas')+'. Acompanhe em Minhas aulas.':'Escolha o dia e o horário em Agendar aula.'};
+ if(l?.solicitadaEm)return {tom:'espera',titulo:'Seu pedido de liberação está com a '+MARCA+'.',texto:[frase(lib?.detalhe),'A '+MARCA+' avisa quando o agendamento for liberado.'].filter(Boolean).join(' ')};
+ if(l?.podeSolicitar)return {tom:'',titulo:'Você já pode pedir a liberação das aulas práticas.',texto:lib?.detalhe?frase(lib.detalhe)+' A '+MARCA+' libera depois disso.':'',pedir:true};
+ const prox=etapas.find(e=>e.estado==='alerta'&&!ETAPAS_INFORMATIVAS.includes(e.chave))||etapas.find(e=>e.estado==='atual');
+ if(!prox)return null;
+ const depois='Depois da aprovação, você já pode pedir a liberação das aulas práticas.';
+ if(prox.chave==='prova_teorica')return prox.estado==='alerta'
+  ?{tom:'espera',titulo:'Próximo passo: nova prova teórica.',texto:'A '+MARCA+' avisa quando a nova prova for agendada. '+depois}
+  :{tom:'espera',titulo:'Próximo passo: prova teórica.',texto:[frase(prox.detalhe),depois].filter(Boolean).join(' ')};
+ if(prox.estado==='alerta')return {tom:'alerta',titulo:prox.titulo+': '+String(prox.situacao||'atenção').toLocaleLowerCase('pt-BR')+'.',texto:[frase(prox.detalhe),'Fale com a sua unidade pelo chat.'].filter(Boolean).join(' ')};
+ return {tom:'espera',titulo:'Próximo passo: '+prox.titulo.toLocaleLowerCase('pt-BR')+'.',texto:teoricaFeita?frase(prox.detalhe):'Depois da aprovação na prova teórica, você pode pedir a liberação das aulas práticas.'};
+}
+// O aviso da agIA no topo do Meu progresso: liberado e ainda sem aula agendada ou feita (some com a primeira aula).
+export const avisoDeLiberacao=(jornadas,{agendadas=0,realizadas=0}={})=>agendadas||realizadas?null:(jornadas||[]).map(j=>j.liberacao).find(l=>l?.liberadoEm)||null;
+export const jornadaDispensada=j=>['exames','psicologica'].every(c=>etapaDaJornada(j?.etapas,c)?.estado==='nao-se-aplica');
 
 // 04/12/2026 (tarefa 13): no Meu progresso, o "Agendamento da prova" mostra só as provas de hoje em diante (hoje =
 // hojeBrasil(), fuso America/Sao_Paulo), da mais próxima à mais distante; com mais de uma, a primeira vem com proxima.

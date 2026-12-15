@@ -4,7 +4,11 @@
 // 25/11/2026: o toxicológico não trava (pode ser feito por último); por isso não entra na lista dos exames exigidos.
 // 07/12/2026 (rodada da agIA, B1, #11 e #12): "Exames médicos" (oftalmológico e médico) e "Avaliação psicológica" em
 // etapas separadas. A validação do cadastro vale pelos dois nomes: o novo (D1) e o antigo, até a API trocar.
+// 14/12/2026 (rodada da agIA, jornada): com a jornada da API (acompanhamento.jornadas), a linha do tempo sai das etapas
+// dela (estado, situação e detalhe prontos), sem comparar o texto das pendências. A lista por nome (etapasDoBloqueio)
+// fica só para a API sem as Jornadas.
 import {MARCA} from '../../../shared/js/marca.js';
+import {etapasNaTela,diaDoInstante,ETAPAS_INFORMATIVAS} from '../../../shared/js/jornada.js';
 const EXAMES=[['Exame oftalmológico','Oftalmológico'],['Exame médico','Médico']],PSICOLOGICA='Avaliação psicológica';
 const VALIDACAO=['Validação do cadastro','Validação do cadastro pela recepção'],TEORICA='Prova teórica aprovada',LADV='LADV',LIBERACAO='Liberação para agendamento';
 const CONHECIDAS=new Set([...VALIDACAO,PSICOLOGICA,TEORICA,LADV,LIBERACAO,'Exame toxicológico',...EXAMES.map(([n])=>n)]);
@@ -25,6 +29,9 @@ const ESTILO=`
 .booking-marca{position:relative;z-index:1;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid #c9d6e3;background:#fff;color:#8a99a9;font-size:13px;font-weight:800}
 .booking-etapa.feito .booking-marca{border-color:#1f7a45;background:#1f7a45;color:#fff}
 .booking-etapa.atual .booking-marca{border-color:#1769ab;background:#e8f2fc;color:#1769ab;box-shadow:0 0 0 4px #1769ab22}
+.booking-etapa.falhou .booking-marca{border-color:#b42318;background:#b42318;color:#fff}
+.booking-etapa.falhou .booking-etapa-texto span{color:#b42318}
+.booking-etapa.dispensada .booking-marca{border-style:dashed}
 .booking-etapa-texto{padding-top:3px;min-width:0}
 .booking-etapa-texto strong{display:block;font-size:14px;color:#10233f}
 .booking-etapa.pendente .booking-etapa-texto strong{color:#5a6b7f}
@@ -50,6 +57,8 @@ html[data-theme=dark] .booking-etapa::before{background:#30465b}
 html[data-theme=dark] .booking-etapa.feito::before{background:#2f7a52}
 html[data-theme=dark] .booking-etapa.atual .booking-marca{background:#183552;border-color:#5aa0e6;color:#9cc9f3}
 html[data-theme=dark] .booking-etapa.feito .booking-etapa-texto span{color:#8fdcb0}
+html[data-theme=dark] .booking-etapa.falhou .booking-marca{border-color:#ffb4ab;background:#ffb4ab;color:#3b0a05}
+html[data-theme=dark] .booking-etapa.falhou .booking-etapa-texto span{color:#ffb4ab}
 html[data-theme=dark] .booking-exames span{background:#1b3044;color:#a9b9ca}
 html[data-theme=dark] .booking-exames span.ok{background:#163b29;color:#8fdcb0}
 html[data-theme=dark] .booking-etapa-texto small.booking-exames-nota{color:#a9b9ca}
@@ -66,7 +75,7 @@ export function etapasDoBloqueio(pendencias=[],liberacao=null){
  const falta=new Set(pendencias);
  const examesFeitos=EXAMES.filter(([n])=>!falta.has(n)).length;
  const etapas=[
-  {chave:'cadastro',titulo:'Cadastro validado pela autoescola',feito:!VALIDACAO.some(v=>falta.has(v)),feitoTexto:'Cadastro conferido',faltaTexto:'A '+MARCA+' está aguardando a validação do seu cadastro.'},
+  {chave:'cadastro',titulo:'Cadastro validado',feito:!VALIDACAO.some(v=>falta.has(v)),feitoTexto:'Cadastro conferido',faltaTexto:'A '+MARCA+' está aguardando a validação do seu cadastro.'},
   {chave:'exames',titulo:'Exames médicos',feito:examesFeitos===EXAMES.length,feitoTexto:'Todos os exames médicos em dia',faltaTexto:examesFeitos+' de '+EXAMES.length+' concluídos',exames:EXAMES.map(([n,curto])=>({nome:curto,ok:!falta.has(n)}))},
   {chave:'psicologica',titulo:'Avaliação psicológica',feito:!falta.has(PSICOLOGICA),feitoTexto:'Concluída',faltaTexto:'Pendente'},
   {chave:'teorica',titulo:'Prova teórica',feito:!falta.has(TEORICA),feitoTexto:'Aprovado',faltaTexto:'Aguardando a aprovação na prova teórica'},
@@ -80,11 +89,29 @@ export function etapasDoBloqueio(pendencias=[],liberacao=null){
  return {etapas,outras};
 }
 
-export function mostrarBloqueioAgendamento({pendencias=[],liberacao=null,pedirLiberacao=null}={}){
+// As etapas da jornada até a liberação (sem o curso, que é informativo) e, no fim, o agendamento das aulas. A etapa atual
+// é a da API (ou o primeiro alerta); "dispensada" é o "Não se aplica" do já habilitado.
+const ESTADO_NO_BLOQUEIO=Object.freeze({concluida:'feito',atual:'atual',pendente:'pendente',aguardando:'pendente',alerta:'falhou',dispensada:'dispensada'});
+export function etapasDoBloqueioDaJornada(jornada,liberacao=null){
+ const todas=etapasNaTela(jornada?.etapas),fim=todas.findIndex(e=>e.chave==='liberacao');
+ const etapas=(fim>=0?todas.slice(0,fim+1):todas).filter(e=>!ETAPAS_INFORMATIVAS.includes(e.chave)).map(e=>{
+  const estado=ESTADO_NO_BLOQUEIO[e.tela]||'pendente',feito=estado==='feito'||estado==='dispensada';
+  let texto=feito?e.situacao||e.detalhe:e.detalhe||e.situacao;
+  if(e.chave==='liberacao'&&!feito)texto=liberacao?.solicitadaEm?'Pedido enviado'+(diaDoInstante(liberacao.solicitadaEm)?' em '+diaDoInstante(liberacao.solicitadaEm):'')+'. A '+MARCA+' avisa quando liberar.'
+   :liberacao?.podeSolicitar?'Você já pode pedir a liberação':e.detalhe||'Depois das etapas acima, a '+MARCA+' libera o agendamento';
+  return {chave:e.chave,titulo:e.titulo,estado,feito,texto:texto||''};
+ });
+ if(!etapas.some(e=>e.estado==='atual')){const alerta=etapas.find(e=>e.estado==='falhou');if(alerta)alerta.aqui=true;}
+ etapas.push({chave:'aulas',titulo:'Agendar as aulas práticas',estado:'pendente',feito:false,texto:'Liberado assim que as etapas acima forem concluídas'});
+ return etapas;
+}
+
+export function mostrarBloqueioAgendamento({pendencias=[],liberacao=null,pedirLiberacao=null,jornada=null}={}){
  const principal=document.querySelector('main.booking-main')||document.querySelector('main');if(!principal)return null;
  garantirEstilo();
  principal.querySelector(':scope>.booking-bloqueio-camada')?.remove();
- const {etapas,outras}=etapasDoBloqueio(pendencias,liberacao);
+ const daJornada=Array.isArray(jornada?.etapas)&&jornada.etapas.length;
+ const {etapas,outras}=daJornada?{etapas:etapasDoBloqueioDaJornada(jornada,liberacao),outras:[]}:etapasDoBloqueio(pendencias,liberacao);
  const camada=el('div',undefined,'booking-bloqueio-camada');camada.dataset.bookingBloqueio='';
  const cartao=el('section',undefined,'booking-bloqueio-cartao');cartao.setAttribute('role','alertdialog');cartao.setAttribute('aria-modal','false');cartao.setAttribute('aria-labelledby','booking-bloqueio-titulo');
  const titulo=el('h2','Seu agendamento ainda está bloqueado');titulo.id='booking-bloqueio-titulo';
@@ -93,13 +120,13 @@ export function mostrarBloqueioAgendamento({pendencias=[],liberacao=null,pedirLi
  const linha=el('ol',undefined,'booking-linha');
  etapas.forEach((e,i)=>{
   const li=el('li',undefined,'booking-etapa '+e.estado);li.dataset.etapa=e.chave;li.dataset.estado=e.estado;
-  const marca=el('span',e.estado==='feito'?'✓':String(i+1),'booking-marca');marca.setAttribute('aria-hidden','true');
+  const marca=el('span',e.estado==='feito'?'✓':e.estado==='falhou'?'!':e.estado==='dispensada'?'–':String(i+1),'booking-marca');marca.setAttribute('aria-hidden','true');
   const texto=el('div',undefined,'booking-etapa-texto'),nome=el('strong',e.titulo);
-  if(e.estado==='atual')nome.append(el('span','Você está aqui','booking-aqui'));
-  texto.append(nome,el('span',e.feito?e.feitoTexto:e.faltaTexto));
+  if(e.estado==='atual'||e.aqui)nome.append(el('span','Você está aqui','booking-aqui'));
+  texto.append(nome,el('span',daJornada?e.texto:e.feito?e.feitoTexto:e.faltaTexto));
   if(e.exames){const lista=el('div',undefined,'booking-exames');for(const x of e.exames)lista.append(el('span',(x.ok?'✓ ':'')+x.nome,x.ok?'ok':''));texto.append(lista,el('small','O toxicológico pode ser feito depois, não trava o agendamento.','booking-exames-nota'));}
   if(e.chave==='liberacao'&&!e.feito&&liberacao?.podeSolicitar&&!liberacao?.solicitadaEm&&pedirLiberacao){const caixa=el('div',undefined,'booking-bloqueio-pedido');caixa.append(pedirLiberacao());texto.append(caixa);}
-  li.setAttribute('aria-label',e.titulo+': '+(e.estado==='feito'?'concluído':e.estado==='atual'?'etapa atual':'a fazer'));
+  li.setAttribute('aria-label',e.titulo+': '+(e.estado==='feito'?'concluído':e.estado==='dispensada'?'dispensada':e.estado==='atual'||e.aqui?'etapa atual':e.estado==='falhou'?'atenção':'a fazer'));
   li.append(marca,texto);linha.append(li);
  });
  cartao.append(linha);
