@@ -159,38 +159,40 @@ try {
     await check("document.querySelectorAll('[data-op-aluno]').length===10&&document.querySelector('.op-local-pagination').children.length>0&&!document.querySelector('[data-op-panel=alunos]').textContent.includes('Cadastro Sem Vinculo')",'Escopo e paginacao de 10 alunos');
     await evaluate("document.querySelector('.op-local-pagination button:last-child').click()");
     await check("document.querySelectorAll('[data-op-aluno]').length===2",'Segunda pagina');
+    // 14/12/2026 (rodada da agIA, 2.1): a busca nova da prévia. Sem máscara de CPF (o mesmo campo recebe nome, CPF,
+    // telefone ou e-mail; a pontuação é ignorada), a lupa só na busca e os filtros aplicam no change.
     await evaluate("document.querySelector('[data-op-busca]').focus()");
-    for(const [digito,esperado] of [['5','5'],['2','52'],['9','529'],['9','529.9'],['8','529.98'],['2','529.982']]){
-        await send('Input.insertText',{text:digito});await check("document.querySelector('[data-op-busca]').value==="+JSON.stringify(esperado),'Digitacao progressiva real '+esperado);
+    for(const [digito,esperado] of [['5','5'],['2','52'],['9','529'],['9','5299'],['8','52998'],['2','529982']]){
+        await send('Input.insertText',{text:digito});await check("document.querySelector('[data-op-busca]').value==="+JSON.stringify(esperado),'Digitacao sem mascara '+esperado);
     }
-    await evaluate("var b=document.querySelector('[data-op-busca]');b.value='529982';b.dispatchEvent(new Event('input'))");
-    await check("document.querySelector('[data-op-busca]').value==='529.982'&&document.querySelectorAll('[data-op-aluno]').length===2",'Mascara progressiva sem executar pesquisa durante digitacao');
+    await check("document.querySelectorAll('[data-op-aluno]').length===2",'Digitacao nao executa pesquisa');
     await evaluate("document.querySelector('[data-op-pesquisar=busca]').click()");
-    await check("document.querySelectorAll('[data-op-aluno]').length===1&&document.querySelector('.op-local-pagination').children.length===0&&document.querySelector('[data-op-panel=alunos]').textContent.includes('529.982.247-25')",'Busca CPF completo formatado e retorno a pagina 1');
+    await check("document.querySelectorAll('[data-op-aluno]').length===1&&document.querySelector('.op-local-pagination').children.length===0&&document.querySelector('[data-op-panel=alunos]').textContent.includes('529.982.247-25')",'Busca por pedaco do CPF e retorno a pagina 1');
     await evaluate("window.linhaPesquisa=document.querySelector('[data-op-panel=alunos] tbody');document.querySelector('[data-op-pesquisar=busca]').click();document.querySelector('[data-op-pesquisar=busca]').click()");
     await check("window.linhaPesquisa===document.querySelector('[data-op-panel=alunos] tbody')",'Cliques repetidos sem mudanca nao refazem a consulta local');
-    await evaluate("var b=document.querySelector('[data-op-busca]');b.value='inexistente';b.dispatchEvent(new Event('input'))");
-    await evaluate("document.querySelector('[data-op-filtro=categoria]').dispatchEvent(new Event('change'))");
-    await check("document.querySelectorAll('[data-op-aluno]').length===0",'Busca sem resultados');
-    for(const cpf of ['52998224725','529.982.247-25','52998224725999']){
-        await evaluate("var b=document.querySelector('[data-op-busca]');b.value="+JSON.stringify(cpf)+";b.dispatchEvent(new Event('input'));document.querySelector('[data-op-pesquisar=busca]').click()");
-        await check("document.querySelector('[data-op-busca]').value==='529.982.247-25'&&document.querySelectorAll('[data-op-aluno]').length===1&&document.querySelector('[data-op-aluno]').dataset.opAluno==='s1'",'CPF pontuado ou sem pontos, limite e comparacao exata '+cpf);
+    await evaluate("var b=document.querySelector('[data-op-busca]');b.value='inexistente';document.querySelector('[data-op-pesquisar=busca]').click()");
+    await check("document.querySelectorAll('[data-op-aluno]').length===0&&document.querySelector('[data-op-panel=alunos]').textContent.includes('Nenhum aluno encontrado com esses filtros.')&&!!document.querySelector('[data-op-limpar-vazio]')",'Busca sem resultados');
+    for(const [cpf,total] of [['52998224725',1],['529.982.247-25',1],['52998224726',0],['52998224725999',0]]){
+        await evaluate("var b=document.querySelector('[data-op-busca]');b.value="+JSON.stringify(cpf)+";document.querySelector('[data-op-pesquisar=busca]').click()");
+        await check("document.querySelector('[data-op-busca]').value==="+JSON.stringify(cpf)+"&&document.querySelectorAll('[data-op-aluno]').length==="+total+"&&(!"+total+"||document.querySelector('[data-op-aluno]').dataset.opAluno==='s1')",'CPF com ou sem pontos, exato com 11 digitos '+cpf);
     }
-    await evaluate("var b=document.querySelector('[data-op-busca]');b.value='529.982.247-25';b.setSelectionRange(4,4);b.dispatchEvent(new InputEvent('beforeinput',{inputType:'deleteContentBackward',bubbles:true,cancelable:true}))");
-    await check("document.querySelector('[data-op-busca]').value.replace(/\\D/g,'')==='5298224725'",'Backspace sobre pontuacao remove digito sem prender cursor');
-    await evaluate("document.querySelector('[data-op-limpar-busca]').click();var b=document.querySelector('[data-op-busca]');b.value='Aluno Teste';b.dispatchEvent(new Event('input'));b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
-    await check("document.querySelector('[data-op-busca]').value==='Aluno Teste'&&document.querySelectorAll('[data-op-aluno]').length===1",'Nome parcial preservado e pesquisa por Enter');
-    await evaluate("var b=document.querySelector('[data-op-busca]');b.value='Aluno 529982';b.dispatchEvent(new Event('input'));document.querySelector('[data-op-pesquisar=busca]').click()");
+    await evaluate("var b=document.querySelector('[data-op-busca]');b.value='52';document.querySelector('[data-op-pesquisar=busca]').click()");
+    await check("document.querySelector('[data-op-contagem]').textContent.startsWith('Digite pelo menos 3 letras ou números para buscar. 12 aluno')",'Busca curta avisa e nao filtra');
+    await evaluate("document.querySelector('[data-op-limpar-busca]').click();var b=document.querySelector('[data-op-busca]');b.value='aluno teste';b.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))");
+    await check("document.querySelector('[data-op-busca]').value==='aluno teste'&&document.querySelectorAll('[data-op-aluno]').length===1",'Nome parcial sem caixa e pesquisa por Enter');
+    await evaluate("var b=document.querySelector('[data-op-busca]');b.value='Aluno 529982';document.querySelector('[data-op-pesquisar=busca]').click()");
     await check("document.querySelector('[data-op-busca]').value==='Aluno 529982'&&document.querySelectorAll('[data-op-aluno]').length===0",'Nome com numeros nao vira pesquisa por CPF');
-    for(const [key,value,total] of [['situacao','Pendente',12],['categoria','AB',12],['categoria','B',0],['principal','Itaparica',12],['carro','Itaparica',12],['principal','Santa Rita',0]]){
-        await evaluate("document.querySelector('[data-op-limpar-busca]').click();document.querySelector('[data-op-filtro="+key+"]').value="+JSON.stringify(value)+";document.querySelector('[data-op-pesquisar="+key+"]').click()");
-        await check("document.querySelector('[data-op-contagem]').textContent.startsWith('"+total+" aluno')&&document.querySelector('[data-op-filtro="+key+"]').value==="+JSON.stringify(value), 'Filtro individual '+key+' '+value);
+    for(const [key,value,total] of [['status','Ativo',12],['status','Inativo',0],['categoria','AB',12],['categoria','B',12],['categoria','D',0],['principal','Itaparica',12],['carro','Itaparica',12],['principal','Santa Rita',0]]){
+        await evaluate("document.querySelector('[data-op-limpar-busca]').click();var c=document.querySelector('[data-op-filtro="+key+"]');c.value="+JSON.stringify(value)+";c.dispatchEvent(new Event('change'))");
+        await check("document.querySelector('[data-op-contagem]').textContent.startsWith('"+total+" aluno')&&document.querySelector('[data-op-filtro="+key+"]').value==="+JSON.stringify(value)+"&&!!document.querySelector('[data-op-remover-filtro="+key+"]')", 'Filtro individual com etiqueta '+key+' '+value);
     }
-    await evaluate("document.querySelector('[data-op-limpar-busca]').click();document.querySelector('[data-op-busca]').value='52998224725';document.querySelector('[data-op-busca]').dispatchEvent(new Event('input'));document.querySelector('[data-op-filtro=categoria]').value='B';document.querySelector('[data-op-filtro=principal]').value='Itaparica';document.querySelector('[data-op-filtro=principal]').dispatchEvent(new Event('change'))");
-    await check("document.querySelectorAll('[data-op-aluno]').length===0&&document.querySelector('[data-op-panel=alunos]').textContent.includes('Nenhum aluno encontrado para os filtros informados.')",'Filtros combinados nao ignoram categoria ao pesquisar CPF');
+    await evaluate("document.querySelector('[data-op-remover-filtro]').click()");
+    await check("document.querySelector('[data-op-filtro=principal]').value===''&&!document.querySelector('[data-op-remover-filtro]')&&document.querySelector('[data-op-contagem]').textContent.startsWith('12 aluno')",'Remover a etiqueta limpa o filtro');
+    await evaluate("document.querySelector('[data-op-limpar-busca]').click();document.querySelector('[data-op-busca]').value='52998224725';document.querySelector('[data-op-filtro=categoria]').value='D';document.querySelector('[data-op-filtro=principal]').value='Itaparica';document.querySelector('[data-op-filtro=principal]').dispatchEvent(new Event('change'))");
+    await check("document.querySelectorAll('[data-op-aluno]').length===0&&document.querySelector('[data-op-panel=alunos]').textContent.includes('Nenhum aluno encontrado com esses filtros.')",'Filtros combinados nao ignoram categoria ao pesquisar CPF');
     await evaluate("document.querySelector('[data-op-filtro=categoria]').value='AB';document.querySelector('[data-op-filtro=carro]').dispatchEvent(new Event('change'))");
-    await check("document.querySelectorAll('[data-op-aluno]').length===1",'Todos os filtros sao aplicados por qualquer lupa');
-    await evaluate("document.querySelector('[data-op-limpar-busca]').click();document.querySelector('[data-op-busca]').value='11144477735';document.querySelector('[data-op-busca]').dispatchEvent(new Event('input'));document.querySelector('[data-op-pesquisar=busca]').click()");
+    await check("document.querySelectorAll('[data-op-aluno]').length===1",'Todos os filtros sao aplicados por qualquer mudanca');
+    await evaluate("document.querySelector('[data-op-limpar-busca]').click();document.querySelector('[data-op-busca]').value='11144477735';document.querySelector('[data-op-pesquisar=busca]').click()");
     await check("document.querySelectorAll('[data-op-aluno]').length===0",'CPF completo externo nao revela aluno de outra unidade');
     await evaluate("document.querySelector('[data-op-limpar-busca]').click()");
     await check("document.querySelectorAll('[data-op-aluno]').length===10&&[...document.querySelectorAll('[data-op-filtro]')].every(n=>n.value==='')&&document.querySelector('[data-op-contagem]').textContent.startsWith('12 aluno')",'Limpeza restaura todos os autorizados na primeira pagina');

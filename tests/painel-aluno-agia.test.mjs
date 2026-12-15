@@ -78,10 +78,11 @@ test('Minhas aulas: a reposição tem o selo REP e o nome "Reposição de aula p
 
 test('Minhas aulas: o cartão usa o selo e o texto da variante do aluno; o " · Reposição por atestado" saiu',()=>{
  const c=codigo('aluno/js/components/painelAluno.js');
- assert.match(c,/import \{REPOSICAO_ATESTADO,seloTipoAulaDoAluno,textoTipoAulaDoAluno\} from '\.\.\/\.\.\/\.\.\/shared\/js\/tiposAula\.js';/);
- assert.match(c,/const reposicao=reposicaoDaAula\(aula,reposicoes,dados\.aulas\);/);
- assert.match(c,/if\(reposicao\)\{const selo=seloTipoAulaDoAluno\(reposicao\);if\(selo\)h\.append\(' ',selo\);card\.dataset\.reposicao='';\}/);
- assert.match(c,/if\(reposicao\)textoDetalhe\('Tipo da aula: '\+textoTipoAulaDoAluno\(reposicao\)\+'\.'\);/);
+ assert.match(c,/import \{REPOSICAO_ATESTADO,seloTipoAulaDoAluno,textoTipoAulaDoAluno,tipoDaAula\} from '\.\.\/\.\.\/\.\.\/shared\/js\/tiposAula\.js';/);
+ // 14/12/2026 (prévia de Minhas aulas): o tipo de todas as aulas (a reposição pelo vínculo), com o selo ao lado da situação.
+ assert.match(c,/const r=reposicaoDaAula\(a,reposicoes,dados\.aulas\);if\(r\)comTipo\.set\(a\.id,r\);/);
+ assert.match(c,/const seloDe=aula=>seloTipoAulaDoAluno\(aulaComTipo\(aula\)\);/);
+ assert.match(c,/const tipo=textoTipoAulaDoAluno\(aulaComTipo\(aula\)\);if\(tipo\)textoDetalhe\('Tipo da aula: '\+tipo\+'\.'\);/);
  assert.doesNotMatch(c,/' · Reposição por atestado'/);
  assert.doesNotMatch(c,/\b(?:textoTipoAula|seloTipoAula)\(/,'a variante da equipe (com a remuneração) não entra no aluno');
  // O tiposAula.js entra na pré-carga das páginas do aluno (node dev/modulepreload.mjs).

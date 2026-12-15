@@ -23,6 +23,8 @@ export const PAGINAS=Object.freeze({
  'aluno/html/meu-progresso.html':ALUNO,
  'aluno/html/meu-perfil.html':[...ALUNO,'aluno/js/foto-perfil.js'],
  'aluno/html/mensagens.html':['aluno/js/mensagens.js','shared/js/sessao.js','aluno/js/services/alunoIntegrado.js','aluno/js/components/mensagensAluno.js','shared/components/chatWhats.js','shared/js/chatFontes.js'],
+ // 14/12/2026 (rodada da agIA, seção 7): Antecipar aulas.
+ 'aluno/html/antecipacao.html':['aluno/js/antecipacao.js','shared/js/sessao.js','aluno/js/services/alunoIntegrado.js','aluno/js/components/antecipacaoAluno.js','aluno/js/components/mensagensAluno.js'],
  'aluno/html/meus-documentos.html':['aluno/js/meus-documentos.js','shared/js/api.js','shared/js/sessao.js','aluno/js/services/alunoIntegrado.js','aluno/js/components/mensagensAluno.js','aluno/js/components/informacoesImportantes.js'],
 });
 

@@ -98,7 +98,9 @@ test('guarda da tela: modalidade, agIA, convite sem senha, filtros, selos e as a
  assert.doesNotMatch(parte,/Agendamento bloqueado|'Pediu liberação'/);
  // 08/12/2026 (junção com a rodada agIA): a marca também pode vir pela constante (MARCA).
  assert.match(parte,/'Agendamento habilitado\. A (?:agIA|'\+MARCA\+') avisou o aluno\.'/);
- assert.match(parte,/'Liberação revogada\. A (?:agIA|'\+MARCA\+') avisou o aluno\.'/);for(const texto of ["'Validação desfeita.'","'Registro interno. A LADV é emitida pelo Detran.'","['modalidade',ROTULO_MODALIDADE],['ladv','LADV']","daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||'')","'Sem modalidade'",'textoAulasDepoisDoVencimento(aulas,r.validadeContrato)'])assert.ok(parte.includes(texto),texto);
+ assert.match(parte,/'Liberação revogada\. A (?:agIA|'\+MARCA\+') avisou o aluno\.'/);for(const texto of ["'Validação desfeita.'","'Registro interno. A LADV é emitida pelo Detran.'","['modalidade',ROTULO_MODALIDADE],['ladv','LADV']","filtrarAlunos(dados.alunos,f,","'Sem modalidade'",'textoAulasDepoisDoVencimento(aulas,r.validadeContrato)'])assert.ok(parte.includes(texto),texto);
+ // 14/12/2026 (agIA, 2.1): a modalidade e a LADV filtram na função da busca (bateFiltros), que a lista usa.
+ assert.ok(fs.readFileSync(new URL('../nivel-1-operador/js/buscaAlunos.js',import.meta.url),'utf8').includes("daModalidade(a,f.modalidade||'')&&daLadv(a,f.ladv||'')"));
  // O convite e o habilitado não abrem a senha provisória: ela só sai pelo desfecho.
  assert.equal(tela.match(/mostrarSenhaProvisoria\(/g).length,1);
  assert.match(parte,/const desfecho=desfechoDoCadastro\(criado,nomeCriado\);if\(desfecho\.mensagem\)informar\(desfecho\.mensagem,desfecho\.erro\);if\(desfecho\.senha\)mostrarSenhaProvisoria\(/);

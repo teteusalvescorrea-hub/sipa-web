@@ -12,8 +12,9 @@ import {MOTIVOS_CANCELAMENTO,identificarMotivo} from '../domain/agendamentoAluno
 import {traduzirPrimeiraAula} from '../domain/primeiraAula.js';
 import {registrarUnidadesDaApi,completarUnidadeNovaComLocal} from '../../../shared/js/catalogoUnidades.js';
 import {MARCA} from '../../../shared/js/marca.js';
+import {adaptarJornadas} from '../../../shared/js/jornada.js';
 // 24/11/2026 (pedido do usuário): a liberação para agendar da matrícula (pedido do aluno e liberação da Recepção).
-function liberacaoDe(m){const l=m?.liberacao;if(!l)return null;return {solicitadaEm:l.solicitadaEm||null,liberadoEm:l.liberadoEm||null,podeSolicitar:l.podeSolicitar===true,pendencias:l.pendencias||[]};}
+function liberacaoDe(m){const l=m?.liberacao;if(!l)return null;return {solicitadaEm:l.solicitadaEm||null,liberadoEm:l.liberadoEm||null,podeSolicitar:l.podeSolicitar===true,pendencias:l.pendencias||[],liberadoNaMigracao:typeof l.liberadoNaMigracao==='boolean'?l.liberadoNaMigracao:null};}
 const comLiberacao=(acompanhamento,liberacao)=>acompanhamento&&liberacao?{...acompanhamento,liberacao}:acompanhamento;
 
 const numero=v=>v?.valor??v;
@@ -36,6 +37,23 @@ export function adaptarInteresse(i){
  return {id:i?.id??i?.interesseId,categoria:categoria(i?.categoria),inicio,data:inicio?.slice(0,10),hora:inicio?.slice(11,16),unidade:nomeDe(i?.unidade),
   situacao:SITUACAO_INTERESSE[s]??i?.situacao?.descricao??(typeof s==='string'?s:'Aguardando'),aberto:![3,4].includes(s),marcadoEm:i?.marcadoEm??i?.criadoEm??null};
 }
+
+// 14/12/2026 (rodada da agIA, seção 7): a página Antecipar aulas (AntecipacaoDoAlunoDtos.cs, GET alunos/me/antecipacao).
+// Datas em Brasília sem fuso ("2026-12-15T07:00"); o inicioApi volta igual no aceite e na recusa. Bloqueio = o motivo que
+// o aceite daria (com ele, nenhuma oportunidade). Antecipadas: De = o horário anterior (null se a API não leu).
+const minuto=v=>v?String(v).slice(0,16):null;
+export function adaptarAntecipacao(r){
+ const d=r?.disponibilidade,ac=r?.acompanhar;
+ return {disponibilidade:{dias:(d?.dias||[]).map(Number),horarios:(d?.horarios||[]).map(h=>String(h).slice(0,5)),desde:minuto(d?.desde),ativa:d?.ativa===true},
+  bloqueio:String(r?.bloqueio||'').trim()||null,
+  oportunidades:(r?.oportunidades||[]).map(o=>({categoria:categoria(o.categoria),inicio:minuto(o.inicio),inicioApi:o.inicio,fim:minuto(o.fim),unidadeId:o.unidadeId||null,unidade:o.unidade||'',
+   instrutorId:o.motoristaId,instrutor:o.instrutor||'Instrutor',veiculoId:o.veiculoId,veiculo:o.veiculo||'Veículo',aulaSugeridaId:o.aulaSugeridaId,
+   aulas:(o.aulas||[]).map(a=>({id:a.id,inicio:minuto(a.dataHoraInicio)})),exigeAceite:o.exigeAceiteDoInstrutor===true})),
+  acompanhar:{naFila:Number(ac?.naFila)||0,ofertasAbertas:Number(ac?.ofertasAbertas)||0,
+   antecipadas:(ac?.antecipadas||[]).map(a=>({agendamentoId:a.agendamentoId,de:minuto(a.de),para:minuto(a.para),em:minuto(a.em)}))}};
+}
+// O horário e a categoria da oportunidade, como a API leu (aceite e recusa).
+export const corpoOportunidade=o=>({inicio:o?.inicioApi??o?.inicio,categoria:NUMERO[o?.categoria]??null});
 
 // Agendamento automático (F13Dtos.cs). Ida: categoria 1/2/3 e só ids da API (as unidades da tela são nomes do
 // catálogo; vazias = a unidade da categoria). Volta: a proposta no formato de gerarPropostaAutomatica (sem reserva).
@@ -76,7 +94,9 @@ export function adaptarSolicitacao(s,alunoId){
 // com tentativa; a lista fica completa (teórica + prática de cada categoria do aluno), como no modo local.
 const PROVAS_ALUNO=Object.freeze({teorica:{nome:'Prova teórica'},praticaCarro:{nome:'Prova prática de carro — Categoria B',categoria:'B'},praticaMoto:{nome:'Prova prática de moto — Categoria A',categoria:'A'},praticaOnibus:{nome:'Prova prática de ônibus — Categoria D',categoria:'D'}});
 export const textoSituacao=s=>String((typeof s==='object'&&s!==null?s.descricao:s)??'').trim()||'Não informado';
-export function adaptarAcompanhamento(a,categorias=[]){
+// 14/12/2026 (rodada da agIA, jornada): as Jornadas da API (uma por matrícula ativa, na ordem dela), cada uma com a
+// liberação da matrícula da mesma autoescola. Sem o campo (API antiga), a tela fica como antes.
+export function adaptarAcompanhamento(a,categorias=[],matriculas=[]){
  if(!a)return null;
  const item=i=>({tipo:i.tipo,nome:i.nome||i.tipo,situacao:textoSituacao(i.situacao),data:i.data||'',validade:i.validade||''});
  const vindas=new Map((a.provas||[]).map(p=>[p.tipo,p]));
@@ -84,7 +104,8 @@ export function adaptarAcompanhamento(a,categorias=[]){
  for(const t of vindas.keys())if(!tipos.includes(t))tipos.push(t);
  const provas=tipos.map(tipo=>{const p=vindas.get(tipo);return {tipo,nome:PROVAS_ALUNO[tipo]?.nome||p?.nome||'Prova',
   tentativas:(p?.tentativas||[]).map(t=>({id:t.id,ordem:t.ordem||1,data:t.data||'',situacao:textoSituacao(t.situacao),resultado:t.resultado?textoSituacao(t.resultado):null,periodo:Number(t.periodo?.valor??t.periodo)||null,hora:t.horario?String(t.horario).slice(0,5):'',temAgendamento:!!t.temAgendamento}))};});
- return {exames:(a.exames||[]).map(item),provas,processo:(a.processo||[]).map(item)};
+ const jornadas=adaptarJornadas(a.jornadas,id=>liberacaoDe((matriculas||[]).find(m=>m?.autoescolaId===id)));
+ return {exames:(a.exames||[]).map(item),provas,processo:(a.processo||[]).map(item),...(jornadas?{jornadas}:{})};
 }
 
 // Cancelamento (CancelamentoReadDto). Status 7 sem o objeto: crédito retido.
@@ -151,6 +172,8 @@ export function adaptarDadosAluno(aluno,contratacoes,aulas,extras={}){
  const cadastro={id:aluno.id,tipo:'aluno',nome:aluno.nome,documento:aluno.cpf,email:aluno.email,telefone:aluno.telefone,
   unidade:nomeDe(matricula?.unidadeBase)||aluno.unidades?.[0]?.nome||'Não informada',unidadeBaseId:matricula?.unidadeBase?.id??null,
   unidadeCarro:nomeDe(matricula?.unidadeCarro)||null,tipoCambio:CAMBIO[numero(matricula?.tipoCambio)]??null,
+  // 14/12/2026 (rodada da agIA, jornada): a autoescola da matrícula usada no agendamento (a jornada do bloqueio é a dela).
+  autoescolaId:matricula?.autoescolaId??null,
   // Fase 1: o que falta para agendar, a validade do contrato e se o próximo pedido é o primeiro (24h).
   pendenciasAgendamento:matricula?.liberacao?.pendencias||[],
   // 24/11/2026: a liberação para agendar (pedido do aluno e liberação da Recepção).
@@ -163,7 +186,7 @@ export function adaptarDadosAluno(aluno,contratacoes,aulas,extras={}){
  registros.push(cadastro,...vistas);
  return {integrado:true,aluno:cadastro,aulas:vistas,registros,credito:null,categorias:letras,
   resumo:{categorias,total:aluno.aulasContratadas??null,realizadas:aluno.aulasRealizadas??null,percentual:aluno.aulasContratadas>0?aluno.percentualProgresso:null},
-  acompanhamento:comLiberacao(adaptarAcompanhamento(extras.acompanhamento,letras),liberacaoDe(matricula)),contratacoes};
+  acompanhamento:comLiberacao(adaptarAcompanhamento(extras.acompanhamento,letras,aluno.matriculas),liberacaoDe(matricula)),contratacoes};
 }
 
 // 04/12/2026 (tarefa 19): as unidades que o aluno conhece pela API (as do alunos/me, as da matrícula, as das aulas e as
@@ -175,15 +198,33 @@ export function unidadesDoAlunoNaApi(aluno,aulas=[],mensagens=[]){
   .map(u=>typeof u==='string'?{nome:u}:u).filter(u=>String(u?.nome||'').trim());
 }
 
-// Até 92 dias por consulta (DA17): uma janela para trás e outra para frente.
-function janelas(hoje=hojeBrasil()){
- const status=[1,2,3,4,5,6,7];
- return [{de:somarDias(hoje,-91),ate:somarDias(hoje,1),status},{de:somarDias(hoje,1),ate:somarDias(hoje,93),status}];
+// Até 92 dias por consulta (DA17): uma janela para trás e outra para frente. 14/12/2026 (rodada da agIA, seção 8): o
+// "Ver aulas anteriores" de Minhas aulas soma mais uma janela de 92 dias para trás por clique (anteriores).
+export function janelas(hoje=hojeBrasil(),anteriores=0){
+ const status=[1,2,3,4,5,6,7],lista=[{de:somarDias(hoje,-91),ate:somarDias(hoje,1),status},{de:somarDias(hoje,1),ate:somarDias(hoje,93),status}];
+ for(let i=1;i<=anteriores;i++)lista.push({de:somarDias(hoje,-91-92*i),ate:somarDias(hoje,-91-92*(i-1)),status});
+ return lista;
+}
+// O primeiro dia do histórico lido (para o "Mostrando desde").
+export const inicioDoHistorico=(hoje=hojeBrasil(),anteriores=0)=>somarDias(hoje,-91-92*anteriores);
+// O começo do histórico: o dia da primeira contratação (criadoEm, horário de Brasília). Sem data, ou com aula lida antes
+// dela, null (aí o fim do histórico é a janela anterior que vier vazia).
+const diaDe=v=>{const s=String(v||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:null;};
+export function comecoDoHistorico(contratacoes,aulas){
+ const primeira=(contratacoes||[]).map(c=>diaDe(c?.criadoEm)).filter(Boolean).sort()[0]||null;
+ if(!primeira)return null;
+ return (aulas||[]).some(a=>{const d=diaDe(a?.dataHoraInicio);return d&&d<primeira;})?null:primeira;
+}
+// Se ainda há histórico para buscar e de quando a tela mostra as aulas ("Mostrando desde").
+export function situacaoDoHistorico({hoje=hojeBrasil(),anteriores=0,comeco=null,ultimaVazia=false}={}){
+ const desde=inicioDoHistorico(hoje,anteriores),completo=comeco?desde<=comeco:anteriores>0&&ultimaVazia;
+ return {historicoDesde:completo&&comeco&&comeco>desde?comeco:desde,historicoEstendido:anteriores>0,historicoCompleto:completo};
 }
 
 export function criarServicoAluno(){
- let dados=null,carregando=null;
- const dias=new Map(),recursosVistos=new Map();
+ let dados=null,carregando=null,anteriores=0;
+ // As janelas antigas do "Ver aulas anteriores" (passadas há mais de 91 dias) são lidas uma vez só.
+ const dias=new Map(),recursosVistos=new Map(),janelasAntigas=new Map();
  const capacidades=Object.freeze({cancelamento:true,reservas:true,senha:true,interesse:true,conversa:true,automatico:true,configuracaoRecursos:false});
  // Categorias em que cada instrutor e veículo já apareceu para o aluno (aulas, consultas e propostas).
  const porCategoria=new Map();
@@ -196,7 +237,10 @@ export function criarServicoAluno(){
   const [aluno,contratacoes,listas,mensagens,acompanhamento]=await Promise.all([
    api.Get('alunos/me'),
    api.Get('contratacoes'),
-   Promise.all(janelas().map(j=>api.Get(api.ComParams('agendamentos',j)))),
+   Promise.all(janelas(hojeBrasil(),anteriores).map((j,i)=>{
+    if(i<2)return api.Get(api.ComParams('agendamentos',j));
+    const chave=j.de+'|'+j.ate;if(janelasAntigas.has(chave))return janelasAntigas.get(chave);
+    const lida=api.Get(api.ComParams('agendamentos',j));janelasAntigas.set(chave,lida);lida.catch(()=>janelasAntigas.delete(chave));return lida;})),
    opcional(api.Get(api.ComParams('alunos/me/mensagens',{pagina:1,tamanho:100}))),
    opcional(api.Get('alunos/me/acompanhamento'))]);
   const porId=new Map();for(const a of listas.flat())porId.set(a.id,a);
@@ -208,6 +252,7 @@ export function criarServicoAluno(){
   registrarUnidadesDaApi(unidadesDoAlunoNaApi(aluno,aulas,mensagens||[]));
   const novo=adaptarDadosAluno(aluno,contratacoes||[],aulas,{mensagens:mensagens||[],acompanhamento,solicitacoes});
   for(const r of recursosVistos.values())if(!novo.registros.some(x=>x.id===r.id))novo.registros.push(r);
+  Object.assign(novo,situacaoDoHistorico({anteriores,comeco:comecoDoHistorico(contratacoes,aulas),ultimaVazia:!(listas.at(-1)||[]).length}));
   dados=novo;return dados;
  }
  const dadosAlunoLocal=async()=>dados||(carregando??=carregar().finally(()=>{carregando=null;}));
@@ -327,6 +372,10 @@ export function criarServicoAluno(){
  const solicitarLiberacao=async()=>{try{await api.Post('alunos/me/liberacao-agendamento',{});invalidar();}catch(e){throw comoErro(e);}};
  return {capacidades,atendimento,pedirMaisAulas,avaliacoesPendentes,avaliarAula,solicitarLiberacao,carregar:()=>{invalidar();return dadosAlunoLocal();},dadosAlunoLocal,
   registros:async()=>(await dadosAlunoLocal()).registros,sair,
+  // 14/12/2026 (rodada da agIA, seção 8): Minhas aulas. "Ver aulas anteriores" (mais 92 dias de histórico, que ficam
+  // nas próximas leituras; sem mais histórico, historicoCompleto e nenhuma leitura a mais). A faixa da agIA usa o
+  // consultarAntecipacao da página Antecipar aulas (com o adaptarAntecipacao); juntas na feature/agia em 14/12/2026.
+  carregarAulasAnteriores:async()=>{if(dados?.historicoCompleto)return dados;anteriores++;invalidar();try{return await dadosAlunoLocal();}catch(e){anteriores--;throw comoErro(e);}},
   consultarHistorico:async id=>(await api.Get('agendamentos/'+id)).historico||[],
   disponibilidadeLocal,motivoFechamentoDoDia,consultarRecursosLocal,reservarAulasLocais,cancelarReservaLocal,solicitarCancelamentoMedico,
   consultarPoliticaCancelamento:id=>api.Get('agendamentos/'+id+'/politica-cancelamento'),
@@ -361,6 +410,13 @@ export function criarServicoAluno(){
   // Sino e item Mensagens: somente os avisos ainda não lidos.
   // 09/11/2026: a página Mensagens é só o chat; o número do menu soma as não lidas da Recepção e da Gerência.
   totalNaoLidas:async()=>{const [recepcao,diretas]=await Promise.all([opcional(api.Get('alunos/me/conversas/nao-lidas')),opcional(api.Get('alunos/me/chat/resumo'))]);return (Number(recepcao?.total??recepcao)||0)+(Number(diretas?.naoLidas)||0);},
+  // 14/12/2026 (rodada da agIA, seção 7): a página Antecipar aulas. O aceite move a mesma aula (aulaId: a escolhida; sem
+  // ela, a sugerida) e devolve {agendamentoId, dataHoraInicio, aguardandoAceite}; a recusa guarda o horário (204). Os dias
+  // e horários são os do "Quero adiantar minhas aulas" (o mesmo pedido).
+  consultarAntecipacao:async()=>{try{return adaptarAntecipacao(await api.Get('alunos/me/antecipacao'));}catch(e){throw comoErro(e);}},
+  aceitarAntecipacao:async(o,aulaId,chave)=>{try{return await api.Post('alunos/me/antecipacao/aceite',{...corpoOportunidade(o),motoristaId:o.instrutorId,veiculoId:o.veiculoId,unidadeId:o.unidadeId||null,aulaId:aulaId||null},{cabecalhos:{'Idempotency-Key':chave||chaveOperacao()}});}catch(e){throw comoErro(e);}finally{invalidar();}},
+  recusarAntecipacao:async o=>{try{await api.Post('alunos/me/antecipacao/recusa',corpoOportunidade(o));}catch(e){throw comoErro(e);}},
+  salvarDisponibilidade:async({diasDaSemana,horarios})=>{try{return await api.Post('alunos/me/pedido-adiantamento',{diasDaSemana,horarios});}catch(e){throw comoErro(e);}},
   // Agendamento automático: F13 (D19).
   buscarAgendamentoAutomatico,salvarPreferenciasAutomaticas,recursosAutomaticos};
 }

@@ -194,7 +194,9 @@ export function adaptarAlunoEquipe(a,u){
   ...(Array.isArray(a.pendencias)?{pendencias:a.pendencias.map(String)}:{}),
   // 07/12/2026 (rodada da agIA, B1, #12): as situações calculadas pela API (Status, Exames médicos, Avaliação psicológica,
   // Aulas e Agendamento), na lista e no detalhe; a busca nova vai usar (só exibição).
-  ...(a.situacoes&&typeof a.situacoes==='object'?{situacoes:{status:a.situacoes.status||'',examesMedicos:a.situacoes.examesMedicos||'',avaliacaoPsicologica:a.situacoes.avaliacaoPsicologica||'',aulas:a.situacoes.aulas||'',agendamento:a.situacoes.agendamento||''}}:{}),
+  ...(a.situacoes&&typeof a.situacoes==='object'?{situacoes:{status:a.situacoes.status||'',examesMedicos:a.situacoes.examesMedicos||'',avaliacaoPsicologica:a.situacoes.avaliacaoPsicologica||'',aulas:a.situacoes.aulas||'',agendamento:a.situacoes.agendamento||'',
+   // 14/12/2026 (agIA, 2.1): campos pedidos à API (api_pendente da busca); só passam quando vierem.
+   ...(a.situacoes.proximaAulaEm?{proximaAulaEm:String(a.situacoes.proximaAulaEm).slice(0,10)}:{}),...(Array.isArray(a.situacoes.examesMedicosFaltando)?{examesMedicosFaltando:a.situacoes.examesMedicosFaltando.map(String)}:{})}}:{}),
   // 07/12/2026 (Adriano 6.1): o status único do agendamento (Não elegível, Pendente, Pedido, Liberado) e a LADV, como o back
   // calcula. Sem matrícula, a LADV vem nula.
   situacaoLiberacao:descricao(a.situacaoLiberacao)||'',situacaoLiberacaoId:Number(numero(a.situacaoLiberacao))||0,
@@ -289,7 +291,7 @@ function adaptarProvas(itens,a){
  }
  return {...a,tentativasProvas:tentativas};
 }
-const adaptarHistoricoAluno=itens=>lista(itens).map(h=>({id:h.id,tipo:h.grupo,titulo:h.titulo,em:h.em,responsavel:h.responsavel?.nome??h.responsavel,depois:h.descricao||'',dados:h.dados||[],referencia:h.referencia}));
+const adaptarHistoricoAluno=itens=>lista(itens).map(h=>({id:h.id,tipo:h.grupo,titulo:h.titulo,em:h.em,responsavel:h.responsavel?.nome??h.responsavel,depois:h.descricao||'',dados:h.dados||[],referencia:h.referencia,justificativa:h.justificativa||''}));
 function adaptarAuditoria(itens){
  return lista(itens).map(x=>({id:x.id,em:comFusoBrasil(x.quando??x.em),usuario:x.usuario?.id??x.usuario,responsavel:x.usuario?.id,responsavelNome:x.usuario?.nome,...(x.usuario?.id&&x.usuario.id===x.registroId?{contaNome:x.usuario.nome}:{}),tipo:[descricao(x.acao),x.tabela].filter(Boolean).join(' · ').toLowerCase()||'registro',unidade:x.unidade||'',responsavelPerfil:x.perfil||'',responsavelUnidade:x.unidade||'',referencia:x.registroId,justificativa:x.justificativa||''}));
 }

@@ -1,4 +1,5 @@
-import {montarFiltrosAulas} from './filtrosAulas.js';
+import {montarFiltrosAulas,mesDaAula} from './filtrosAulas.js';
+import {montarProximaAula,trocarFaixaDaAgia} from './proximaAula.js';
 import {abrirSolicitacaoMedica} from './solicitacaoMedica.js';
 import {montarAtestadosAluno} from './atestadosAluno.js';
 import {situacaoMedica} from '../../../shared/components/situacaoMedica.js';
@@ -12,13 +13,14 @@ import {montarAgendamentoAutomatico} from './preferenciasAluno.js';
 import {obterUnidadeInstitucional} from '../../../shared/js/catalogoUnidades.js';
 import {formatarCpf,formatarTelefone} from '../../../shared/js/formatacao.js';
 import {formatarData,dataBrasilia,horaBrasilia,dataHoraBrasilia,hojeBrasil,agoraBrasil} from '../../../shared/js/calendario.js';
-import {situacaoExame,resumoExames,etapasHabilitacao,dataDoAgendamentoDaProva,agendamentosDeProvaFuturos} from '../domain/habilitacaoAluno.js';
+import {situacaoExame,resumoExames,etapasHabilitacao,dataDoAgendamentoDaProva,agendamentosDeProvaFuturos,fasesDoAluno,proximoPassoDaJornada,avisoDeLiberacao,jornadaDispensada} from '../domain/habilitacaoAluno.js';
+import {contagemDaJornada,diaDoInstante,jornadaDaMatricula} from '../../../shared/js/jornada.js';
 import {MOTIVOS_CANCELAMENTO_LOCAL,unidadesLocais,normalizarUnidadeLocal,nomeUnidadeLocal} from '../domain/dominioAluno.js';
 import {MENSAGEM_PRIMEIRA_AULA_24H,antesDas24Horas} from '../domain/primeiraAula.js';
 import {partesDoSaldo,EXPLICACAO_USADAS} from '../domain/saldoAluno.js';
 import {mostrarBloqueioAgendamento} from './bloqueioAgendamento.js';
 import {MARCA} from '../../../shared/js/marca.js';
-import {REPOSICAO_ATESTADO,seloTipoAulaDoAluno,textoTipoAulaDoAluno} from '../../../shared/js/tiposAula.js';
+import {REPOSICAO_ATESTADO,seloTipoAulaDoAluno,textoTipoAulaDoAluno,tipoDaAula} from '../../../shared/js/tiposAula.js';
 export {preencherProgressoAlunoLocal as apresentarProgresso,preencherDadosAlunoLocal as apresentarPerfil,listarAulasAlunoLocal as apresentarAulas,iniciarReservaAlunoLocal as apresentarAgendamento,montarSenhaPerfilLocal as montarAlteracaoSenha};
 // "Antes da sua aula": a partir de 768px o resumo não recebe clique (mouse), então ao alargar a janela o bloco abre.
 if(typeof matchMedia==='function')matchMedia('(max-width:767px)').addEventListener?.('change',e=>{const b=document.getElementById('lesson-attendance');if(b&&!e.matches)b.open=true;});
@@ -40,7 +42,7 @@ function preencherProgressoAlunoLocal(dados){
         const barra=document.createElement('div');barra.className='category-progress-track';barra.setAttribute('role','progressbar');barra.setAttribute('aria-label','Evolução da Categoria '+categoria);barra.setAttribute('aria-valuemin','0');barra.setAttribute('aria-valuemax','100');if(c.percentual!=null)barra.setAttribute('aria-valuenow',String(c.percentual));barra.setAttribute('aria-valuetext',percentual.textContent);const fill=document.createElement('span');fill.style.width=(c.percentual??0)+'%';barra.append(fill);const linha=document.createElement('div');linha.className='category-evolution-linha';linha.append(h,percentual);card.append(linha,rotulo,barra);overview.querySelector('[data-categoria-progresso='+categoria+']').append(card);
     }
     document.querySelector('#progress-packages').closest('.progress-details').hidden=true;
-    apresentarAcompanhamento(dados.acompanhamento,overview);
+    apresentarAcompanhamento(dados.acompanhamento,overview,resumo);
 }
 
 // Sua habilitação: resumo dos exames, exames em cards com selo (ícone e borda coloridos) e provas como etapas.
@@ -51,16 +53,67 @@ export function gruposDeExamesDoAluno(exames){
  const lista=Array.isArray(exames)?exames:[];
  return {medicos:lista.filter(e=>e?.tipo!=='psicologico'),psicologica:lista.filter(e=>e?.tipo==='psicologico')};
 }
-function apresentarAcompanhamento(dados,apos){
+// 14/12/2026 (rodada da agIA, jornada): "Sua jornada" de uma matrícula: a barra, o próximo passo (com o pedido de
+// liberação) e as etapas da API por fase. Com mais de uma autoescola, cada jornada vem com o nome dela.
+const textoContagem=j=>{const c=contagemDaJornada(j.etapas);return c.concluidas+' de '+c.total+' etapas concluídas';};
+const LOGO_AGIA='<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="M44 5h11L31 64H13Z" fill="currentColor"/><path d="M55 5l37 90H75L49 30Z" fill="#1fb6e8"/><path d="M6 95C14 72 34 56 70 50l1 8C42 63 26 76 22 95Z" fill="currentColor"/><path d="M40 71l10 11L86 38" fill="none" stroke="#1fb6e8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function avisoDaAgia(el,liberacao){
+ const caixa=el('div',undefined,'progress-aviso-agia');caixa.dataset.avisoLiberacao='';caixa.setAttribute('role','status');
+ const selo=el('span',undefined,'progress-agia-selo');selo.innerHTML=LOGO_AGIA;
+ const quando=diaDoInstante(liberacao.liberadoEm),acoes=el('div',undefined,'progress-aviso-acoes'),agendar=el('a','Agendar aula','progress-aviso-botao');agendar.href='agendamento.html';
+ acoes.append(agendar,el('span','A mensagem também está em Mensagens.'));
+ caixa.append(selo,el('p',MARCA+(quando?' · '+quando:''),'progress-aviso-de'),el('strong','A '+MARCA+' liberou o agendamento das suas aulas práticas.'),el('p','Você já pode escolher os horários em Agendar aula.'),acoes);
+ return caixa;
+}
+function jornadaDoAluno(el,j,{varias=false,agendadas=0,comAviso=false}={}){
+ const c=contagemDaJornada(j.etapas),partes=[];
+ if(varias){const nome=el('p',undefined,'progress-jornada-autoescola');nome.append(el('strong',j.autoescola||'Autoescola'),' · '+textoContagem(j));partes.push(nome);}
+ const barra=el('div',undefined,'category-progress-track progress-jornada-barra');barra.setAttribute('role','progressbar');barra.setAttribute('aria-label','Sua jornada até a habilitação'+(varias&&j.autoescola?' · '+j.autoescola:''));
+ barra.setAttribute('aria-valuemin','0');barra.setAttribute('aria-valuemax','100');barra.setAttribute('aria-valuenow',String(c.percentual));const preenchido=el('span');preenchido.style.width=c.percentual+'%';barra.append(preenchido);partes.push(barra);
+ const passo=proximoPassoDaJornada(j,{agendadas});
+ if(passo&&!(comAviso&&passo.tom==='ok'&&j.liberacao?.liberadoEm)){
+  const caixa=el('div',undefined,'progress-proxima');caixa.dataset.proximoPasso='';if(passo.tom)caixa.dataset.tom=passo.tom;caixa.append(el('strong',passo.titulo));if(passo.texto)caixa.append(el('p',passo.texto));
+  if(passo.pedir){const b=el('button','Pedir liberação para agendar','progress-liberacao-botao');b.type='button';b.dataset.pedirLiberacao='';b.onclick=()=>{b.disabled=true;document.dispatchEvent(new CustomEvent('sipa-pedir-liberacao',{detail:{botao:b}}));};caixa.append(b);}
+  partes.push(caixa);
+ }
+ let n=0;
+ for(const f of fasesDoAluno(j)){
+  const lista=el('ol',undefined,'progress-etapas progress-jornada-etapas');lista.setAttribute('aria-label',f.titulo+(varias&&j.autoescola?' · '+j.autoescola:''));lista.dataset.faseJornada=f.id;
+  for(const e of f.etapas){
+   n++;const li=el('li',undefined,'progress-etapa');li.dataset.estado=e.estado;li.dataset.etapaJornada=e.chave;if(e.chave==='liberacao')li.dataset.liberacaoAgendamento=e.estado;
+   const marca=el('span',e.estado==='feito'?'✓':e.estado==='falhou'?'!':e.estado==='dispensada'?'–':String(n),'progress-etapa-marca');marca.setAttribute('aria-hidden','true');
+   const texto=el('div',undefined,'progress-etapa-texto');texto.append(el('strong',e.titulo),el('span',e.selo,'progress-etapa-situacao progress-etapa-selo'));if(e.detalhe)texto.append(el('small',e.detalhe));
+   if(e.estado==='atual')li.setAttribute('aria-current','step');
+   li.append(marca,texto);lista.append(li);
+  }
+  partes.push(el('h3',f.titulo),lista);
+ }
+ if(!varias)return partes;
+ const bloco=el('div',undefined,'progress-jornada-matricula');bloco.dataset.jornadaAutoescola=j.autoescolaId||'';bloco.append(...partes);return [bloco];
+}
+function apresentarAcompanhamento(dados,apos,resumoAulas){
  let raiz=document.querySelector('[data-acompanhamento-aluno]');
+ document.querySelector('[data-aviso-liberacao]')?.remove();
  if(!dados){raiz?.remove();return;}
  if(!raiz){raiz=document.createElement('div');raiz.dataset.acompanhamentoAluno='';raiz.className='progress-admin-grid';apos.after(raiz);}
  raiz.replaceChildren();
  const el=(tag,texto,classe)=>{const n=document.createElement(tag);if(texto!==undefined)n.textContent=texto;if(classe)n.className=classe;return n;};
  const hoje=hojeBrasil(),exames=dados.exames||[];
  const secao=el('section',undefined,'progress-detail-card progress-admin-section progress-habilitacao');secao.dataset.habilitacaoAluno='';secao.setAttribute('aria-labelledby','progress-habilitacao-titulo');
- const topo=el('header'),titulo=el('h2','Sua habilitação');titulo.id='progress-habilitacao-titulo';
- const resumo=el('p',resumoExames(exames,hoje).texto,'progress-habilitacao-resumo');resumo.dataset.examesEmDia='';topo.append(titulo,resumo);secao.append(topo);
+ // 14/12/2026 (rodada da agIA, jornada): com as Jornadas da API, "Sua jornada" (etapas por fase, próximo passo e o pedido
+ // de liberação) no lugar da lista "Provas". Sem elas (laboratório ou API antiga), "Sua habilitação" como antes.
+ const jornadas=Array.isArray(dados.jornadas)&&dados.jornadas.length?dados.jornadas:null;
+ const topo=el('header'),titulo=el('h2',jornadas?'Sua jornada':'Sua habilitação');titulo.id='progress-habilitacao-titulo';
+ const resumo=jornadas?el('p',jornadas.length===1?textoContagem(jornadas[0]):jornadas.length+' autoescolas','progress-habilitacao-resumo'):el('p',resumoExames(exames,hoje).texto,'progress-habilitacao-resumo');
+ if(jornadas){resumo.dataset.jornadaResumo='';secao.dataset.jornadaAluno='';}else resumo.dataset.examesEmDia='';
+ topo.append(titulo,resumo);secao.append(topo);
+ const aulas=Object.values(resumoAulas?.categorias||{}),agendadas=aulas.reduce((n,c)=>n+(Number(c?.reservadas)||0),0),realizadas=aulas.reduce((n,c)=>n+(Number(c?.realizadas)||0),0);
+ if(jornadas){
+  const aviso=avisoDeLiberacao(jornadas,{agendadas,realizadas});
+  if(aviso&&apos?.before)apos.before(avisoDaAgia(el,aviso));
+  for(const j of jornadas)secao.append(...jornadaDoAluno(el,j,{varias:jornadas.length>1,agendadas,comAviso:!!aviso}));
+ }
+ const dispensado=jornadas?.every(jornadaDispensada);
  // 07/12/2026 (rodada da agIA, G2, #11 e #12): "Exames médicos" e "Avaliação psicológica" em blocos separados, como a
  // ficha. Os mesmos cartões de antes; o toxicológico fica nos exames médicos, só informativo (o resumo não o conta).
  const cartaoExame=exame=>{
@@ -72,12 +125,16 @@ function apresentarAcompanhamento(dados,apos){
   return card;
  };
  const grupos=gruposDeExamesDoAluno(exames);
+ if(!dispensado){
  secao.append(el('h3','Exames médicos'));
  const lista=el('ul',undefined,'progress-exames');lista.dataset.grupoExames='medicos';
  for(const exame of grupos.medicos)lista.append(cartaoExame(exame));
  if(!grupos.medicos.length)lista.append(el('li','Nenhum exame médico registrado.','progress-admin-note'));
  secao.append(lista);
- if(grupos.psicologica.length){const psicologica=el('ul',undefined,'progress-exames');psicologica.dataset.grupoExames='psicologica';for(const exame of grupos.psicologica)psicologica.append(cartaoExame(exame));secao.append(el('h3','Avaliação psicológica'),psicologica);}
+ }
+ if(!dispensado&&grupos.psicologica.length){const psicologica=el('ul',undefined,'progress-exames');psicologica.dataset.grupoExames='psicologica';for(const exame of grupos.psicologica)psicologica.append(cartaoExame(exame));secao.append(el('h3','Avaliação psicológica'),psicologica);}
+ if(jornadas)secao.append(el('p',dispensado?'Como você já é habilitado, exames médicos, avaliação psicológica, curso teórico, prova teórica e LADV ficam dispensados, e as provas práticas não se aplicam.':'A '+MARCA+' agenda suas provas quando os exames médicos e a avaliação psicológica estiverem em dia.','progress-admin-note'));
+ else{
  secao.append(el('h3','Provas'));
  const etapas=el('ol',undefined,'progress-etapas');etapas.setAttribute('aria-label','Etapas até a habilitação');
  etapasHabilitacao(dados,hoje).forEach((e,i)=>{
@@ -91,6 +148,7 @@ function apresentarAcompanhamento(dados,apos){
   li.append(marca,texto);etapas.append(li);
  });
  secao.append(etapas,el('p','A '+MARCA+' agenda suas provas quando os exames médicos e a avaliação psicológica estiverem em dia.','progress-admin-note'));
+ }
  // Fase 6: o PDF do agendamento da prova, anexado pela autoescola.
  const tentativas=(dados.provas||[]).flatMap(p=>(p.tentativas||[]).filter(t=>t.temAgendamento&&!t.resultado).map(t=>({data:t.data,hora:t.hora,id:t.id,campo:'agendamentoProva',erro:'Não foi possível baixar o agendamento.',
   texto:'Baixar agendamento · '+p.nome+(t.data?' · '+formatarData(t.data.slice(0,10)):'')+(t.hora?' às '+t.hora:t.periodo?' ('+(t.periodo===1?'manhã':'tarde')+')':''),
@@ -193,7 +251,7 @@ function montarSenhaPerfilLocal(servico){
 // aluno em nome da agIA, sem citar setor (quem cancelou continua na auditoria); o do aluno fica como era. quemCancelou
 // devolve a linha inteira do cartão.
 const CANCELAMENTO_PELA_AGIA='A '+MARCA+' registrou o cancelamento.';
-const QUEM_CANCELOU=Object.freeze({1:'Cancelamento feito pelo aluno',2:CANCELAMENTO_PELA_AGIA,3:CANCELAMENTO_PELA_AGIA,4:CANCELAMENTO_PELA_AGIA,5:CANCELAMENTO_PELA_AGIA});
+const QUEM_CANCELOU=Object.freeze({1:'Cancelamento feito por você',2:CANCELAMENTO_PELA_AGIA,3:CANCELAMENTO_PELA_AGIA,4:CANCELAMENTO_PELA_AGIA,5:CANCELAMENTO_PELA_AGIA});
 const ORIGEM_CANCELAMENTO=Object.freeze({aluno:1,recepcao:2,'recepção':2,gerencia:3,'gerência':3,master:4,diretoria:4,sistema:5});
 export function quemCancelou(origem){
     if(origem==null||origem==='')return null;
@@ -283,7 +341,7 @@ function abrirCancelamentoAlunoLocal(aula,dados,origem,aoConfirmar,servico){
 }
 
 // Aba Interesses (Minhas aulas): horários ocupados em que o aluno marcou interesse, com o Desmarcar.
-function montarInteressesAluno(servico){
+function montarInteressesAluno(servico,aoContar=()=>{}){
     const painel=document.createElement('section');painel.id='student-interests';painel.className='student-interests';painel.hidden=true;painel.setAttribute('aria-label','Fila de espera');
     const titulo=document.createElement('h2'),ajuda=document.createElement('p'),lista=document.createElement('div'),erro=document.createElement('p');
     // 06/12/2026 (junção com o Matheus): fica a "Fila de espera" da tarefa 3 (a vaga é oferecida sozinha a toda a fila).
@@ -292,6 +350,7 @@ function montarInteressesAluno(servico){
     async function carregar(){
         lista.replaceChildren();let itens;
         try{itens=await servico.listarInteresses();}catch(e){erro.textContent=e.message||'Não foi possível consultar seus interesses.';return;}
+        aoContar(itens.length);
         if(!itens.length){const p=document.createElement('p');p.className='sipa-local-empty';p.textContent='Você não está em nenhuma fila. Na agenda, clique num horário ocupado para entrar na fila de espera.';lista.append(p);return;}
         for(const i of itens){
             const card=document.createElement('article'),cabecalho=document.createElement('div'),h=document.createElement('h3'),situacao=document.createElement('strong'),info=document.createElement('p');
@@ -345,9 +404,23 @@ async function marcarNovidadesDasAbas(tabs,servico){
     tabs.addEventListener('click',e=>{if(e.target.closest('[data-vista=avisos]'))contar();if(!e.target.closest('[data-vista=atestados]'))setTimeout(contar,800);});window.addEventListener('focus',contar);
     await contar();
 }
+// 14/12/2026 (rodada da agIA, seção 8, prévia previa-minhas-aulas aprovada pelo João): a entrada prioriza a próxima aula
+// (cartão no topo, com as ações, os próximos compromissos e a faixa da agIA); a lista das próximas entra recolhida; as abas
+// têm contagem ("Aulas confirmadas" passou a "Próximas aulas"); o tipo da aula aparece em todos os cartões (selo ao lado da
+// situação e "Tipo da aula" nos detalhes) e filtra a lista, com a legenda "Tipos de aula"; realizadas e canceladas saem
+// por mês, com "Ver aulas anteriores" (mais 92 dias por vez, na API); a reserva que passou sem aceite é "Expirada sem
+// aceite". As funções de antes continuam: cancelar, reagendar, avaliar, enviar atestado, detalhes e histórico, crédito,
+// fila de espera, avisos e atestados.
+const TEXTO_SITUACAO=Object.freeze({1:'Confirmada',2:'Cancelada',3:'Reservada · aguardando aceite',4:'Recusada',5:'Presente',6:'Falta'});
+export function situacaoDaAulaDoAluno(aula,agora=Date.now()){
+    if(aula?.solicitacaoMedica&&aula.status!==1){const st=aula.solicitacaoMedica.status;return st==='aprovado'?(aula.status===6?'Falta · atestado aprovado':'Aula abonada'):st==='rejeitado'||st==='reprovado'?'Falta (atestado recusado)':'Atestado em análise';}
+    const passou=situacaoDaConfirmada(aula,agora);if(passou)return passou;
+    if(aula?.status===3&&!(Date.parse(aula.inicio)>agora))return 'Expirada sem aceite';
+    return TEXTO_SITUACAO[aula?.status]||'Situação não informada';
+}
+const VAZIO_DA_ABA=Object.freeze({realizadas:'Nenhuma presença ou falta registrada até o momento.',canceladas:'Nenhuma aula cancelada'});
 async function listarAulasAlunoLocal(servico,dados){
-    const estado={1:'Confirmada',2:'Cancelada',3:'Reservada · aguardando aceite',4:'Recusada',5:'Presente',6:'Falta'},agora=Date.now();
-    const futuras=dados.aulas.filter(a=>a.status===1&&Date.parse(a.inicio)>agora).sort((a,b)=>Date.parse(a.inicio)-Date.parse(b.inicio));
+    const agora=Date.now();
     const {confirmadas,passadas,realizadas,canceladas,atestados:comAtestado}=separarAulasDoAluno(dados.aulas,agora);
     // 17/11/2026 (pedido do usuário): as aulas realizadas ainda sem avaliação ganham "Avaliar minha aula" no cartão.
     let pendentesAvaliacao=new Map(),avaliacao=null;
@@ -361,8 +434,11 @@ async function listarAulasAlunoLocal(servico,dados){
     const principal=document.getElementById('lessons-list').closest('section')||document.getElementById('lessons-list').parentElement;
     const anterior=document.getElementById('past-lessons-list').closest('section')||document.getElementById('past-lessons-list').parentElement;
     document.getElementById('student-medical-requests')?.remove();
-    const atestados=montarAtestadosAluno(servico,dados);principal.after(atestados.painel);
-    document.getElementById('student-interests')?.remove();const interesses=servico.capacidades?.interesse?montarInteressesAluno(servico):null;if(interesses)principal.after(interesses.painel);
+    // A aula aberta na lista (Próximos compromissos e o "Ver aula" das reposições do atestado), em destaque por um instante.
+    const destacar=card=>{if(!card)return;card.classList.add('aula-destacada');card.scrollIntoView?.({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});card.focus?.({preventScroll:true});setTimeout(()=>card.classList.remove('aula-destacada'),2600);};
+    const atestados=montarAtestadosAluno(servico,dados,{irAula:id=>destacar(controle?.mostrarAula(id)),situacao:aula=>situacaoDaAulaDoAluno(aula,agora)});principal.after(atestados.painel);
+    const abaFila=()=>tabs.querySelector('[data-vista=interesses]');
+    document.getElementById('student-interests')?.remove();const interesses=servico.capacidades?.interesse?montarInteressesAluno(servico,n=>{const b=abaFila();if(b)b.textContent='Fila de espera ('+n+')';}):null;if(interesses)principal.after(interesses.painel);
     // 16/11/2026 (pedido do usuário): os avisos e as ofertas de horário (antes na página Mensagens) numa aba daqui, como
     // histórico. O componente é o mesmo (marcar como lido, aceitar a oferta); carrega na primeira vez que a aba abre.
     document.getElementById('student-avisos')?.remove();
@@ -372,101 +448,164 @@ async function listarAulasAlunoLocal(servico,dados){
         return {painel,carregar:async()=>{if(montado)return;montado=true;if(!document.querySelector('link[data-css-avisos]')){const l=document.createElement('link');l.rel='stylesheet';l.href=new URL('../../css/mensagens.css',import.meta.url).href;l.dataset.cssAvisos='';document.head.append(l);}host.textContent='Carregando avisos…';try{host.replaceChildren();await (await import('./mensagensAluno.js')).montarMensagensAluno(host,servico);}catch(e){montado=false;host.textContent=e?.message||'Não foi possível carregar os avisos.';}}};})():null;
     if(avisos)principal.after(avisos.painel);
     principal.before(tabs);
-    // As aulas com atestado aparecem na aba "Atestados médicos", abaixo dos pedidos (só quando houver alguma).
-    // 17/11/2026 (pedido do usuário): as aulas com atestado ficam só no cartão do atestado (a lista "Aulas com atestado"
-    // repetia as informações); por isso não há grupo "atestados" para a lista de baixo.
+    // As aulas com atestado ficam só no cartão do atestado (17/11/2026), na aba "Atestados médicos".
     void comAtestado;
     const grupos={realizadas,canceladas};
-    for(const [valor,nome] of [['confirmadas','Aulas confirmadas'],['realizadas','Aulas realizadas e faltas'],['canceladas','Aulas canceladas'],...(interesses?[['interesses','Fila de espera']]:[]),...(avisos?[['avisos','Avisos e ofertas']]:[]),['atestados','Atestados médicos']]){
-        const b=document.createElement('button');b.type='button';b.textContent=nome+(valor==='realizadas'?' ('+realizadas.length+')':'');b.dataset.vista=valor;b.setAttribute('aria-pressed',String(valor==='confirmadas'));
+    // O tipo de cada aula: o gravado; a reposição ligada ao atestado (aulaReposicaoId) é a Reposição de aula por atestado.
+    const reposicoes=dados.aluno?.reposicoes||[],comTipo=new Map();
+    for(const a of dados.aulas){const r=reposicaoDaAula(a,reposicoes,dados.aulas);if(r)comTipo.set(a.id,r);}
+    const aulaComTipo=aula=>comTipo.get(aula.id)||aula,tipoDe=aula=>tipoDaAula(aulaComTipo(aula))?.id||0;
+    // Período do histórico (só com a API, que lê por janelas; no laboratório, todas as aulas vêm): 90 dias; com "Ver aulas
+    // anteriores" ou com o histórico todo lido, desde a data da última janela (ou da primeira contratação).
+    const periodo=()=>!dados.historicoDesde?'':dados.historicoEstendido||dados.historicoCompleto?'desde '+formatarData(dados.historicoDesde):'nos últimos 90 dias';
+    let controle=null;
+    for(const [valor,nome] of [['confirmadas','Próximas aulas'],['realizadas','Aulas realizadas e faltas'],['canceladas','Aulas canceladas'],...(interesses?[['interesses','Fila de espera']]:[]),...(avisos?[['avisos','Avisos e ofertas']]:[]),['atestados','Atestados médicos']]){
+        const n={confirmadas:confirmadas.length,realizadas:realizadas.length,canceladas:canceladas.length}[valor];
+        const b=document.createElement('button');b.type='button';b.textContent=nome+(n===undefined?'':' ('+n+')');b.dataset.vista=valor;b.setAttribute('aria-pressed',String(valor==='confirmadas'));
         b.onclick=()=>{
             tabs.querySelectorAll('button').forEach(n=>n.setAttribute('aria-pressed',String(n===b)));if(tabs.scrollWidth>tabs.clientWidth){const r=b.getBoundingClientRect(),c=tabs.getBoundingClientRect();tabs.scrollLeft+=r.left-c.left-(c.width-r.width)/2;}principal.hidden=valor!=='confirmadas';anterior.hidden=['confirmadas','interesses','avisos'].includes(valor)||(valor==='atestados'&&!grupos.atestados);atestados.painel.hidden=valor!=='atestados';if(avisos){avisos.painel.hidden=valor!=='avisos';if(valor==='avisos')avisos.carregar();}if(interesses){interesses.painel.hidden=valor!=='interesses';if(valor==='interesses')interesses.carregar();}const limpeza=document.getElementById('cleanup-cancelamentos');if(limpeza)limpeza.hidden=valor!=='canceladas';
-            if(!grupos[valor])return;
-            const grupo=grupos[valor],ids=new Set(grupo.map(a=>a.id));document.querySelectorAll('#past-lessons-list [data-aula-local]').forEach(n=>n.hidden=!ids.has(n.dataset.aulaLocal));
-            const h=anterior.querySelector('h2');if(h)h.textContent=valor==='atestados'?'Aulas com atestado':nome;const legenda=anterior.querySelector('.lessons-card-header > div > span');if(legenda)legenda.textContent=({canceladas:'HISTÓRICO DE CANCELAMENTOS',realizadas:'PRESENÇAS E FALTAS',atestados:'ACOMPANHE O ATESTADO'})[valor]||'REGISTROS PRESERVADOS';document.getElementById('past-lessons-count').textContent=String(grupo.length);anterior.querySelector('.local-view-empty')?.remove();
-            if(!grupo.length){const p=document.createElement('p');p.className='local-view-empty';p.textContent=valor==='realizadas'?'Nenhuma presença ou falta registrada até o momento.':'Nenhuma aula nesta visualização.';anterior.append(p);}
+            if(grupos[valor]){
+                const grupo=grupos[valor],ids=new Set(grupo.map(a=>a.id));document.querySelectorAll('#past-lessons-list [data-aula-local]').forEach(n=>n.hidden=!ids.has(n.dataset.aulaLocal));
+                const h=anterior.querySelector('h2');if(h)h.textContent=nome;const legenda=anterior.querySelector('.lessons-card-header > div > span');if(legenda)legenda.textContent=({canceladas:'HISTÓRICO DE CANCELAMENTOS',realizadas:'PRESENÇAS E FALTAS'})[valor]||'REGISTROS PRESERVADOS';anterior.querySelector('.local-view-empty')?.remove();
+                if(!grupo.length){const p=document.createElement('p');p.className='local-view-empty';p.textContent=valor==='canceladas'?VAZIO_DA_ABA.canceladas+(periodo()?' '+periodo():'')+'.':VAZIO_DA_ABA[valor]||'Nenhuma aula nesta visualização.';(document.getElementById('past-lessons-list')||anterior).append(p);}
+            }
+            // A lista e os filtros da aba (a lista das próximas abre ao clicar na aba).
+            controle?.aplicar({abrir:valor==='confirmadas'});
         };tabs.append(b);
     }
+    if(interesses&&servico.listarInteresses)servico.listarInteresses().then(l=>{const b=abaFila();if(b&&Array.isArray(l))b.textContent='Fila de espera ('+l.length+')';},()=>{});
     void marcarNovidadesDasAbas(tabs,servico);
-    // "Antes da sua aula" recolhível: fechado no celular, aberto no desktop.
-    document.getElementById('lesson-attendance')?.remove();if(futuras.length){const aviso=orientacoesComparecimento(true),bloco=document.createElement('details'),resumo=document.createElement('summary');resumo.textContent=aviso.firstElementChild.textContent;bloco.id='lesson-attendance';bloco.className='lesson-attendance lesson-attendance-recolhivel';bloco.append(resumo,...[...aviso.children].slice(1));bloco.open=!matchMedia('(max-width:767px)').matches;document.getElementById('lessons-list').before(bloco);}
-    principal.hidden=false;anterior.hidden=true;const h=principal.querySelector('h2');if(h)h.textContent='Minhas aulas confirmadas';
+    // As peças de cada aula: as mesmas no cartão da lista e no da próxima aula.
+    const nomeDe=id=>dados.registros.find(r=>r.id===id)?.nome||'Não informado';
+    const nomeCategoria=aula=>aula.categoria?(NOMES_CATEGORIA[aula.categoria]?aula.categoria+' — '+NOMES_CATEGORIA[aula.categoria]:aula.categoria):'Não informada';
+    const seloDe=aula=>seloTipoAulaDoAluno(aulaComTipo(aula));
+    function detalhesDe(aula){
+        const reposicao=comTipo.get(aula.id)||null;
+        const detalhes=document.createElement('details');detalhes.className='local-lesson-history';const resumo=document.createElement('summary');resumo.textContent='Detalhes e histórico';detalhes.append(resumo);
+        const textoDetalhe=valor=>{const p=document.createElement('p');p.textContent=valor;detalhes.append(p);};
+        // 07/12/2026 (G1) e 14/12/2026: o tipo da aula na variante do aluno (sem a remuneração), em todas as aulas com tipo.
+        const tipo=textoTipoAulaDoAluno(aulaComTipo(aula));if(tipo)textoDetalhe('Tipo da aula: '+tipo+'.');
+        const consome=(aula.status===2&&aula.cancelamento?.credito==='retido')||[1,5,6].includes(aula.status)||([3,4].includes(aula.status)&&Date.parse(aula.inicio)>agora);
+        textoDetalhe('Crédito: '+(consome?'contabilizado no saldo atual conforme a situação da aula.':'não contabiliza consumo no saldo atual.'));
+        if(reposicao?.reposicao?.aulaOrigemInicio)textoDetalhe('Repõe a aula de '+formatarData(reposicao.reposicao.aulaOrigemInicio.slice(0,10))+', '+reposicao.reposicao.aulaOrigemInicio.slice(11,16)+', abonada pelo atestado aprovado.');
+        if(aula.cancelamento){
+            const c=aula.cancelamento;textoDetalhe('Cancelamento: '+(c.dentroPrazo?'dentro':'fora')+' do prazo de 48 horas úteis · Crédito '+c.credito+' · Frequência: '+({cancelada:'cancelada',falta:'falta',justificativa_pendente:'justificativa pendente'})[c.frequencia]+'.');
+            if(aula.solicitacaoMedica){textoDetalhe('Análise médica: '+(STATUS_MEDICO[aula.solicitacaoMedica.status]||'Estado anterior preservado'));}else if(c.justificativa){const j=c.justificativa;const estado=j.estado==='aguardando_apresentacao'&&Date.now()>Date.parse(j.prazoApresentacao)?'Prazo encerrado para apresentação':({aguardando_apresentacao:'Aguardando apresentação do atestado',aguardando_analise:'Aguardando análise',aprovado:'Aprovado',rejeitado:'Rejeitado',prazo_encerrado:'Prazo encerrado'})[j.estado]||'Estado da justificativa não informado';textoDetalhe('Justificativa: '+estado+' · Prazo: '+dataHoraBrasilia(j.prazoApresentacao)+'. Nenhuma aprovação automática.');const contato=document.createElement('a');contato.href='https://wa.me/55227998713181?text=Ol%C3%A1!%20Gostaria%20de%20orienta%C3%A7%C3%B5es%20da%20recep%C3%A7%C3%A3o.';contato.target='_blank';contato.rel='noopener noreferrer';contato.textContent='Falar com a autoescola';detalhes.append(contato);}
+        }
+        if(aula.motivoCancelamento)textoDetalhe('Motivo do cancelamento: '+aula.motivoCancelamento);
+        const eventos=Array.isArray(aula.historico)?aula.historico:[],cancelamento=[...eventos].reverse().find(e=>e.status===2&&e.em);
+        if(cancelamento)textoDetalhe('Cancelamento registrado em '+dataHoraBrasilia(cancelamento.em)+'.');
+        if(eventos.length){const ul=document.createElement('ul');for(const evento of eventos){const li=document.createElement('li');li.textContent=(TEXTO_SITUACAO[evento.status]||'Atualização registrada')+(evento.em?' · '+dataHoraBrasilia(evento.em):'')+(evento.motivo?' · Motivo: '+evento.motivo:'');ul.append(li);}detalhes.append(ul);}else if(dados.integrado){const conteudo=document.createElement('p');conteudo.textContent='Abra para consultar o histórico.';detalhes.append(conteudo);detalhes.addEventListener('toggle',async()=>{if(!detalhes.open||detalhes.dataset.carregado)return;detalhes.dataset.carregado='true';conteudo.textContent='Consultando histórico…';try{const eventos=await servico.consultarHistorico(aula.id);conteudo.textContent=eventos.length?'':'Nenhuma alteração registrada.';for(const e of eventos){const p=document.createElement('p');p.textContent=(e.tipo?.descricao||'Atualização')+' · '+dataHoraBrasilia(e.quando)+(e.motivo?' · '+e.motivo:'');detalhes.append(p);}}catch{delete detalhes.dataset.carregado;conteudo.textContent='Não foi possível consultar o histórico. Feche e abra para tentar novamente.';}});}else textoDetalhe('Nenhuma alteração adicional registrada.');
+        return detalhes;
+    }
+    function acoesDe(aula){
+        const botoes=[],horarioPassou=situacaoDaConfirmada(aula,agora);
+        // 17/11/2026: a confirmada que já começou não mostra mais o "Cancelar aula" (ficava apagado, sem uso).
+        if(aula.status===5&&avaliacao&&pendentesAvaliacao.has(aula.id)){
+            const avaliar=document.createElement('button');avaliar.type='button';avaliar.className='local-lesson-avaliar';avaliar.dataset.avaliarAula=aula.id;avaliar.textContent='Avaliar minha aula';
+            avaliar.onclick=()=>avaliacao.abrirAvaliacao(servico,pendentesAvaliacao.get(aula.id),{aoEnviar:()=>{pendentesAvaliacao.delete(aula.id);const ok=document.createElement('span');ok.className='local-lesson-avaliada';ok.textContent='✓ Aula avaliada';avaliar.replaceWith(ok);}});
+            botoes.push(avaliar);
+        }
+        if([1,3,4].includes(aula.status)&&!horarioPassou){
+            const cancelar=document.createElement('button');cancelar.type='button';cancelar.className='local-lesson-cancel';cancelar.textContent='Cancelar aula';cancelar.disabled=servico.capacidades?.cancelamento!==true||(aula.status===1&&!(Date.parse(aula.inicio)>Date.now()));
+            if(cancelar.disabled)cancelar.title=servico.capacidades?.cancelamento!==true?'Cancelamento indisponível até a validação da política de créditos pelo serviço.':'A aula já foi iniciada.';
+            cancelar.onclick=()=>abrirCancelamentoAlunoLocal(aula,dados,cancelar,async (motivo,opcoes)=>{await servico.cancelarReservaLocal(aula.id,motivo,opcoes);await listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal());},servico);
+            // 18/11/2026 (pedido do usuário): "Reagendar aula" ao lado do "Cancelar aula" (confirmada ou aguardando aceite, futura).
+            if(servico.reagendarAula&&[1,3].includes(aula.status)&&Date.parse(aula.inicio)>Date.now()){
+                const reagendar=document.createElement('button');reagendar.type='button';reagendar.className='local-lesson-reagendar';reagendar.dataset.reagendarAula=aula.id;reagendar.textContent='Reagendar aula';
+                reagendar.onclick=async()=>{reagendar.disabled=true;try{const {abrirReagendamentoAula}=await import('./reagendarAula.js');reagendar.disabled=false;abrirReagendamentoAula(aula,servico,reagendar,{aoConcluir:async()=>listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal())});}catch{reagendar.disabled=false;}};
+                botoes.push(reagendar);
+            }
+            botoes.push(cancelar);
+        }
+        return botoes;
+    }
+    // A reposição de atestado diz de qual aula ela é e leva ao atestado (aba "Atestados médicos").
+    function notaReposicaoDe(aula){
+        const r=comTipo.get(aula.id);if(!r)return null;
+        const origem=r.reposicao?.aulaOrigemInicio,p=document.createElement('p');p.className='aula-tipo-nota';
+        p.textContent='A '+MARCA+' identificou esta aula como Reposição de aula por atestado'+(origem?' (repõe a aula de '+formatarData(origem.slice(0,10))+', '+origem.slice(11,16)+')':'')+'.';
+        const origemId=reposicoes.find(x=>x.aulaReposicaoId===aula.id)?.aulaOrigemId,atestadoId=dados.aulas.find(a=>a.id===origemId)?.solicitacaoMedica?.id;
+        if(atestadoId){const ver=document.createElement('button');ver.type='button';ver.className='medical-follow-link';ver.dataset.irAtestado=atestadoId;ver.textContent='Ver atestado';ver.onclick=()=>{tabs.querySelector('[data-vista=atestados]')?.click();atestados.destacar(atestadoId);};p.append(' ',ver);}
+        return p;
+    }
+    function cartaoDaAula(aula,mes){
+        const card=document.createElement('article');card.className='student-local-lesson confirmed-lesson';card.dataset.aulaLocal=aula.id;card.dataset.status=aula.status;card.tabIndex=-1;if(mes)card.dataset.mes=mes.chave;
+        const cabecalho=document.createElement('div');cabecalho.className='local-lesson-heading';const h=document.createElement('h3');h.textContent=dataHoraBrasilia(aula.inicio)+(aula.fim?' às '+horaBrasilia(aula.fim):'');
+        const situacao=document.createElement('strong');situacao.className='local-lesson-status';situacao.textContent=situacaoDaAulaDoAluno(aula,agora);
+        if(situacaoDaConfirmada(aula,agora))card.dataset.horarioPassou='';
+        // 17/11/2026 (pedido do usuário): o selo diz o que aconteceu com o atestado (não "Faltoso", que parecia erro).
+        if(aula.solicitacaoMedica&&aula.status!==1){const st=aula.solicitacaoMedica.status;card.dataset.atestado=st==='aprovado'?'aprovado':st==='rejeitado'||st==='reprovado'?'recusado':'analise';}
+        // 07/12/2026 (G1, decisão #5) e 14/12/2026 (prévia): o selo do tipo ao lado da situação, no topo do cartão (REP na
+        // reposição de atestado, com o nome por extenso no title).
+        if(comTipo.has(aula.id))card.dataset.reposicao='';
+        const selos=document.createElement('span');selos.className='aula-selos';const selo=seloDe(aula);if(selo)selos.append(selo);selos.append(situacao);
+        cabecalho.append(h,selos);
+        const infos=document.createElement('dl');infos.className='local-lesson-fields';
+        for(const [rotulo,valor] of [['Categoria',nomeCategoria(aula)],[aula.categoria==='D'?'Local da aula':'Unidade',nomeLocalDaReserva(aula)],['Instrutor',nomeDe(aula.instrutor)],['Veículo',nomeDe(aula.veiculo)]]){
+            const campo=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=rotulo;dd.textContent=valor;campo.append(dt,dd);infos.append(campo);
+        }
+        card.append(cabecalho,infos);
+        const nota=notaReposicaoDe(aula);if(nota)card.append(nota);
+        // 17/11/2026 (pedido do usuário): a cancelada em cartão baixo (sem o bloco do local) e com quem cancelou e o motivo.
+        if(aula.status===2){card.classList.add('local-lesson-cancelada');card.append(linhaDoCancelamento(aula));}
+        // 17/11/2026 (pedido do usuário): a falta nunca volta para o saldo; o cartão diz isso.
+        if(aula.status===6&&!aula.solicitacaoMedica){const p=document.createElement('p');p.className='local-lesson-falta-info';p.dataset.faltaInfo='';const t=document.createElement('strong');t.textContent='Falta registrada';// 25/11/2026 (pedido do usuário): com atestado médico, o aluno envia em até 72 horas do fim da aula; aprovado, a falta
+            // continua registrada, o crédito volta e a próxima aula da categoria é a reposição.
+            const prazoAtestado=Date.parse(aula.fim||aula.inicio)+72*3600000,podeAtestar=servico.capacidades?.solicitacaoMedica!==false&&Date.now()<=prazoAtestado;
+            p.append(t,document.createTextNode(podeAtestar?' · Esta aula foi descontada do seu saldo. Se você tem atestado médico, envie até '+dataHoraBrasilia(new Date(prazoAtestado).toISOString())+' para pedir o abono.':' · Esta aula foi descontada do seu saldo e não é devolvida.'));card.append(p);
+            if(podeAtestar){const enviar=document.createElement('button');enviar.type='button';enviar.className='local-lesson-atestado';enviar.dataset.atestadoFalta=aula.id;enviar.textContent='Enviar atestado';enviar.onclick=()=>abrirSolicitacaoMedica({aula,servico,origem:enviar,aoConcluir:async()=>{await listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal());}});p.append(enviar);}}
+        if(aula.solicitacaoMedica){
+            const aviso=document.createElement('p');aviso.className='student-medical-state';aviso.dataset.medicalStatus=aula.solicitacaoMedica.status;
+            aviso.append(document.createTextNode(aula.status===6?'Atestado da falta · ':'Cancelamento por motivo médico · '),situacaoMedica(aula.solicitacaoMedica));
+            const acompanhar=document.createElement('button');acompanhar.type='button';acompanhar.className='medical-follow-link';acompanhar.textContent='Acompanhar atestado';acompanhar.dataset.medicalFollow=aula.solicitacaoMedica.id;
+            acompanhar.onclick=()=>{tabs.querySelector('[data-vista=atestados]').click();atestados.destacar(aula.solicitacaoMedica.id);};aviso.append(document.createTextNode(' '),acompanhar);card.append(aviso);
+        }
+        // Todas as abas usam o mesmo cartão: local com "Ver localização" e, no rodapé, detalhes à esquerda e ação à direita.
+        const acoes=document.createElement('div'),local=localDaReserva(aula,false);local.classList.add('confirmed-lesson-location');acoes.className='confirmed-lesson-actions';card.append(...(aula.status===2?[]:[local]),acoes);acoes.append(detalhesDe(aula),...acoesDe(aula));
+        return card;
+    }
+    principal.hidden=false;anterior.hidden=true;const h=principal.querySelector('h2');if(h)h.textContent='Próximas aulas';
+    document.getElementById('lesson-attendance')?.remove();
     for(const [id,aulas] of [['lessons-list',confirmadas],['past-lessons-list',passadas]]){
         const lista=document.getElementById(id);lista.replaceChildren();
-        if(!aulas.length){const p=document.createElement('p');p.className='sipa-local-empty';p.textContent=id==='lessons-list'?'Você ainda não possui aulas futuras confirmadas.':'';lista.append(p);}
+        if(!aulas.length){const p=document.createElement('p');p.className='sipa-local-empty';p.textContent=id==='lessons-list'?'Você ainda não possui aulas futuras agendadas.':'';lista.append(p);}
+        let mesAtual='';
         for(const aula of aulas){
-            const card=document.createElement('article');card.className='student-local-lesson confirmed-lesson';card.dataset.aulaLocal=aula.id;card.dataset.status=aula.status;
-            const cabecalho=document.createElement('div');cabecalho.className='local-lesson-heading';const h=document.createElement('h3');h.textContent=dataHoraBrasilia(aula.inicio)+(aula.fim?' às '+horaBrasilia(aula.fim):'');const situacao=document.createElement('strong');situacao.className='local-lesson-status';situacao.textContent=estado[aula.status]||'Situação não informada';
-            const horarioPassou=situacaoDaConfirmada(aula,agora);if(horarioPassou){situacao.textContent=horarioPassou;card.dataset.horarioPassou='';}
-            // Fase 3 (5.4): a aula com atestado fica como faltoso; a que repõe aparece como reposição por atestado.
-            const reposicoes=dados.aluno?.reposicoes||[];
-            // 17/11/2026 (pedido do usuário): o selo diz o que aconteceu com o atestado (não "Faltoso", que parecia erro).
-            if(aula.solicitacaoMedica&&aula.status!==1){const st=aula.solicitacaoMedica.status;situacao.textContent=st==='aprovado'?(aula.status===6?'Falta · atestado aprovado':'Aula abonada'):st==='rejeitado'||st==='reprovado'?'Falta (atestado recusado)':'Atestado em análise';card.dataset.atestado=st==='aprovado'?'aprovado':st==='rejeitado'||st==='reprovado'?'recusado':'analise';}
-            // 07/12/2026 (rodada da agIA, G1, decisão #5): no lugar do " · Reposição por atestado", o selo REP ao lado do
-            // horário e, em "Detalhes e histórico", "Reposição de aula por atestado" (variante do aluno, sem a remuneração).
-            const reposicao=reposicaoDaAula(aula,reposicoes,dados.aulas);
-            if(reposicao){const selo=seloTipoAulaDoAluno(reposicao);if(selo)h.append(' ',selo);card.dataset.reposicao='';}
-            cabecalho.append(h,situacao);
-            const infos=document.createElement('dl');infos.className='local-lesson-fields';
-            for(const [rotulo,valor] of [['Categoria',aula.categoria?(NOMES_CATEGORIA[aula.categoria]?aula.categoria+' — '+NOMES_CATEGORIA[aula.categoria]:aula.categoria):'Não informada'],[aula.categoria==='D'?'Local da aula':'Unidade',nomeLocalDaReserva(aula)],['Instrutor',dados.registros.find(r=>r.id===aula.instrutor)?.nome||'Não informado'],['Veículo',dados.registros.find(r=>r.id===aula.veiculo)?.nome||'Não informado']]){
-                const campo=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=rotulo;dd.textContent=valor;campo.append(dt,dd);infos.append(campo);
-            }
-            const detalhes=document.createElement('details');detalhes.className='local-lesson-history';const resumo=document.createElement('summary');resumo.textContent='Detalhes e histórico';detalhes.append(resumo);
-            const textoDetalhe=valor=>{const p=document.createElement('p');p.textContent=valor;detalhes.append(p);};
-            const consome=(aula.status===2&&aula.cancelamento?.credito==='retido')||[1,5,6].includes(aula.status)||([3,4].includes(aula.status)&&Date.parse(aula.inicio)>agora);
-            textoDetalhe('Crédito: '+(consome?'contabilizado no saldo atual conforme a situação da aula.':'não contabiliza consumo no saldo atual.'));
-            if(reposicao)textoDetalhe('Tipo da aula: '+textoTipoAulaDoAluno(reposicao)+'.');
-            if(aula.cancelamento){
-                const c=aula.cancelamento;textoDetalhe('Cancelamento: '+(c.dentroPrazo?'dentro':'fora')+' do prazo de 48 horas úteis · Crédito '+c.credito+' · Frequência: '+({cancelada:'cancelada',falta:'falta',justificativa_pendente:'justificativa pendente'})[c.frequencia]+'.');
-                if(aula.solicitacaoMedica){textoDetalhe('Análise médica: '+(STATUS_MEDICO[aula.solicitacaoMedica.status]||'Estado anterior preservado'));}else if(c.justificativa){const j=c.justificativa;const estado=j.estado==='aguardando_apresentacao'&&Date.now()>Date.parse(j.prazoApresentacao)?'Prazo encerrado para apresentação':({aguardando_apresentacao:'Aguardando apresentação do atestado',aguardando_analise:'Aguardando análise',aprovado:'Aprovado',rejeitado:'Rejeitado',prazo_encerrado:'Prazo encerrado'})[j.estado]||'Estado da justificativa não informado';textoDetalhe('Justificativa: '+estado+' · Prazo: '+dataHoraBrasilia(j.prazoApresentacao)+'. Nenhuma aprovação automática.');const contato=document.createElement('a');contato.href='https://wa.me/55227998713181?text=Ol%C3%A1!%20Gostaria%20de%20orienta%C3%A7%C3%B5es%20da%20recep%C3%A7%C3%A3o.';contato.target='_blank';contato.rel='noopener noreferrer';contato.textContent='Falar com a autoescola';detalhes.append(contato);}
-            }
-            if(aula.motivoCancelamento)textoDetalhe('Motivo do cancelamento: '+aula.motivoCancelamento);
-            const eventos=Array.isArray(aula.historico)?aula.historico:[],cancelamento=[...eventos].reverse().find(e=>e.status===2&&e.em);
-            if(cancelamento)textoDetalhe('Cancelamento registrado em '+dataHoraBrasilia(cancelamento.em)+'.');
-            if(eventos.length){const ul=document.createElement('ul');for(const evento of eventos){const li=document.createElement('li');li.textContent=(estado[evento.status]||'Atualização registrada')+(evento.em?' · '+dataHoraBrasilia(evento.em):'')+(evento.motivo?' · Motivo: '+evento.motivo:'');ul.append(li);}detalhes.append(ul);}else if(dados.integrado){const conteudo=document.createElement('p');conteudo.textContent='Abra para consultar o histórico.';detalhes.append(conteudo);detalhes.addEventListener('toggle',async()=>{if(!detalhes.open||detalhes.dataset.carregado)return;detalhes.dataset.carregado='true';conteudo.textContent='Consultando histórico…';try{const eventos=await servico.consultarHistorico(aula.id);conteudo.textContent=eventos.length?'':'Nenhuma alteração registrada.';for(const e of eventos){const p=document.createElement('p');p.textContent=(e.tipo?.descricao||'Atualização')+' · '+dataHoraBrasilia(e.quando)+(e.motivo?' · '+e.motivo:'');detalhes.append(p);}}catch{delete detalhes.dataset.carregado;conteudo.textContent='Não foi possível consultar o histórico. Feche e abra para tentar novamente.';}});}else textoDetalhe('Nenhuma alteração adicional registrada.');
-            card.append(cabecalho,infos);
-            // 17/11/2026 (pedido do usuário): a cancelada em cartão baixo (sem o bloco do local) e com quem cancelou e o motivo.
-            if(aula.status===2){card.classList.add('local-lesson-cancelada');card.append(linhaDoCancelamento(aula));}
-            // 17/11/2026 (pedido do usuário): a falta nunca volta para o saldo; o cartão diz isso.
-            if(aula.status===6&&!aula.solicitacaoMedica){const p=document.createElement('p');p.className='local-lesson-falta-info';p.dataset.faltaInfo='';const t=document.createElement('strong');t.textContent='Falta registrada';// 25/11/2026 (pedido do usuário): com atestado médico, o aluno envia em até 72 horas do fim da aula; aprovado, a falta
-                // continua registrada, o crédito volta e a próxima aula da categoria é a reposição.
-                const prazoAtestado=Date.parse(aula.fim||aula.inicio)+72*3600000,podeAtestar=servico.capacidades?.solicitacaoMedica!==false&&Date.now()<=prazoAtestado;
-                p.append(t,document.createTextNode(podeAtestar?' · Esta aula foi descontada do seu saldo. Se você tem atestado médico, envie até '+dataHoraBrasilia(new Date(prazoAtestado).toISOString())+' para pedir o abono.':' · Esta aula foi descontada do seu saldo e não é devolvida.'));card.append(p);
-                if(podeAtestar){const enviar=document.createElement('button');enviar.type='button';enviar.className='local-lesson-atestado';enviar.dataset.atestadoFalta=aula.id;enviar.textContent='Enviar atestado';enviar.onclick=()=>abrirSolicitacaoMedica({aula,servico,origem:enviar,aoConcluir:async()=>{await listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal());}});p.append(enviar);}}
-            if(aula.solicitacaoMedica){
-                const aviso=document.createElement('p');aviso.className='student-medical-state';aviso.dataset.medicalStatus=aula.solicitacaoMedica.status;
-                aviso.append(document.createTextNode(aula.status===6?'Atestado da falta · ':'Cancelamento por motivo médico · '),situacaoMedica(aula.solicitacaoMedica));
-                const acompanhar=document.createElement('button');acompanhar.type='button';acompanhar.className='medical-follow-link';acompanhar.textContent='Acompanhar atestado';acompanhar.dataset.medicalFollow=aula.solicitacaoMedica.id;
-                acompanhar.onclick=()=>{tabs.querySelector('[data-vista=atestados]').click();atestados.destacar(aula.solicitacaoMedica.id);};aviso.append(document.createTextNode(' '),acompanhar);card.append(aviso);
-            }
-            // Todas as abas usam o mesmo cartão: local com "Ver localização" e, no rodapé, detalhes à esquerda e ação à direita.
-            const acoes=document.createElement('div'),local=localDaReserva(aula,false);local.classList.add('confirmed-lesson-location');acoes.className='confirmed-lesson-actions';card.append(...(aula.status===2?[]:[local]),acoes);acoes.append(detalhes);
-            // 17/11/2026: a confirmada que já começou não mostra mais o "Cancelar aula" (ficava apagado, sem uso).
-            if(aula.status===5&&avaliacao&&pendentesAvaliacao.has(aula.id)){
-                const avaliar=document.createElement('button');avaliar.type='button';avaliar.className='local-lesson-avaliar';avaliar.dataset.avaliarAula=aula.id;avaliar.textContent='Avaliar minha aula';
-                avaliar.onclick=()=>avaliacao.abrirAvaliacao(servico,pendentesAvaliacao.get(aula.id),{aoEnviar:()=>{pendentesAvaliacao.delete(aula.id);const ok=document.createElement('span');ok.className='local-lesson-avaliada';ok.textContent='✓ Aula avaliada';avaliar.replaceWith(ok);}});
-                acoes.append(avaliar);
-            }
-            if([1,3,4].includes(aula.status)&&!horarioPassou){
-                const cancelar=document.createElement('button');cancelar.type='button';cancelar.className='local-lesson-cancel';cancelar.textContent='Cancelar aula';cancelar.disabled=servico.capacidades?.cancelamento!==true||(aula.status===1&&!(Date.parse(aula.inicio)>Date.now()));
-                if(cancelar.disabled)cancelar.title=servico.capacidades?.cancelamento!==true?'Cancelamento indisponível até a validação da política de créditos pelo serviço.':'A aula já foi iniciada.';
-                cancelar.onclick=()=>abrirCancelamentoAlunoLocal(aula,dados,cancelar,async (motivo,opcoes)=>{await servico.cancelarReservaLocal(aula.id,motivo,opcoes);await listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal());},servico);
-                // 18/11/2026 (pedido do usuário): "Reagendar aula" ao lado do "Cancelar aula" (confirmada ou aguardando aceite, futura).
-                if(servico.reagendarAula&&[1,3].includes(aula.status)&&Date.parse(aula.inicio)>Date.now()){
-                    const reagendar=document.createElement('button');reagendar.type='button';reagendar.className='local-lesson-reagendar';reagendar.dataset.reagendarAula=aula.id;reagendar.textContent='Reagendar aula';
-                    reagendar.onclick=async()=>{reagendar.disabled=true;try{const {abrirReagendamentoAula}=await import('./reagendarAula.js');reagendar.disabled=false;abrirReagendamentoAula(aula,servico,reagendar,{aoConcluir:async()=>listarAulasAlunoLocal(servico,await servico.dadosAlunoLocal())});}catch{reagendar.disabled=false;}};
-                    acoes.append(reagendar);
-                }
-                acoes.append(cancelar);
-            }
-            lista.append(card);
+            // Realizadas e canceladas por mês (a aba e a página mostram só os meses com aula visível).
+            const mes=id==='past-lessons-list'?mesDaAula(aula.inicio):null;
+            if(mes&&mes.chave!==mesAtual){const m=document.createElement('div');m.className='aulas-mes';m.dataset.mes=mes.chave;m.textContent=mes.nome;lista.append(m);mesAtual=mes.chave;}
+            lista.append(cartaoDaAula(aula,mes));
         }
     }
-    const texto=(id,v)=>{const n=document.getElementById(id);if(n)n.textContent=v;};texto('total-lessons',String(futuras.length));texto('lessons-count',String(futuras.length));texto('past-lessons-count',String(passadas.length));texto('next-lesson-summary',futuras.length?dataHoraBrasilia(futuras[0].inicio):'Nenhuma aula agendada');
+    const texto=(id,v)=>{const n=document.getElementById(id);if(n)n.textContent=v;};texto('lessons-count',String(confirmadas.length));texto('past-lessons-count',String(passadas.length));
     if(vistaAnterior!=='confirmadas')tabs.querySelector('[data-vista='+vistaAnterior+']')?.click();
-    montarFiltrosAulas(principal,anterior,{confirmadas,...grupos},tabs);
-    const campo=document.querySelector('.lessons-summary .summary-card:last-child > div');if(campo){campo.querySelector('span').textContent='LOCAL DA PRÓXIMA AULA';campo.querySelector('strong').textContent=futuras.length?nomeLocalDaReserva(futuras[0]):'Nenhuma aula agendada';}
-
+    controle=montarFiltrosAulas(principal,anterior,{confirmadas,...grupos},tabs,{tipoDe});
+    // "Ver aulas anteriores": mais 92 dias de histórico por vez (só com a API; no laboratório, tudo já vem). Sem mais
+    // histórico (antes da primeira contratação ou janela vazia), só o "Mostrando desde", sem o botão.
+    document.querySelectorAll('.aulas-anteriores').forEach(n=>n.remove());
+    if(servico.carregarAulasAnteriores&&dados.historicoDesde){
+        const rodape=document.createElement('div');rodape.className='aulas-anteriores';const info=document.createElement('span');info.textContent='Mostrando '+(periodo()==='nos últimos 90 dias'?'os últimos 90 dias':periodo())+'.';info.setAttribute('aria-live','polite');
+        rodape.append(info);
+        if(!dados.historicoCompleto){
+            const mais=document.createElement('button');mais.type='button';mais.dataset.anteriores='';mais.textContent='Ver aulas anteriores';
+            mais.onclick=async()=>{if(mais.disabled)return;mais.disabled=true;info.textContent='Buscando aulas anteriores…';try{await listarAulasAlunoLocal(servico,await servico.carregarAulasAnteriores());(document.querySelector('.aulas-anteriores button')||document.querySelector('.aulas-anteriores span'))?.focus?.();}catch(e){mais.disabled=false;info.textContent=e?.message||'Não foi possível buscar as aulas anteriores. Tente novamente.';}};
+            rodape.append(mais);
+        }
+        anterior.append(rodape);
+    }
+    // A entrada: a próxima aula em destaque, com as mesmas peças do cartão da lista.
+    const destaque=document.getElementById('proxima-aula');
+    if(destaque){
+        const antesDaAula=()=>{const aviso=orientacoesComparecimento(true),bloco=document.createElement('details'),resumo=document.createElement('summary');resumo.textContent=aviso.firstElementChild.textContent;bloco.id='lesson-attendance';bloco.className='lesson-attendance lesson-attendance-recolhivel';bloco.append(resumo,...[...aviso.children].slice(1));bloco.open=!matchMedia('(max-width:767px)').matches;return bloco;};
+        montarProximaAula(destaque,{proximas:confirmadas,agora,pecas:{
+            selo:seloDe,situacao:aula=>situacaoDaAulaDoAluno(aula,agora),notaReposicao:notaReposicaoDe,nomeTipo:aula=>tipoDaAula(aulaComTipo(aula))?.nome||'',
+            campos:aula=>[['Categoria',nomeCategoria(aula)],['Instrutor',nomeDe(aula.instrutor)],['Veículo',nomeDe(aula.veiculo)]],
+            local:aula=>aula.status===2?null:localDaReserva(aula,true),antesDaAula,detalhes:detalhesDe,acoes:acoesDe,
+            irPara:id=>destacar(controle?.mostrarAula(id)),abrirLista:()=>{controle?.limparFiltros();controle?.abrirLista();tabs.scrollIntoView?.({block:'start',behavior:'smooth'});principal.querySelector('h2')?.focus?.({preventScroll:true});}}});
+        // A faixa da agIA com a busca da antecipação chega depois (não segura a tela).
+        if(confirmadas.length&&servico.consultarAntecipacao)servico.consultarAntecipacao().then(r=>trocarFaixaDaAgia(destaque,r),()=>{});
+    }
 }
 
 async function iniciarReservaAlunoLocal(servico, inicial) {
@@ -487,7 +626,11 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
     const alterar=()=>{operacaoId=crypto.randomUUID();};
     function mensagem(v){feedback.textContent=v;feedback.style.display='block';feedback.setAttribute('role','status');}
     // Fase 1: o aluno vê o que falta para agendar (validação da recepção, exames, teórica e LADV).
-    if(dados.aluno?.pendenciasAgendamento?.length){mensagem('Agendamento bloqueado. Falta: '+dados.aluno.pendenciasAgendamento.join(', ')+'.');feedback.setAttribute('role','alert');feedback.dataset.bookingPendencias='';
+    // 14/12/2026 (rodada da agIA, jornada): com a jornada da API (a da autoescola da matrícula), o que falta vem da etapa da
+    // liberação, na voz da agIA (sem o nome de setor das pendências antigas).
+    const jornadaDoBloqueio=jornadaDaMatricula(dados.acompanhamento?.jornadas,dados.aluno?.autoescolaId);
+    const etapaLiberacao=jornadaDoBloqueio?.etapas?.find(e=>e.chave==='liberacao');
+    if(dados.aluno?.pendenciasAgendamento?.length){mensagem('Agendamento bloqueado. '+(/^Falta/.test(etapaLiberacao?.detalhe||'')?etapaLiberacao.detalhe:'Falta: '+dados.aluno.pendenciasAgendamento.join(', ')+'.'));feedback.setAttribute('role','alert');feedback.dataset.bookingPendencias='';
         // 24/11/2026: falta a liberação: o pedido sai daqui também (ou o aviso de que já foi pedido).
         // 24/11/2026 (pente-fino): o mesmo aviso também no topo da página (antes ficava só no cartão de confirmação, no fim).
         const lib=dados.aluno.liberacaoAgendamento;
@@ -496,7 +639,7 @@ async function iniciarReservaAlunoLocal(servico, inicial) {
             b.onclick=async()=>{for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.disabled=true;try{await servico.solicitarLiberacao();for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.replaceWith('Pedido enviado. A '+MARCA+' avisa você quando o agendamento for liberado.');}catch(e){for(const x of document.querySelectorAll('[data-pedir-liberacao]'))x.disabled=false;mensagem(e.message||'Não foi possível enviar o pedido.');}};return b;};
         // 25/11/2026 (pedido do usuário): no lugar da faixa do topo, a tela fica esfumaçada e o aviso aparece no meio, com a
         // linha do tempo das etapas (feito, onde o aluno está e o que falta) e o pedido de liberação quando já der.
-        mostrarBloqueioAgendamento({pendencias:dados.aluno.pendenciasAgendamento,liberacao:lib,pedirLiberacao:lib?.podeSolicitar&&servico.solicitarLiberacao?botaoPedir:null});
+        mostrarBloqueioAgendamento({pendencias:dados.aluno.pendenciasAgendamento,liberacao:lib,pedirLiberacao:lib?.podeSolicitar&&servico.solicitarLiberacao?botaoPedir:null,jornada:jornadaDoBloqueio,exames:dados.acompanhamento?.exames||null,hoje:hojeBrasil()});
         if(pedido)feedback.append(document.createElement('br'),pedido);
         else if(lib?.podeSolicitar&&servico.solicitarLiberacao)feedback.append(document.createElement('br'),botaoPedir());}
     else if(dados.aluno?.validadeContrato)feedback.title='Contrato válido até '+formatarData(dados.aluno.validadeContrato)+'.';

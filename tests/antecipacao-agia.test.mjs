@@ -115,6 +115,9 @@ test('adiantar: o primeiro pedido vai à agIA e a confirmação não promete avi
  assert.equal(textoDe(fim),'Pedido enviado à agIA | A agIA recebeu seu pedido para adiantar as aulas. Você pode: Seg · 07:00.');
  assert.doesNotMatch(textoDe(fim),PROMESSA);
  assert.equal(botao.title,'Enviado em 07/12 às 09:00.');
+ // 14/12/2026 (seção 7): a confirmação leva às oportunidades, na página Antecipar aulas.
+ const ver=fim.querySelector('.lesson-adiantar-ver');
+ assert.equal(ver?.textContent,'Ver oportunidades');assert.equal(ver.href,'antecipacao.html');
 });
 
 test('aula do painel: o tipo (TIPO_AULA) vem da API em número ou {valor}; sem ele, null; o tiposAula.js lê o mesmo campo',()=>{

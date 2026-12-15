@@ -523,3 +523,135 @@ html[data-theme=dark] .op-unidade .op-pendencias-erro{color:#ffb4b7}
  .op-unidade .op-pendencias .op-table.op-pendencias-tabela .op-pendencias-vazio{padding:24px 0!important;text-align:center}
 }
 @media(max-width:600px){.op-unidade .op-pendencias-exportar{width:100%}.op-unidade .op-pendencias-exportar .op-button{flex:1 1 0}}
+/* 14/12/2026 (rodada da agIA, 2.1): a busca de alunos da prévia previa-busca-alunos (filtros em linha, "Mais filtros",
+   etiquetas dos filtros ativos, colunas novas e, com a lista abaixo de 760 px, um bloco por aluno). */
+.op-unidade .op-local-filters.op-busca-filtros{grid-template-columns:minmax(220px,2.2fr) repeat(4,minmax(96px,1fr)) auto}
+@media(max-width:1180px){.op-unidade .op-local-filters.op-busca-filtros{grid-template-columns:repeat(3,minmax(0,1fr))}.op-unidade .op-busca-filtros>.op-aluno-filter:first-child{grid-column:1/-1}}
+@media(max-width:760px){.op-unidade .op-local-filters.op-busca-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.op-busca-filtros>.op-busca-mais,.op-busca-filtros>.op-busca-ativos{grid-column:1/-1;min-width:0}
+.op-busca-mais>summary:focus-visible{outline:2px solid #1769aa;outline-offset:2px;border-radius:4px}
+.op-busca-painel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+@media(max-width:1180px){.op-busca-painel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.op-busca-painel{grid-template-columns:minmax(0,1fr)}}
+.op-busca-ativos{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.op-busca-ativos[hidden]{display:none}
+.op-busca-ativos>span{font-size:12px;color:var(--sipa-texto-neutro)}
+.op-busca-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;padding:4px 10px;border:1px solid #c9dbeb;border-radius:999px;background:#f3f8fc;color:#12578f;font:inherit;font-size:12.5px;font-weight:600;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.op-busca-chip:hover{border-color:#1769aa}
+.op-busca-chip:focus-visible{outline:2px solid #1769aa;outline-offset:2px}
+.op-busca-chip span{font-size:15px;line-height:1}
+html[data-theme=dark] .op-busca-chip{background:#1b3248;border-color:#2f5677;color:#bfe0fb}
+.op-unidade [data-op-panel=alunos] .op-busca-tabela :is(th,td):nth-child(4){text-align:center}
+.op-unidade [data-op-panel=alunos] .op-busca-tabela th:nth-child(4) .op-ordenar{justify-content:center}
+.op-unidade [data-op-panel=alunos] .op-busca-tabela :is(th,td):nth-child(5){text-align:left}
+.op-unidade [data-op-panel=alunos] .op-busca-tabela th:nth-child(5) .op-ordenar{justify-content:flex-start}
+.op-busca-tabela .op-etapa-celula{justify-content:center}
+.op-busca-tabela .op-busca-aluno .op-link{white-space:nowrap}
+.op-busca-tabela :is(td:nth-child(1),td:nth-child(2),td:nth-child(3)) small{white-space:nowrap}
+.op-busca-cat{font-size:14px;font-weight:700;letter-spacing:.02em}
+.op-busca-hab{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.op-busca-ok{display:inline-flex;align-items:center;gap:6px;color:#1f7a45;font-weight:600;white-space:nowrap}
+.op-busca-ok::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
+html[data-theme=dark] .op-busca-ok{color:#8fe0ad}
+.op-badge.op-busca-nao-elegivel{color:#45596d}
+.op-badge.op-status-erro{background:#fdecea;color:#a12b32;border-color:#f3c2c0}
+html[data-theme=dark] .operador-page .op-badge.op-status-ok{background:#173b2b;border-color:#2f6b4c;color:#9fe0bb}
+html[data-theme=dark] .operador-page .op-badge.op-status-pending{background:#3d3016;border-color:#6b5525;color:#f3d38b}
+html[data-theme=dark] .operador-page .op-badge.op-status-erro{background:#4a1d22;border-color:#8a3a42;color:#ffb4b7}
+.op-busca-pendencias{min-width:0;max-width:100%}
+.op-busca-pendencias[open]{flex-basis:100%}
+.op-busca-pendencias>summary{gap:6px;cursor:pointer;list-style:none}
+.op-busca-pendencias>summary::-webkit-details-marker{display:none}
+.op-busca-pendencias>summary::after{content:'';flex:none;width:5px;height:5px;margin:-3px 1px 0 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.op-busca-pendencias[open]>summary::after{margin-top:3px;transform:rotate(-135deg)}
+.op-busca-pendencias>summary:focus-visible{outline:2px solid #1769aa;outline-offset:2px}
+.op-busca-falta{margin-top:6px;font-size:11px;line-height:1.5}
+.op-busca-falta ul{margin:2px 0 0;padding-left:16px}
+#op-busca-lista{container:busca-lista/inline-size}
+#op-busca-lista>*{margin-top:4px}
+@container busca-lista (max-width:759px){
+ #op-busca-lista>.op-table-scroll{overflow:visible}
+ .op-unidade .op-table.op-busca-tabela{display:block;min-width:0;width:100%}
+ .op-busca-tabela :is(thead,tbody){display:block}
+ .op-busca-tabela thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 12px;border-radius:10px;background:var(--op-soft)}
+ .op-busca-tabela thead tr::before{content:'Ordenar por';flex-basis:100%;font-size:10px;font-weight:600;color:var(--sipa-texto-neutro)}
+ .op-unidade [data-op-panel=alunos] .op-busca-tabela th:nth-child(n){display:block;padding:0;border:0;background:none;text-align:left}
+ .op-unidade [data-op-panel=alunos] .op-busca-tabela th:nth-child(n):not([data-ordenavel]){display:none}
+ .op-busca-tabela tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"aluno acoes" "categoria unidades" "etapa agendamento";gap:10px 16px;padding:14px 2px;border-bottom:1px solid var(--op-line)}
+ .op-unidade [data-op-panel=alunos] .op-busca-tabela td:nth-child(n){display:block;min-width:0;padding:0;border:0;text-align:left}
+ .op-busca-tabela td::before{content:attr(data-label);display:block;margin-bottom:3px;font-size:.9em;font-weight:600}
+ .op-busca-tabela td:is(:first-child,:last-child)::before{content:none}
+ .op-busca-tabela td:nth-child(1){grid-area:aluno}
+ .op-busca-tabela td:nth-child(2){grid-area:categoria}
+ .op-busca-tabela td:nth-child(3){grid-area:unidades}
+ .op-busca-tabela td:nth-child(4){grid-area:etapa}
+ .op-busca-tabela td:nth-child(5){grid-area:agendamento}
+ .op-busca-tabela td:nth-child(6){grid-area:acoes;justify-self:end;align-self:start}
+ .op-busca-tabela .op-etapa-celula{justify-content:flex-start}
+ .op-busca-tabela .op-busca-aluno .op-link,.op-busca-tabela :is(td:nth-child(1),td:nth-child(2),td:nth-child(3)) small{white-space:normal}
+ .op-busca-nw{white-space:nowrap}
+}
+@container busca-lista (max-width:399px){
+ .op-busca-tabela tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"aluno aluno acoes" "categoria unidades unidades" "etapa etapa etapa" "agendamento agendamento agendamento"}
+}
+.op-busca-vazio{margin-top:12px;padding:30px 18px;border:1px dashed var(--op-line);border-radius:12px}
+.op-busca-vazio .op-button{margin-top:14px}
+/* 14/12/2026 (agIA, 2.1): "Carregando alunos…" da prévia, linhas de espera no lugar da lista. */
+.op-busca-skel{display:block;height:11px;border-radius:6px;background:linear-gradient(90deg,var(--op-soft) 0%,#d9e6f2 50%,var(--op-soft) 100%);background-size:200% 100%;animation:op-busca-brilho 1.2s linear infinite}
+.op-busca-skel+.op-busca-skel{margin-top:7px;width:60%}
+html[data-theme=dark] .op-busca-skel{background:linear-gradient(90deg,#20364d 0%,#2c4865 50%,#20364d 100%);background-size:200% 100%}
+@keyframes op-busca-brilho{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.op-busca-skel{animation:none}}
+
+/* 14/12/2026 (rodada da agIA, jornada, prévia aprovada): a aba Jornada da ficha. Stepper por fase (a fase sem etapa que
+   conta fica tracejada), o bloco da liberação e as etapas de cada fase com o selo da API. */
+.op-unidade [data-op-ficha] .op-jornada.op-jornada-aba{margin:0 0 14px}
+.op-jornada-topo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin:0 0 12px}
+.op-jornada-topo h3{margin:0;font-size:15px}
+.op-jornada-topo p{margin:0;font-size:12.5px;color:var(--op-muted)}
+.op-passo.op-passo-na .op-passo-marca{border-style:dashed}
+.op-jornada-fases .op-passo-texto strong{overflow-wrap:anywhere;hyphens:auto}
+.op-jornada-liberacao{border-left:4px solid #b9d5ee}
+.op-jornada-liberacao[data-op-jornada-liberacao="1"]{border-left-color:#e6d9ba}
+.op-jornada-liberacao:is([data-op-jornada-liberacao="2"],[data-op-jornada-liberacao="3"]){border-left-color:#1769aa}
+.op-jornada-liberacao[data-op-jornada-liberacao="4"]{border-left-color:#7fbf9a}
+.op-jornada-liberacao-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.op-jornada-liberacao-topo h4{margin:0}
+.op-jornada-liberacao>p{margin:8px 0 0;overflow-wrap:anywhere}
+.op-jornada-falta{font-weight:600}
+.op-jornada-reqs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.op-jornada-req{padding:3px 10px;border:1px solid var(--op-line);border-radius:999px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.op-jornada-req[data-ok=sim]{background:#e6f1ed;border-color:#bfd7cd;color:#326750}
+.op-jornada-req[data-ok=nao]{background:#f8f0e1;border-color:#e6d9ba;color:#806028}
+.op-jornada-req[data-ok=dispensado]{border-style:dashed;color:var(--op-muted)}
+.op-jornada-lib-hist{margin-top:12px;font-size:13px}
+.op-jornada-lib-hist summary{cursor:pointer;font-weight:600;color:var(--progress-blue,#1769aa)}
+.op-jornada-lib-hist ol{display:grid;gap:8px;margin:8px 0 0;padding-left:18px}
+.op-jornada-lib-hist small{display:block;color:var(--op-muted);overflow-wrap:anywhere}
+.op-jornada-grade{columns:3 250px;column-gap:14px;margin-top:14px}
+.op-jornada-fase{break-inside:avoid;margin:0 0 14px;padding:12px;border:1px solid var(--op-line);border-radius:10px}
+.op-jornada-fase-topo{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px}
+.op-jornada-fase-topo h4{margin:0;font-size:13px}
+.op-jornada-fase-topo span{flex:none;font-size:12px;color:var(--op-muted)}
+.op-jornada-etapas{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.op-jornada-etapa{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:start;gap:8px}
+.op-jornada-etapa-marca{display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border:2px solid var(--op-line);border-radius:50%;font-size:11px;font-weight:700;color:var(--op-muted)}
+.op-jornada-etapa[data-estado=concluida] .op-jornada-etapa-marca{border-color:var(--progress-blue,#1769aa);background:var(--progress-blue,#1769aa);color:#fff}
+.op-jornada-etapa[data-estado=atual] .op-jornada-etapa-marca{border-color:var(--progress-blue,#1769aa);box-shadow:0 0 0 3px rgba(23,105,170,.15)}
+.op-jornada-etapa[data-estado=alerta] .op-jornada-etapa-marca{border-color:#b42318;background:#b42318;color:#fff}
+.op-jornada-etapa[data-estado=dispensada] .op-jornada-etapa-marca{border-style:dashed}
+.op-jornada-etapa-texto{display:flex;flex-direction:column;gap:1px;min-width:0}
+.op-jornada-etapa-texto strong{font-size:13px;overflow-wrap:anywhere}
+.op-jornada-etapa-texto small{font-size:12px;color:var(--op-muted);overflow-wrap:anywhere}
+.op-jornada-info{margin-left:6px;padding:0 6px;border:1px dashed var(--op-line);border-radius:999px;font-size:10.5px;font-weight:600;color:var(--op-muted)}
+.op-jornada-etapa .op-badge{max-width:12em;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.op-badge.op-selo-neutro{background:#f1f4f7;color:#5a6c7e;border-color:#d8e0e8}
+.op-badge.op-selo-erro{background:#fdecea;color:#b42318;border-color:#f3c3bd}
+.op-badge.op-selo-na{background:transparent;color:var(--op-muted);border:1px dashed var(--op-line)}
+@media(max-width:430px){.op-jornada-etapa{grid-template-columns:22px minmax(0,1fr)}.op-jornada-etapa .op-badge{grid-column:2;justify-self:start;max-width:none}}
+html[data-theme=dark] .operador-page .op-badge.op-selo-neutro{background:#22313f;border-color:#3a4c5e;color:#c3d0dc}
+html[data-theme=dark] .operador-page .op-badge.op-selo-erro{background:#3b1512;border-color:#6b2a24;color:#ffb4ab}
+html[data-theme=dark] .operador-page .op-badge.op-selo-na{background:transparent;color:#a9bccd}
+html[data-theme=dark] .op-jornada-req[data-ok=sim]{background:#173b2a;border-color:#2e6248;color:#9fe0bb}
+html[data-theme=dark] .op-jornada-req[data-ok=nao]{background:#3d3016;border-color:#6b5525;color:#f3d38b}
+html[data-theme=dark] .op-jornada-etapa[data-estado=alerta] .op-jornada-etapa-marca{border-color:#ffb4ab;background:#ffb4ab;color:#3b0a05}
