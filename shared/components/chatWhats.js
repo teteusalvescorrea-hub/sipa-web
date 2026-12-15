@@ -161,5 +161,8 @@ export function montarChat(host,fonte,{aoMudarNaoLidas,titulo='Conversas',abrirU
  // 10/11/2026: abre a conversa pela chave (a Antecipação de aulas abre a do aluno). Sem ela na lista, abre a reserva:
  // a primeira mensagem cria a conversa.
  async function abrirChave(chave,reserva){await primeiraCarga;const item=todos.find(i=>i.chave===chave)||reserva;if(!item)return false;await abrir(item);return true;}
- return {recarregar:recarregarLista,abrirChave};
+ // 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): a lista já no filtro pedido ('Tudo', 'Não
+ // lidas' ou uma categoria da fonte, ex.: 'Pedidos de aulas'); um filtro que a fonte não tem cai em 'Tudo'.
+ async function filtrar(nome){await primeiraCarga;filtro=String(nome||'Tudo');desenharLista();return filtro===String(nome||'Tudo');}
+ return {recarregar:recarregarLista,abrirChave,filtrar};
 }

@@ -53,5 +53,9 @@ export function montarVerificacoesMedicas(raiz,painel,servico,executar,tabela){
   const total=Math.ceil(filtrados.length/10);pagina=Math.max(1,Math.min(pagina,total||1));lista.replaceChildren(tabela(['Aluno','Categoria','Aula cancelada','Unidade / local','Solicitação',...(historico?['Decidido em']:[]),'Situação','Ação'],ordenarLinhas(filtrados.map(r=>{const b=botao('Visualizar',()=>analisar(r));b.dataset.medicalAnalyze=r.solicitacao.id;return [r.aluno.nome,r.aula.categoria,r.aula.data.split('-').reverse().join('/')+' · '+r.aula.inicio,nomeLocalDaReserva(r.aula),data(r.solicitacao.criadaEm),...(historico?[data(dataDecisaoMedica(r.solicitacao))]:[]),situacaoMedica(r.solicitacao),b];}),ordem).slice((pagina-1)*10,pagina*10),historico?'Nenhuma decisão encontrada.':'Nenhuma solicitação pendente encontrada.',{estado:ordem,aoMudar:()=>{pagina=1;renderizar();}}));
   paginas.replaceChildren();for(let p=1;p<=total;p++){if(total<=1)break;const b=botao(String(p),()=>{pagina=p;renderizar();});b.setAttribute('aria-current',p===pagina?'page':'false');paginas.append(b);}
  }
- return {atualizar(dados){registros=dados.solicitacoesMedicas||[];sugestao.definirOpcoes((dados.alunos||[]).filter(a=>!a.somenteAgenda).map(a=>({id:a.id,nome:a.nome,cpf:a.cpf})));renderizar();}};
+ return {atualizar(dados){registros=dados.solicitacoesMedicas||[];sugestao.definirOpcoes((dados.alunos||[]).filter(a=>!a.somenteAgenda).map(a=>({id:a.id,nome:a.nome,cpf:a.cpf})));renderizar();},
+  // 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): a aba (pendentes | historico) e a
+  // solicitação já aberta (o analisar relê tudo pelo id).
+  mostrarAba(id){if(!botoesAba[id])return false;if(aba!==id){aba=id;pagina=1;renderizar();}return true;},
+  abrir(solicitacaoId){if(!solicitacaoId)return false;analisar({solicitacao:{id:solicitacaoId}});return true;}};
 }

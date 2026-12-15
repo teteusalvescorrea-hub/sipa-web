@@ -35,8 +35,9 @@ export function painelDesempenho(aulas,id,dias=30,instante=new Date()){
  const agora=new Date(instante).getTime(),hoje=agoraBrasil(new Date(agora)).slice(0,10),periodo={inicio:somarDias(hoje,-(dias-1)),fim:hoje},lista=aulasUnicas(aulas,id);
  const feitas=lista.filter(x=>[5,6].includes(x.a.status)&&x.tempo<=agora&&x.dia>=periodo.inicio&&x.dia<=periodo.fim),realizadas=feitas.filter(x=>x.a.status===5),faltas=feitas.length-realizadas.length;
  const primeira=somarDias(periodo.inicio,-((diaSemana(periodo.inicio)+6)%7)),semanas=[];
- // A primeira semana pode começar antes do período: "desde" diz a partir de quando ela foi contada.
- for(let s=primeira;s<=hoje;s=somarDias(s,7))semanas.push({inicio:s,rotulo:rotuloDia(s),desde:s<periodo.inicio?rotuloDia(periodo.inicio):null,realizadas:0,faltas:0});
+ // A primeira semana pode começar antes do período: "desde" diz a partir de quando ela foi contada. 15/12/2026 (pedido do
+ // João: o clique leva direto ao lugar): periodo são os dias contados na barra (o Histórico completo abre nele).
+ for(let s=primeira;s<=hoje;s=somarDias(s,7)){const fim=somarDias(s,6);semanas.push({inicio:s,rotulo:rotuloDia(s),desde:s<periodo.inicio?rotuloDia(periodo.inicio):null,periodo:{inicio:s<periodo.inicio?periodo.inicio:s,fim:fim>hoje?hoje:fim},realizadas:0,faltas:0});}
  for(const x of feitas)semanas[Math.floor((Date.parse(x.dia+'T12:00:00Z')-Date.parse(primeira+'T12:00:00Z'))/6048e5)][x.a.status===5?'realizadas':'faltas']++;
  const categorias=new Map();for(const x of realizadas){const c=x.a.categoria||'—';categorias.set(c,(categorias.get(c)||0)+1);}
  return {periodo,dias,realizadas:realizadas.length,faltas,presenca:feitas.length?Math.round(realizadas.length/feitas.length*100):null,mediaSemana:Math.round(realizadas.length/(dias/7)*10)/10,

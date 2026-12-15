@@ -61,7 +61,8 @@ test('Master: só os 4 números da rede, com seta, status e meta; a explicação
 test('Master: placar com as colunas escolhidas, uma linha por unidade e a Rede no pé; destaque com ícone só fora da rede',async()=>{
  const {host}=await montar(resposta());
  const placar=buscar(host,'[data-ind-secao="placar"]');assert.equal(buscar(placar,'.ind-secao-titulo').textContent,'Operação por unidade');
- assert.deepEqual(textos(placar,'th'),['Unidade','Realizadas','Ocupação','Capacidade 14 dias','Frota disponível','Tempo até habilitar','Novos alunos','Preventiva em dia']);
+ assert.deepEqual(textos(placar,'th'),['Unidade','Realizadas','Ocupação','Capacidade 14 dias','Frota disponível','Tempo até habilitar','Novos alunos','Preventiva em dia','Ações']);
+ // 15/12/2026 (pedido do João): o nome da unidade é botão e o ⋯ abre a unidade, a agenda e os veículos dela.
  // 14/12/2026 (indicadores de negócio): a 'Aprovação 1ª' saiu deste placar (vai no de Aprovação por unidade, ajustada).
  // A explicação da coluna e a meta (limite na capacidade) ficam no title do cabeçalho.
  const th=todos(placar,'th');assert.equal(th[1].title,'Aulas dadas ÷ aulas marcadas no período. Meta 90%.');assert.equal(th[3].title,'Horários dos próximos 14 dias já vendidos. Limite 85%.');assert.equal(th[4].title,'Horários da grade com o veículo pronto.');
@@ -71,11 +72,11 @@ test('Master: placar com as colunas escolhidas, uma linha por unidade e a Rede n
  assert.equal(centro[0].textContent,'Centro');assert.ok(centro[0].classList.contains('ind-esq'));
  assert.ok(centro[1].classList.contains('ind-pior'));assert.equal(centro[1].textContent,'50% (pior que a rede)');
  assert.equal(centro[1].title,'Centro · Realizadas: 50% · rede 66,7%');
- assert.deepEqual(centro.slice(2).map(td=>td.textContent),['4,1%','0%','100%','2 dias','1','—']);
- assert.ok(centro.slice(2).every(td=>!td.classList.contains('ind-pior')&&!td.classList.contains('ind-melhor')));
+ assert.deepEqual(centro.slice(2,8).map(td=>td.textContent),['4,1%','0%','100%','2 dias','1','—']);
+ assert.ok(centro.slice(2,8).every(td=>!td.classList.contains('ind-pior')&&!td.classList.contains('ind-melhor')));
  const norte=todos(linhas[1],'td');assert.ok(norte[1].classList.contains('ind-melhor'));assert.equal(norte[1].textContent,'100% (melhor que a rede)');
  // Rede: valores sem destaque e sem title.
- const rede=todos(linhas[2],'td');assert.deepEqual(rede.map(td=>td.textContent),['Rede','66,7%','3,1%','0%','100%','2,5 dias','2','—']);
+ const rede=todos(linhas[2],'td').slice(0,8);assert.deepEqual(rede.map(td=>td.textContent),['Rede','66,7%','3,1%','0%','100%','2,5 dias','2','—']);
  assert.ok(rede.every(td=>!td.title&&!td.classList.contains('ind-pior')&&!td.classList.contains('ind-melhor')));
  // Legenda curta só porque há destaque.
  assert.equal(buscar(placar,'.ind-legenda').textContent,'Melhor que a redePior que a rede');

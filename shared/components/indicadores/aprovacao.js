@@ -10,6 +10,8 @@
 import {el,secao,cartaoNumero,gradeNumeros,negrito,estadoErro} from './componentes.js';
 import {textoNumero,plural} from './formato.js';
 import {blocoOrdenavel,placarOrdenado,celulaNumero,linhaAmostra,colunaPosicao,colunaAcoes,textoValor} from './placar.js';
+import {direcaoPadrao} from './formato.js';
+import {tem,filtroConsulta,periodoProvas,rolarAte} from './destinos.js';
 
 const juntar=(...p)=>p.filter(Boolean).join(' ');
 const comRede=(t,formato)=>t?.rede!=null?['rede ',negrito(textoNumero(t.rede,formato)),' · ']:[];
@@ -17,24 +19,37 @@ const nDe=t=>['n ',negrito(String(t?.n??0))];
 
 // ---------------------------------------------------------------- cartões
 // resumo: ResultadoDoAlunoReadDto. Na Gerência, a média da rede ao lado (quando a API manda); na rede, só o n.
-export function resultadoDoAluno(resumo,{titulo='Resultado do aluno',chave='resultadoAluno'}={}){
+// 15/12/2026 (pedido do João: o clique leva direto ao lugar): ctx e recorte (destinos.js) fazem cada cartão abrir onde
+// está a informação: a 1ª prática no Histórico de provas do período; a 1ª teórica em Alunos na etapa Prova teórica (não
+// há lista da 1ª teórica); o custo no relatório "Marketing: alunos reprovados"; a satisfação nas Avaliações dos alunos.
+export function resultadoDoAluno(resumo,{titulo='Resultado do aluno',chave='resultadoAluno',ctx={},recorte={}}={}){
  if(!resumo)return null;
- const r=resumo,mediana=r.medianaAulasAtePratica;
+ const r=resumo,mediana=r.medianaAulasAtePratica,ida=idasDoResultado(ctx,recorte);
  const cartoes=[
   cartaoNumero(r.pratica,{rotulo:'Aprovação 1ª prática',chave:'aprovacaoPratica',extra:[...comRede(r.pratica,'percentual'),...nDe(r.pratica)],
-   dica:juntar(r.pratica?.dica,mediana?.dica)}),
-  cartaoNumero(r.teorica,{rotulo:'Aprovação 1ª teórica',chave:'aprovacaoTeorica',extra:[...comRede(r.teorica,'percentual'),...nDe(r.teorica)]}),
+   dica:juntar(r.pratica?.dica,mediana?.dica),...ida.pratica}),
+  cartaoNumero(r.teorica,{rotulo:'Aprovação 1ª teórica',chave:'aprovacaoTeorica',extra:[...comRede(r.teorica,'percentual'),...nDe(r.teorica)],...ida.teorica}),
   cartaoNumero(r.custoReprovacao,{rotulo:'Custo da reprovação',chave:'custoReprovacao',
-   extra:[...comRede(r.custoReprovacao,'aulas'),negrito(String(r.custoReprovacao?.n??0)),' ',(r.custoReprovacao?.n===1?'reprovação':'reprovações')]}),
+   extra:[...comRede(r.custoReprovacao,'aulas'),negrito(String(r.custoReprovacao?.n??0)),' ',(r.custoReprovacao?.n===1?'reprovação':'reprovações')],...ida.custo}),
   cartaoNumero(r.satisfacao,{rotulo:'Satisfação líquida',chave:'satisfacaoLiquida',
-   extra:[...comRede(r.satisfacao,'pontos'),...(r.satisfacao?.taxaResposta!=null?['resposta ',negrito(textoNumero(r.satisfacao.taxaResposta,'percentual'))]:nDe(r.satisfacao))]})];
+   extra:[...comRede(r.satisfacao,'pontos'),...(r.satisfacao?.taxaResposta!=null?['resposta ',negrito(textoNumero(r.satisfacao.taxaResposta,'percentual'))]:nDe(r.satisfacao))],...ida.satisfacao})];
  return secao(titulo,gradeNumeros(cartoes,{colunas:4}),{chave});
+}
+// {aoClicar, rotuloAcao} de cada cartão (vazio sem a ida no ctx).
+function idasDoResultado(ctx,rc){
+ const ida=(nome,fn,rotulo)=>tem(ctx,nome)?{aoClicar:fn,rotuloAcao:rotulo}:{};
+ return {pratica:ida('abrirProvas',()=>ctx.abrirProvas({visao:'historico',periodo:periodoProvas(rc.dias)}),'Aprovação 1ª prática: abrir o histórico de provas'),
+  teorica:ida('abrirAlunos',()=>ctx.abrirAlunos({etapa:'Prova teórica',unidadeId:rc.unidadeId,categoria:rc.categoria,rotulo:'Prova teórica'}),'Aprovação 1ª teórica: abrir os alunos na prova teórica'),
+  custo:ida('abrirRelatorio',()=>ctx.abrirRelatorio(filtroConsulta(rc,{tipo:'reprovados'})),'Custo da reprovação: abrir o relatório de alunos reprovados'),
+  satisfacao:ida('abrir',()=>ctx.abrir('relatorios','[data-op-avaliacoes]'),'Satisfação líquida: abrir as avaliações dos alunos')};
 }
 
 // ---------------------------------------------------------------- placar das unidades (Master)
-export function placarDoResultado(placar,{aoAbrirUnidade}={}){
+// 15/12/2026 (pedido do João: o clique leva direto ao lugar): aoAbrirCelula(unidadeId, coluna), aoAbrirRede(coluna) e
+// acoes(linha) (os itens a mais do ⋯), como no placarOrdenado.
+export function placarDoResultado(placar,{aoAbrirUnidade,aoAbrirCelula,aoAbrirRede,acoes}={}){
  if(!placar)return null;
- return secao('Aprovação por unidade',placarOrdenado(placar,{chave:'placarResultado',rotulo:'Resultado do aluno por unidade',aoAbrirUnidade,posicao:true,
+ return secao('Aprovação por unidade',placarOrdenado(placar,{chave:'placarResultado',rotulo:'Resultado do aluno por unidade',aoAbrirUnidade,aoAbrirCelula,aoAbrirRede,acoes,posicao:true,
   brutas:['aprovacaoPratica','aprovacaoTeorica'],padrao:'aprovacaoPratica'}),{chave:'placarResultado'});
 }
 
@@ -42,8 +57,13 @@ export function placarDoResultado(placar,{aoAbrirUnidade}={}){
 // ranking: RankingInstrutoresReadDto ({total, semAmostra, itens} já na ordem da API) ou {erro}. opções:
 //  titulo · comUnidade (Master: a unidade embaixo do nome e o filtro "Todas as unidades") · unidades e unidadeId (as
 //  opções e a escolhida) · carregar(unidadeId) → a resposta de GET aprovacao com aquela unidade (relê só o bloco) ·
-//  ctx: abrirFichaInstrutor(id) e abrirAgendas({inicio, fim}) para o ⋯ · hoje e fimSemana (a agenda).
-export function rankingDeInstrutores(ranking,{titulo='Instrutores por aprovação',comUnidade=false,unidades=[],unidadeId=null,carregar,ctx={},hoje,fimSemana}={}){
+//  ctx: abrirFichaInstrutor(id, {bloco, inicio, fim}) e abrirAgendas(filtro) para o ⋯ · hoje e fimSemana (a agenda).
+// 15/12/2026 (pedido do João: o clique leva direto ao lugar): recorte (destinos.js: a unidade e o período do painel) ·
+// aoAbrirUnidade(unidadeId) (Master: a unidade embaixo do nome abre o detalhe dela). O nome e as células abrem a ficha do
+// instrutor no período do painel (a satisfação, já nas Avaliações; o resto, no Desempenho: a ficha não tem as provas dos
+// alunos dele); "Ver agenda" abre a Consulta de agendas filtrada nele e na unidade dele. sec.ranking ganha
+// ordenarPor(chave) (a ordem da coluna, o melhor primeiro) e mostrar(chave) (Todas as unidades, a coluna e a rolagem).
+export function rankingDeInstrutores(ranking,{titulo='Instrutores por aprovação',comUnidade=false,unidades=[],unidadeId=null,carregar,ctx={},hoje,fimSemana,recorte={},aoAbrirUnidade}={}){
  if(ranking==null)return null;
  const sec=secao(titulo,[],{chave:'rankingInstrutores'}),caixa=el('div',undefined,'ind-ranking');sec.append(caixa);
  let atual=ranking,escolhida=unidadeId,versao=0;
@@ -63,44 +83,73 @@ export function rankingDeInstrutores(ranking,{titulo='Instrutores por aprovaçã
    const l=el('label',undefined,'ind-campo');l.append(el('span','Unidade','ind-sr'),s);extras.push(l);
   }
   if(atual?.erro){caixa.replaceChildren(...extras.map(x=>{const b=el('div',undefined,'ind-filtros ind-bloco-filtros');b.append(x);return b;}),estadoErro(atual.erro,carregar?()=>trocar(escolhida):null));return;}
-  caixa.replaceChildren(tabelaDoRanking(atual,{comUnidade,extras,ctx,hoje,fimSemana}));
+  caixa.replaceChildren(tabelaDoRanking(atual,{comUnidade,extras,ctx,hoje,fimSemana,recorte,aoAbrirUnidade}));
+ }
+ // A coluna pela chave (pratica, aulas, custo, satisfacao), na direção padrão (o melhor primeiro). 15/12/2026 (revisão):
+ // vale uma vez e não fica guardada (a troca de unidade não volta para a coluna da linha Rede).
+ function ordenarPor(chave){
+  const bloco=caixa.querySelector('[data-ind-bloco="ranking"]'),i=(bloco?.defs||[]).findIndex(d=>d.chave===chave);
+  if(!bloco?.ordem||i<0)return false;
+  const o=bloco.ordem.atual(),padrao=direcaoPadrao(bloco.defs[i].ordem?.sentido);
+  if(o.indice!==i)bloco.ordem.ordenar(i);else if(o.direcao!==padrao)bloco.ordem.ordenar(i);
+  return true;
+ }
+ // A linha Rede do placar: todas as unidades, a coluna e a rolagem até o bloco.
+ async function mostrar(chave){
+  if(escolhida&&carregar)await trocar('');
+  if(chave)ordenarPor(chave);
+  return rolarAte(sec);
  }
  desenhar();
- sec.ranking={dados:()=>atual,trocar};
+ sec.ranking={dados:()=>atual,trocar,ordenarPor,mostrar};
  return sec;
 }
 
-function tabelaDoRanking(ranking,{comUnidade,extras,ctx,hoje,fimSemana,comPosicao=true}){
+// A ficha do instrutor no período do painel, no bloco pedido (sem a ida, null).
+const fichaNoBloco=(ctx,recorte,bloco)=>tem(ctx,'abrirFichaInstrutor')?i=>ctx.abrirFichaInstrutor(i.id,{bloco,inicio:recorte.inicio,fim:recorte.fim}):null;
+// A célula do ranking que abre a ficha: {..., aoClicar, rotulo} (sem a ida, a célula como antes).
+const celulaComFicha=(c,abrir,i,rotulo)=>abrir?{...c,aoClicar:()=>abrir(i),rotulo:rotulo+' de '+i.nome+': abrir a ficha'}:c;
+
+function tabelaDoRanking(ranking,{comUnidade,extras,ctx,hoje,fimSemana,recorte={},aoAbrirUnidade,comPosicao=true}){
  const itens=ranking?.itens||[];
- const nome={rotulo:'Instrutor',esquerda:true,classe:'ind-nome',ordem:{valor:i=>i.nome,sentido:'texto',rotulo:'Instrutor (A–Z)'},celula:i=>({no:nomeDoInstrutor(i,{comUnidade,ctx})})};
- const pratica={rotulo:'1ª prática',dica:'Aprovados na 1ª prova prática feita, pelo peso das aulas de cada instrutor e ajustada pela média da unidade. Embaixo, a bruta e o n (mínimo 8).',
+ const desempenho=fichaNoBloco(ctx,recorte,'desempenho'),avaliacoes=fichaNoBloco(ctx,recorte,'avaliacoes');
+ const nome={rotulo:'Instrutor',esquerda:true,classe:'ind-nome',ordem:{valor:i=>i.nome,sentido:'texto',rotulo:'Instrutor (A–Z)'},celula:i=>({no:nomeDoInstrutor(i,{comUnidade,abrir:desempenho,aoAbrirUnidade})})};
+ const pratica={chave:'pratica',rotulo:'1ª prática',dica:'Aprovados na 1ª prova prática feita, pelo peso das aulas de cada instrutor e ajustada pela média da unidade. Embaixo, a bruta e o n (mínimo 8).',
   ordem:{valor:i=>i.aprovacao?.valor??null,sentido:'maior',rotulo:'Aprovação 1ª prática'},
-  celula:i=>celulaNumero(i.aprovacao,{sub:linhaAmostra(i.aprovacao,'percentual'),dica:juntar(i.aprovacao?.dica,i.peso!=null&&i.aprovacao?.valor!=null?'Peso '+textoNumero(i.peso,'numero')+'.':'')})};
- const aulas={rotulo:'Aulas até a prova',dica:'Mediana de aulas até a 1ª prova prática dos alunos dele. No title, a da unidade.',
+  celula:i=>celulaComFicha(celulaNumero(i.aprovacao,{sub:linhaAmostra(i.aprovacao,'percentual'),dica:juntar(i.aprovacao?.dica,i.peso!=null&&i.aprovacao?.valor!=null?'Peso '+textoNumero(i.peso,'numero')+'.':'')}),desempenho,i,'1ª prática')};
+ const aulas={chave:'aulas',rotulo:'Aulas até a prova',dica:'Mediana de aulas até a 1ª prova prática dos alunos dele. No title, a da unidade.',
   ordem:{valor:i=>i.medianaAulas??null,sentido:'menor',rotulo:'Aulas até a prova'},
-  celula:i=>({texto:textoValor(i.medianaAulas,'aulas'),dica:i.medianaAulasUnidade!=null?'Unidade: '+textoNumero(i.medianaAulasUnidade,'aulas')+'.':''})};
- const custo={rotulo:'Custo da reprovação',dica:'Aulas entre a reprovação e a próxima prova, pelo peso dele (mínimo 8 reprovações).',
+  celula:i=>celulaComFicha({texto:textoValor(i.medianaAulas,'aulas'),dica:i.medianaAulasUnidade!=null?'Unidade: '+textoNumero(i.medianaAulasUnidade,'aulas')+'.':''},desempenho,i,'Aulas até a prova')};
+ const custo={chave:'custo',rotulo:'Custo da reprovação',dica:'Aulas entre a reprovação e a próxima prova, pelo peso dele (mínimo 8 reprovações).',
   ordem:{valor:i=>i.custoReprovacao?.valor??null,sentido:'menor',rotulo:'Custo da reprovação'},
-  celula:i=>celulaNumero(i.custoReprovacao,{sub:linhaAmostra(i.custoReprovacao,'aulas',{bruta:false})})};
- const satisfacao={rotulo:'Satisfação líquida',dica:'% de alunos com nota ≥ 4,5 menos % com nota ≤ 2 (mínimo 15 alunos).',
+  celula:i=>celulaComFicha(celulaNumero(i.custoReprovacao,{sub:linhaAmostra(i.custoReprovacao,'aulas',{bruta:false})}),desempenho,i,'Custo da reprovação')};
+ const satisfacao={chave:'satisfacao',rotulo:'Satisfação líquida',dica:'% de alunos com nota ≥ 4,5 menos % com nota ≤ 2 (mínimo 15 alunos).',
   ordem:{valor:i=>i.satisfacao?.valor??null,sentido:'maior',rotulo:'Satisfação líquida'},
-  celula:i=>celulaNumero(i.satisfacao,{sub:linhaAmostra(i.satisfacao,'pontos',{bruta:false})})};
- const abrirFicha=typeof ctx.abrirFichaInstrutor==='function',agenda=typeof ctx.abrirAgendas==='function';
- const acoes=abrirFicha||agenda?[colunaAcoes(i=>i.nome,i=>[['Abrir ficha',abrirFicha&&(()=>ctx.abrirFichaInstrutor(i.id))],['Ver agenda',agenda&&(()=>ctx.abrirAgendas({inicio:hoje,fim:fimSemana}))]])]:[];
+  celula:i=>celulaComFicha(celulaNumero(i.satisfacao,{sub:linhaAmostra(i.satisfacao,'pontos',{bruta:false})}),avaliacoes,i,'Satisfação líquida')};
+ const agenda=tem(ctx,'abrirAgendas')?i=>ctx.abrirAgendas({inicio:hoje,fim:fimSemana,instrutorId:i.id,unidade:i.unidade||recorte.unidade}):null;
+ const acoes=desempenho||agenda?[colunaAcoes(i=>i.nome,i=>[['Abrir ficha',desempenho&&(()=>desempenho(i))],['Ver agenda',agenda&&(()=>agenda(i))]])]:[];
  // 14/12/2026 (João): posição também com "Todas as unidades" no Master, para ver quem é melhor na rede; a taxa de
  // cada um já encolhe para a média da própria unidade.
  const defs=[...(comPosicao?[colunaPosicao('Posição pela coluna ordenada (o melhor primeiro). Abaixo da amostra mínima, sem posição.')]:[]),
   nome,pratica,aulas,custo,satisfacao,...acoes];
- return blocoOrdenavel({rotulo:'Instrutores por aprovação',chave:'ranking',defs,itens,padrao:defs.indexOf(pratica),buscar:i=>i.nome+' '+(i.unidade||''),rotuloBusca:'Nome do instrutor',extras,
+ const bloco=blocoOrdenavel({rotulo:'Instrutores por aprovação',chave:'ranking',defs,itens,padrao:defs.indexOf(pratica),buscar:i=>i.nome+' '+(i.unidade||''),rotuloBusca:'Nome do instrutor',extras,
   contagem:(m,t)=>(m.length===t.length?plural(t.length,'instrutor','instrutores'):m.length+' de '+plural(t.length,'instrutor','instrutores'))
    +(ranking.semAmostra?' · '+ranking.semAmostra+' sem amostra':''),
   vazio:'Nenhum instrutor vinculado.',semResultado:'Nenhum instrutor com este nome.'});
+ bloco.defs=defs;
+ return bloco;
 }
-function nomeDoInstrutor(i,{comUnidade,ctx}){
+// O nome abre a ficha; no Master, a unidade embaixo abre o detalhe da unidade (no ranking dela).
+function nomeDoInstrutor(i,{comUnidade,abrir,aoAbrirUnidade}){
  const caixa=el('span',undefined,'ind-carro');
- caixa.append(typeof ctx.abrirFichaInstrutor==='function'
-  ?Object.assign(el('button',i.nome,'ind-link ind-sem-seta'),{type:'button',onclick:e=>{e?.preventDefault?.();ctx.abrirFichaInstrutor(i.id);}})
+ caixa.append(abrir
+  ?Object.assign(el('button',i.nome,'ind-link ind-sem-seta'),{type:'button',onclick:e=>{e?.preventDefault?.();abrir(i);}})
   :el('strong',i.nome));
- if(comUnidade&&i.unidade)caixa.append(el('span',i.unidade,'ind-carro-sub'));
+ if(comUnidade&&i.unidade){
+  // O visual do texto de antes (cinza, pequeno) dentro do botão de célula (cursor, hover e foco do contrato base).
+  if(typeof aoAbrirUnidade==='function'&&i.unidadeId){const b=el('button',undefined,'ind-celula-abrir ind-sub-abrir');b.type='button';b.append(el('span',i.unidade,'ind-carro-sub'));b.dataset.indUnidadeInstrutor=i.unidadeId;
+   b.setAttribute('aria-label','Abrir a unidade '+i.unidade);b.onclick=e=>{e?.preventDefault?.();aoAbrirUnidade(i.unidadeId);};caixa.append(b);}
+  else caixa.append(el('span',i.unidade,'ind-carro-sub'));
+ }
  return caixa;
 }

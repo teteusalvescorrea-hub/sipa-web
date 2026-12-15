@@ -115,9 +115,12 @@ export function indicadoresRedeLocal({dias=30,categoria=null}={}){
    rede:linha(null,'Rede',[87.4,78.2,81.8,94.4,71.5,62,214,88.9])}};
 }
 
-// GET indicadores/recepcao (Recepção).
+// GET indicadores/recepcao (Recepção). 15/12/2026 (pedido do João: o clique leva direto ao lugar): as aulas em risco com
+// os 3 tipos (carro, instrutor sem aceite e aula), para conferir no laboratório a ida de cada um.
 export function indicadoresRecepcaoLocal(){
- return {aulasEmRisco:lista([item('v-rqe4b21','veiculo','RQE4B21','Em manutenção · trocar o carro',dia(0,'15:00'),{vencido:true,quantidade:5,dica:'5 aulas; a 1ª hoje às 15:00.'})],5),
+ return {aulasEmRisco:lista([item('v-rqe4b21','veiculo','RQE4B21','Em manutenção · trocar o carro',dia(0,'15:00'),{vencido:true,quantidade:3,dica:'3 aulas; a 1ª hoje às 15:00.'}),
+   item('i-carla','instrutor','Carla Dias','Sem aceite · cobrar o instrutor',dia(1,'09:00'),{quantidade:1,dica:'1 aula; em '+dm(dia(1))+' 09:00.'}),
+   item('g-rui','aula','Rui Campos','Recusada · escolher instrutor',dia(2,'10:00'),{quantidade:1,dica:'1 aula; em '+dm(dia(2))+' 10:00.',alunoId:'a-rui'})],5),
   aguardandoDecisao:lista([item('a-maria','cadastro','Maria da Silva','Cadastro · validar',dia(-3,'08:10'),{vencido:true,dica:'Cadastrado em '+dm(dia(-3))+' 08:10. Sem a validação o aluno não agenda.',alunoId:'a-maria'}),
    item('p-carlos','pedidoAulas','Carlos Souza','Adiantar aulas · procurar horário',dia(-1,'10:40'),{dica:'Pedido em '+dm(dia(-1))+' 10:40.',alunoId:'a-carlos'}),
    item('i-julia','antecipacao','Júlia Ramos','Quer '+dm(dia(2))+' 09:00 · contatar',dia(0,'07:55'),{alunoId:'a-julia'})],4),

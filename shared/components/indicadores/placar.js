@@ -123,16 +123,21 @@ export function colunaAcoes(nome,acoes){
 // placar: o PlacarReadDto da API ({colunas, linhas, rede}). opções: chave, rotulo, aoAbrirUnidade(unidadeId) (o nome da
 // unidade e o ⋯ "Abrir a unidade"), posicao (true: a coluna Pos.), bruta (as colunas em que a linha curta mostra a bruta),
 // padrao (a chave da coluna da ordem inicial; sem ela, a ordem da API).
-export function placarOrdenado(placar,{chave,rotulo,aoAbrirUnidade,posicao=false,brutas=[],padrao,textoUnidades=['unidade','unidades']}={}){
+// 15/12/2026 (pedido do João: o clique leva direto ao lugar): aoAbrirCelula(unidadeId, chaveColuna, linha) faz cada
+// célula de número da unidade abrir o bloco daquele número; aoAbrirRede(chaveColuna) faz o mesmo na linha da Rede.
+// 15/12/2026: acoes(linha) → [[texto, ação]] a mais no ⋯ da unidade (ex.: "Ver instrutores da unidade").
+export function placarOrdenado(placar,{chave,rotulo,aoAbrirUnidade,aoAbrirCelula,aoAbrirRede,acoes,posicao=false,brutas=[],padrao,textoUnidades=['unidade','unidades']}={}){
  const colunas=placar?.colunas||[],linhas=placar?.linhas||[];
  const dicaColuna=c=>[c.dica,c.amostraMinima?'Amostra mínima: '+c.amostraMinima+'.':''].filter(Boolean).join(' ');
  const abrir=typeof aoAbrirUnidade==='function';
  const nome={rotulo:'Unidade',esquerda:true,classe:'ind-nome',ordem:{valor:l=>l.unidade,sentido:'texto',rotulo:'Unidade (A–Z)'},
   celula:l=>abrir&&l.unidadeId?{no:botaoUnidade(l,aoAbrirUnidade)}:l.unidade};
+ const destinoCelula=(l,c)=>l===placar?.rede?typeof aoAbrirRede==='function'&&{aoClicar:()=>aoAbrirRede(c.chave),rotulo:'Abrir '+c.rotulo+' da rede'}
+  :typeof aoAbrirCelula==='function'&&l.unidadeId&&{aoClicar:()=>aoAbrirCelula(l.unidadeId,c.chave,l),rotulo:'Abrir '+c.rotulo+' de '+l.unidade};
  const defs=[...(posicao?[colunaPosicao()]:[]),nome,
   ...colunas.map(c=>({chaveColuna:c.chave,rotulo:c.rotulo,dica:dicaColuna(c),ordem:{valor:l=>l.celulas?.[c.chave]?.valor??null,sentido:c.sentido,rotulo:c.rotulo},
-   celula:l=>celulaDoPlacar(l.celulas?.[c.chave],c,{bruta:brutas.includes(c.chave)})})),
-  ...(abrir?[colunaAcoes(l=>l.unidade,l=>[['Abrir a unidade',l.unidadeId&&(()=>aoAbrirUnidade(l.unidadeId))]])]:[])];
+   celula:l=>({...celulaDoPlacar(l.celulas?.[c.chave],c,{bruta:brutas.includes(c.chave)}),...(destinoCelula(l,c)||{})})})),
+  ...(abrir?[colunaAcoes(l=>l.unidade,l=>[['Abrir a unidade',l.unidadeId&&(()=>aoAbrirUnidade(l.unidadeId))],...(l.unidadeId&&typeof acoes==='function'?acoes(l)||[]:[])])]:[])];
  const iPadrao=padrao?defs.findIndex(d=>d.chaveColuna===padrao):-1;
  const iNome=defs.indexOf(nome);
  const rede=placar?.rede?[{chave:'rede',celulas:defs.map(d=>d===nome?(placar.rede.unidade||'Rede'):d.classe==='ind-pos'||d.classe==='ind-acoes'?{texto:' '}:d.celula(placar.rede,{posicao:null}))}]:[];

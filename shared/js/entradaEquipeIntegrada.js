@@ -4,6 +4,7 @@ import {exigirLogin} from './sessao.js';
 import {sair} from './services/authService.js';
 import {carregarIdentidadeEquipe,criarServicoAdministrativoIntegrado} from './services/administracaoIntegrada.js';
 import {montarUnidade} from '../../nivel-1-operador/js/components/unidadeOperador.js';
+import {mensagensNoDestino} from '../../nivel-1-operador/js/components/idasUnidade.js';
 import {acompanharHorariosLiberados} from './avisoAntecipacao.js';
 import {acompanharVerificacoes} from './avisoVerificacoes.js';
 import {montarChat,carregarCssChat} from '../components/chatWhats.js';
@@ -37,7 +38,9 @@ export async function montarPainelEquipe({perfil,raiz,template,administracao=fal
   servico.aoMudarDados?.(async()=>{if(redesenhando||!raiz.isConnected||raiz.querySelector('dialog[open]')||digitando())return;redesenhando=true;try{await ui.recarregar();}catch{}finally{redesenhando=false;}});
   if(identidade.permissoes.includes('antecipar')){
    const host=ui.registrarSecao('antecipacao','Antecipação de aulas');
-   raiz.querySelector('[data-op-nav=antecipacao]')?.addEventListener('click',async()=>{try{await (await import('../components/antecipacaoPainel.js')).montarAntecipacaoPainel(host,servico,raiz);}catch(e){host.textContent=e.message;}});
+   // 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): o destino pendente (aba, busca e
+   // interesse, de ui.idas.abrir) é lido já no clique, antes do import.
+   raiz.querySelector('[data-op-nav=antecipacao]')?.addEventListener('click',async()=>{const destino=ui.idas?.pegarDestino('antecipacao')||{};try{await (await import('../components/antecipacaoPainel.js')).montarAntecipacaoPainel(host,servico,raiz,destino);}catch(e){host.textContent=e.message;}});
    acompanharHorariosLiberados(raiz,servico,ui);
   }
   // Mensagens (09/11/2026): o chat estilo WhatsApp (alunos, grupo da unidade, equipe e instrutores) e os pedidos de
@@ -48,7 +51,8 @@ export async function montarPainelEquipe({perfil,raiz,template,administracao=fal
    let chatAtual=null;
    // 19/11/2026: o chat não consulta com a seção escondida; ao voltar para ela, relê a lista na hora.
    const montarMensagens=()=>{if(host.querySelector('[data-op-chat]')){chatAtual?.recarregar();return chatAtual;}const chat=document.createElement('div');chat.dataset.opChat='';host.replaceChildren(chat);chatAtual=montarChat(chat,fonte,{aoMudarNaoLidas:marcar});return chatAtual;};
-   raiz.querySelector('[data-op-nav=mensagens]')?.addEventListener('click',montarMensagens);
+   // 15/12/2026 (pedido do João): o destino pendente de Mensagens (ui.idas.abrir): a conversa ou o filtro da lista.
+   raiz.querySelector('[data-op-nav=mensagens]')?.addEventListener('click',()=>mensagensNoDestino(montarMensagens(),ui.idas?.pegarDestino('mensagens')));
    // 10/11/2026: o "Conversar" (e o nome do aluno) da Antecipação de aulas abre Mensagens já na conversa do aluno.
    // 11/11/2026: o "Enviar mensagem" da ficha e da lista de alunos (sipa-mensagem-iniciar) também: antes ninguém atendia
    // o evento na Recepção e o botão não fazia nada. A ficha fecha para a conversa aparecer.

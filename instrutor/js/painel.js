@@ -2,7 +2,7 @@ import {nomeDoVeiculo} from '../../shared/js/formatacao.js';
 import {nomeCambio} from '../../shared/js/operacaoCarro.js';
 import {NOMES_CATEGORIA,localDaReservaOperacional} from '../../shared/js/categorias.js';
 import {localDaReserva} from '../../shared/components/localAula.js';
-import {periodoMensal,moverMes,validarPeriodo,consultarAbaHistorico,paginarHistorico,numerosPaginas} from './historico.js';
+import {periodoMensal,moverMes,validarPeriodo,consultarAbaHistorico,paginarHistorico,numerosPaginas,pedidoHistorico} from './historico.js';
 import {hojeBrasil,formatarData} from '../../shared/js/calendario.js';
 import {obterUnidadeInstitucional,pesquisaMapsUnidade} from '../../shared/js/catalogoUnidades.js';
 import {STATUS,podeRegistrar,resumoInstrutor} from './dominio.js';
@@ -27,6 +27,8 @@ function campos(pares){const dl=el('dl',null,'in-dl');for(const [titulo,valor,wi
 function botao(texto,acao,classe='in-button'){const b=el('button',texto,classe);b.type='button';b.onclick=acao;return b;}
 const svgEl=(tag,atributos={},texto)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(atributos))n.setAttribute(k,v);if(texto!=null)n.textContent=texto;return n;};
 const contar=(n,palavra)=>n+' '+palavra+(n===1?'':'s');
+// 15/12/2026 (pedido do João: o clique leva direto ao lugar): as idas dos números do Início (indicadoresInstrutor.js).
+import {ligarMetrica,ligarProximaAula,ligarDesempenho,ligarSemana,ligarSemPresencaNoHistorico,rolarAte,mesmoId} from './indicadoresInstrutor.js';
 export async function montarPainel(root,servico,{aoSair}={}){
  // Fase 4: o veículo do dia. 10/11/2026: o checklist não abre mais sozinho ao entrar; o instrutor faz pela seção
  // "Checklist do veículo" (início e fim do dia).
@@ -96,11 +98,20 @@ export async function montarPainel(root,servico,{aoSair}={}){
  // indicadoresInstrutor.js). Montado uma vez e reaproveitado a cada desenho do Início (o atualizar() redesenha a cada 15 s
  // e depois de marcar presença ou falta); a tela decide quando reler (redesenhar). Sem a rota na API, o bloco some.
  let blocoIndicadores=null,controleIndicadores=null;
- async function abrirAgendaNoDia(dia){secao='agenda';if(location.hash!=='#agenda')history.pushState(null,'','#agenda');await irParaDia(dia);}
+ // 15/12/2026 (pedido do João: o clique leva direto ao lugar): com aulaId, a agenda do dia abre com a aula escolhida (o
+ // quadro da direita, com "Aula realizada" e "Aluno faltou"). abrirHistorico abre o Histórico já na aba, no período e na
+ // situação pedidos (pedidoHistorico, historico.js); o pushState não dispara o hashchange, que voltaria a aba para "dia".
+ // Revisão (15/12/2026): a agenda abre rolada até o cabeçalho do dia (ou até a aula escolhida) e o foco vai para o
+ // título da página ou para a aula; antes, o clique largava o foco no body e a tela no scroll do Início.
+ async function abrirAgendaNoDia(dia,{aulaId}={}){secao='agenda';if(location.hash!=='#agenda')history.pushState(null,'','#agenda');await irParaDia(dia);if(aulaId!=null&&escolherNaAgenda(aulaId))return;rolarAte(conteudo.querySelector('.in-agenda'));h1.focus({preventScroll:true});}
+ function escolherNaAgenda(aulaId){const aula=conteudo.querySelector('.in-agenda-side')?(agendaVisivel().aulas||[]).find(a=>mesmoId(a.id,aulaId)):null;if(!aula)return false;escolher(aula);
+  const t=conteudo.querySelector('#in-agenda-proxima h3');if(t){t.tabIndex=-1;t.focus({preventScroll:true});}else h1.focus({preventScroll:true});return true;}
+ function abrirHistorico(opcoes={}){const p=pedidoHistorico(opcoes,{hoje:hojeBrasil(),aulas:estado.aulas,instrutorId:estado.instrutor?.id});filtro=p.filtro;Object.assign(consultaHistorico,p.consulta);secao='historico';if(location.hash!=='#historico')history.pushState(null,'','#historico');render(true);rolarAte(conteudo.querySelector('.in-history-card'));return true;}
+ const idas={abrirAgendaNoDia,abrirHistorico,hoje:hojeBrasil};
  function indicadoresDoInicio(){
   if(!servico.indicadores)return null;
   if(!blocoIndicadores){blocoIndicadores=el('section',null,'in-indicadores');blocoIndicadores.dataset.inIndicadores='';
-   montarIndicadoresInstrutor(blocoIndicadores,{servico,estado:()=>estado,linha,abrirAgendaNoDia,avisar,aoLer:acertarMetricas}).then(c=>{controleIndicadores=c;},()=>{blocoIndicadores.hidden=true;acertarMetricas();});}
+   montarIndicadoresInstrutor(blocoIndicadores,{servico,estado:()=>estado,linha,abrirAgendaNoDia,abrirHistorico,avisar,aoLer:acertarMetricas}).then(c=>{controleIndicadores=c;},()=>{blocoIndicadores.hidden=true;acertarMetricas();});}
   else controleIndicadores?.redesenhar?.();
   return blocoIndicadores;
  }
@@ -111,7 +122,7 @@ export async function montarPainel(root,servico,{aoSair}={}){
  function metricasDoInicio(resumo){
   const comBloco=mesNoBloco(),metricas=el('div',null,'in-metrics'),numeros=[['Agendadas hoje',resumo.agendadas,'agendadas'],['Realizadas hoje',resumo.realizadas,'realizadas'],['Faltas hoje',resumo.faltas,'faltas'],...(comBloco?[]:[['Realizadas no mês',resumo.realizadasMes,'realizadas-mes']])];
   if(comBloco)metricas.classList.add('in-metrics-3');
-  for(const [texto,n,atributo] of numeros){const c=el('article',null,'in-card in-metric'),valor=el('strong',String(n));valor.dataset.metrica=atributo;c.append(el('span',texto),valor);metricas.append(c);}
+  for(const [texto,n,atributo] of numeros){const c=el('article',null,'in-card in-metric'),valor=el('strong',String(n));valor.dataset.metrica=atributo;c.append(el('span',texto),valor);metricas.append(ligarMetrica(c,atributo,idas));}
   return metricas;
  }
  // Fim de cada leitura do bloco (pronta, sem rota, erro ou "Tentar novamente"): com o Início na tela, troca só os números
@@ -125,7 +136,7 @@ export async function montarPainel(root,servico,{aoSair}={}){
  const resumo=resumoInstrutor(estado,estado.instrutor.id);
  conteudo.append(metricasDoInicio(resumo));
  const proxima=el('section',null,'in-card in-next-lesson');proxima.id='in-proxima';proxima.append(el('h2','Próxima aula'));
- if(resumo.proxima){const a=resumo.proxima,h=el('div',null,'in-lesson-head');h.append(el('strong',a.aluno.nome),badge(a));proxima.append(h,campos(dadosAula(a).filter(([campo])=>!['Aluno','Situação','Endereço','Instrutor'].includes(campo))));}
+ if(resumo.proxima){const a=resumo.proxima,h=el('div',null,'in-lesson-head');h.append(el('strong',a.aluno.nome),badge(a));proxima.append(h,campos(dadosAula(a).filter(([campo])=>!['Aluno','Situação','Endereço','Instrutor'].includes(campo))));ligarProximaAula(proxima,a,idas);}
  else{proxima.classList.add('is-empty');proxima.append(el('p','Nenhuma outra aula confirmada hoje.','in-empty'));}
  conteudo.append(proxima,desempenho());
  }
@@ -139,6 +150,7 @@ export async function montarPainel(root,servico,{aoSair}={}){
   if(p.presenca!=null){const m=el('div',null,'in-meter'),i=el('i');m.setAttribute('aria-hidden','true');i.style.width=p.presenca+'%';m.append(i);presenca.append(m);}
   kpi('Aulas realizadas',String(p.realizadas),'Média de '+p.mediaSemana.toLocaleString('pt-BR')+' por semana','realizadas');
   const pendente=kpi('Aguardando registro',String(p.aguardandoRegistro),p.aguardandoRegistro?'Aulas passadas sem realizada ou falta':'Nenhuma aula pendente','aguardando');if(p.aguardandoRegistro)pendente.querySelector('small').prepend(icone('info'));
+  ligarDesempenho(kpis,p,idas);
   const graficos=el('div',null,'in-charts');
   function cartao(titulo,texto,corpo){const c=el('section',null,'in-card in-chart');c.append(el('h3',titulo),el('p',texto,'in-chart-hint'),corpo);graficos.append(c);}
   // 18/11/2026 (tarefa 8): as avaliações saíram do painel do instrutor (só Gerência e Master); volta "Aulas por semana".
@@ -156,7 +168,7 @@ export async function montarPainel(root,servico,{aoSair}={}){
    semanas.forEach((s,i)=>{const g=svgEl('g'),w=Math.min(28,bw*.6),x=L+i*bw+(bw-w)/2,hr=B-y(s.realizadas),hf=B-y(s.faltas);
     if(s.realizadas)g.append(svgEl('rect',{x,y:B-hr,width:w,height:hr,rx:3,class:'in-serie-real'}));
     if(s.faltas)g.append(svgEl('rect',{x,y:B-hr-hf-(s.realizadas?2:0),width:w,height:hf,rx:3,class:'in-serie-falta'}));
-    svg.append(g);
+    svg.append(g);ligarSemana(g,s,{x:L+i*bw,y:T,largura:bw,altura:B-T},idas);
     if((semanas.length-1-i)%salto===0)svg.append(svgEl('text',{x:x+w/2,y:B+16,'text-anchor':'middle'},s.rotulo));});}
   // A semana sai da posição x do ponteiro no svg inteiro: o dedo desliza sobre as barras estreitas sem precisar acertar cada uma.
   function mostrar(e){const r=svg.getBoundingClientRect();if(!r.width)return;const i=Math.floor(((e.clientX-r.left)*W/r.width-L)/((W-L)/semanas.length));if(i<0||i>=semanas.length){dica.hidden=true;return;}const s=semanas[i];dica.replaceChildren(el('strong',nomeSemana(s)),el('span',contar(s.realizadas,'realizada')+' · '+contar(s.faltas,'falta')));posicionarDica(e);clearTimeout(sumir);if(e.pointerType!=='mouse')sumir=setTimeout(()=>{dica.hidden=true;},2500);}
@@ -276,15 +288,19 @@ export async function montarPainel(root,servico,{aoSair}={}){
  const resultado=consultarAbaHistorico(estado.aulas,estado.instrutor.id,filtro,{periodo,status:consultaHistorico.situacao});
  if(filtro==='completo'){
   const situacoes=el('div',null,'in-history-situations');situacoes.setAttribute('role','group');situacoes.setAttribute('aria-label','Filtrar registros por situação');
-  for(const [id,texto] of [['todas','Todas'],['5','Realizadas'],['6','Faltas'],['2','Canceladas']]){const b=botao(texto+' ('+resultado.contagens[id]+')',()=>{consultaHistorico.situacao=id;consultaHistorico.pagina=1;render();conteudo.querySelector('[data-situacao="'+id+'"]').focus({preventScroll:true});});b.dataset.situacao=id;b.setAttribute('aria-pressed',String(consultaHistorico.situacao===id));situacoes.append(b);}painel.append(situacoes);
+  // 15/12/2026 (pedido do João, revisão): "Realizadas e faltas" (a conta das barras e da presença do Início) só aparece
+  // quando se chega por essas idas, como "Sem presença".
+  const extras={pendentes:['pendentes','Sem presença'],registradas:['registradas','Realizadas e faltas']}[consultaHistorico.situacao];
+  for(const [id,texto] of [['todas','Todas'],['5','Realizadas'],['6','Faltas'],['2','Canceladas'],...(extras?[extras]:[])]){const b=botao(texto+' ('+(id==='pendentes'?resultado.semPresenca:id==='registradas'?resultado.contagens[5]+resultado.contagens[6]:resultado.contagens[id])+')',()=>{consultaHistorico.situacao=id;consultaHistorico.pagina=1;render();conteudo.querySelector('[data-situacao="'+id+'"]').focus({preventScroll:true});});b.dataset.situacao=id;b.setAttribute('aria-pressed',String(consultaHistorico.situacao===id));situacoes.append(b);}painel.append(situacoes);
  }
  let exibicao=resultado;
  if(filtro==='completo'){const chave=estado.instrutor.id+'|'+periodo.inicio+'|'+periodo.fim+'|'+consultaHistorico.situacao;if(consultaHistorico.chavePagina!==chave){consultaHistorico.pagina=1;consultaHistorico.chavePagina=chave;}exibicao=paginarHistorico(resultado,consultaHistorico.pagina);consultaHistorico.pagina=exibicao.pagina;}
  const descricao=filtro==='completo'?'Período exibido: '+formatarData(resultado.inicio)+' a '+formatarData(resultado.fim):filtro==='dia'?'Histórico de hoje · '+formatarData(hojeBrasil()):filtro==='5'?'Todas as aulas realizadas':'Todas as faltas registradas';
  const resumo=el('p',descricao+' · '+resultado.total+' registro(s)','in-history-summary');resumo.id='in-history-summary';resumo.tabIndex=-1;resumo.setAttribute('role','status');painel.append(resumo);
  const resultados=el('div');resultados.id='in-history-results';resultados.tabIndex=-1;resultados.setAttribute('role','region');resultados.setAttribute('aria-label','Aulas encontradas');painel.append(resultados);
- if(!resultado.total)resultados.append(el('p',filtro==='completo'?({'5':'Nenhuma aula realizada neste período.','6':'Nenhuma falta registrada neste período.','2':'Nenhuma aula cancelada neste período.'}[consultaHistorico.situacao]||'Nenhuma aula encontrada para o período selecionado.'):'Nenhuma aula encontrada nesta aba.','in-empty'));
+ if(!resultado.total)resultados.append(el('p',filtro==='completo'?({'5':'Nenhuma aula realizada neste período.','6':'Nenhuma falta registrada neste período.','2':'Nenhuma aula cancelada neste período.',pendentes:'Nenhuma aula sem presença neste período.',registradas:'Nenhuma aula realizada ou falta neste período.'}[consultaHistorico.situacao]||'Nenhuma aula encontrada para o período selecionado.'):'Nenhuma aula encontrada nesta aba.','in-empty'));
  for(const grupo of exibicao.grupos){const secaoDia=el('section',null,'in-history-day');secaoDia.dataset.dia=grupo.dia;const h=el('h3',new Date(grupo.dia+'T12:00:00Z').toLocaleDateString('pt-BR',{timeZone:'UTC',weekday:'long',day:'2-digit',month:'long',year:'numeric'}));if(filtro!=='dia')secaoDia.append(h);secaoDia.append(lista(grupo.aulas,false));resultados.append(secaoDia);}
+ if(filtro==='completo'&&consultaHistorico.situacao==='pendentes')ligarSemPresencaNoHistorico(resultados,exibicao.grupos,idas);
  if(filtro==='completo'&&exibicao.total){
   const rodape=el('footer',null,'in-history-pagination'),indicador=el('p','Exibindo '+exibicao.inicioRegistro+'–'+exibicao.fimRegistro+' de '+exibicao.total+' aulas','in-page-summary');indicador.setAttribute('role','status');rodape.append(indicador);
   function irPagina(numero){consultaHistorico.pagina=numero;render();const lista=conteudo.querySelector('#in-history-results');lista?.focus({preventScroll:true});requestAnimationFrame(()=>{if(!lista?.isConnected)return;const r=lista.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.65)lista.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});});}
@@ -323,6 +339,15 @@ function perfil(){const grade=el('div',null,'in-profile-layout'),pessoa=el('sect
  function mudar(){const proxima=location.hash.slice(1);if(!['inicio','agenda','historico','checklist','mensagens','perfil'].includes(proxima)||proxima==='checklist'&&!servico.veiculosDoDia||proxima==='mensagens'&&!servico.chatResumo)return;if(proxima==='historico'&&secao!=='historico')filtro='dia';secao=proxima;fecharMenu();render(true);}
  addEventListener('hashchange',mudar,{signal});addEventListener('storage',e=>{if(e.key==='sipa.ui.tema'){aplicarTema(e.newValue);}},{signal});
  let atualizando=false;
+ // 15/12/2026 (pedido do João, revisão): os números do Início viraram botões; o redesenho de 15 s devolve o foco do
+ // teclado ao mesmo cartão (pela chave dele) em vez de largá-lo no body. O bloco de indicadores é o mesmo nó.
+ function guardarFoco(){
+  const a=document.activeElement;if(!a||a===document.body||!conteudo.contains(a))return ()=>{};
+  const valor=a.querySelector?.(':scope>[data-metrica],:scope>[data-desempenho]'),d=a.dataset||{};
+  const achar=a.id?()=>conteudo.querySelector('#'+CSS.escape(a.id)):d.semana?()=>conteudo.querySelector('[data-semana="'+d.semana+'"]'):d.dias?()=>conteudo.querySelector('[data-dias="'+d.dias+'"]')
+   :valor?()=>conteudo.querySelector(valor.dataset.metrica!=null?'[data-metrica="'+valor.dataset.metrica+'"]':'[data-desempenho="'+valor.dataset.desempenho+'"]')?.parentNode:()=>null;
+  return ()=>{if(document.activeElement&&document.activeElement!==document.body)return;(a.isConnected?a:achar())?.focus?.({preventScroll:true});};
+ }
  async function atualizar(){
   if(atualizando||signal.aborted)return;atualizando=true;
   try{const nova=await carregarAgenda(),novoEstado=await servico.dados();if(servico.cadastrosLocais)cadastros=await servico.cadastrosLocais();if(signal.aborted)return;const virou=nova.dia!==agendaAtual.dia;agendaAtual=nova;estado=novoEstado;
@@ -330,7 +355,7 @@ function perfil(){const grade=el('div',null,'in-profile-layout'),pessoa=el('sect
    // 16/11/2026 (pedido do usuário): em Mensagens, o chat se atualiza sozinho (a cada 8 s, só as mensagens). Redesenhar a
    // seção aqui (a cada 15 s e ao voltar para a janela) fechava a conversa e apagava o que o instrutor estava escrevendo.
    if(secao==='mensagens'){if(virou)avisar('A programação foi atualizada para o novo dia de Brasília.');}
-   else if(virou||(!document.querySelector('.in-dialog')&&!document.activeElement?.closest('#in-history-range'))){const scroll=conteudo.querySelector('.in-timeline')?.scrollTop;render();if(!virou&&scroll!=null)conteudo.querySelector('.in-timeline')?.scrollTo(0,scroll);if(virou)avisar('A programação foi atualizada para o novo dia de Brasília.');}
+   else if(virou||(!document.querySelector('.in-dialog')&&!document.activeElement?.closest('#in-history-range'))){const scroll=conteudo.querySelector('.in-timeline')?.scrollTop,voltarFoco=guardarFoco();render();voltarFoco();if(!virou&&scroll!=null)conteudo.querySelector('.in-timeline')?.scrollTo(0,scroll);if(virou)avisar('A programação foi atualizada para o novo dia de Brasília.');}
   }catch(e){document.querySelectorAll('.in-dialog').forEach(d=>d.close());agendaAtual={dia:hojeBrasil(),erro:'Agenda indisponível: '+e.message};if(secao==='agenda')render();avisar('Não foi possível atualizar a agenda: '+e.message);}finally{atualizando=false;}
  }
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')atualizar();},{signal});

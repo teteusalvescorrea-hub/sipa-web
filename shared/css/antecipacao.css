@@ -135,3 +135,5 @@ html[data-theme=dark] .ant-disponibilidade{background:#152b40;border-color:#3046
 html[data-theme=dark] .ant-disp-chip{background:#13263a;border-color:#2b4157;color:#6b8299}
 html[data-theme=dark] .ant-disp-chip.sim{background:#1d3a57;border-color:#5aa2e6;color:#cfe6fb}
 html[data-theme=dark] .ant-disp-rotulo,html[data-theme=dark] .ant-disp-vazio{color:#a9bccd}
+/* 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): a linha aberta pelos indicadores. */
+.sipa-antecipacao [aria-current=true]:is([data-ant-pedido],[data-ant-interesse],[data-ant-espera-item]){outline:2px solid var(--ant-acento);outline-offset:2px}

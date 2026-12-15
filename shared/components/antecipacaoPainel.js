@@ -42,7 +42,9 @@ const ABAS=[
  ['espera','Aguardando vaga','Interesses em horários ainda ocupados','azul','Alunos que querem um horário que ainda está ocupado. Quando ele vagar, o aluno passa para "Horários liberados".'],
 ];
 
-export async function montarAntecipacaoPainel(host,servico,root){
+// 15/12/2026 (pedido do João: o clique dos indicadores leva direto ao lugar): destino = {aba ('pedidos' | 'liberados' |
+// 'espera'), busca (nome ou telefone), interesseId (o pedido ou o interesse: a aba dele abre e a linha fica marcada)}.
+export async function montarAntecipacaoPainel(host,servico,root,destino={}){
  host.antecipacaoController?.abort();const controller=new AbortController();host.antecipacaoController=controller;
  if(!document.querySelector('[data-css-antecipacao]')){const l=el('link');l.rel='stylesheet';l.href=new URL('../css/antecipacao.css',import.meta.url);l.dataset.cssAntecipacao='';document.head.append(l);}
  host.classList.add('sipa-antecipacao');const op=servico.identidade,hoje=hojeBrasil();let liberados=[],revisao=0;const selecionadas=new Set(),enviadas=new Set();
@@ -231,7 +233,19 @@ export async function montarAntecipacaoPainel(host,servico,root){
   if(!ids.length)return;const chave=crypto.randomUUID();
   dialogo('Enviar oferta de vaga','antEnviarOferta',[el('p',ids.length+' oferta(s) serão enviadas à caixa de mensagens dos alunos. O envio não reserva as vagas: o primeiro aluno a aceitar fica com o horário e os demais são avisados.')],'Enviar ofertas',async()=>{const r=await servico.enviarOfertas(ids,{unidade:filtros.unidade.value},chave);++revisao;for(const id of ids)enviadas.add(id);selecionadas.clear();desenhar();return (r.enviadas??0)+' oferta(s) enviada(s).';});
  }
- mostrarAba('pedidos');
+ const abaPedida=ABAS.some(([id])=>id===destino?.aba)?destino.aba:null;
+ if(destino?.busca!=null)filtros.busca.value=String(destino.busca);
+ mostrarAba(abaPedida||'pedidos',!!abaPedida);
  window.addEventListener('focus',()=>{if(!host.hidden&&!root.querySelector('dialog[open]'))consultar();},{signal:controller.signal});
  await consultar();
+ if(destino?.interesseId!=null)marcarLinha(destino.interesseId,!abaPedida);
+ // 15/12/2026: a linha do pedido ou do interesse (Pedidos, Horários liberados ou Aguardando vaga), marcada e rolada.
+ function marcarLinha(id,trocarAba){
+  const chaves=['antPedido','antInteresse','antEsperaItem'],igual=v=>v!=null&&String(v).toLowerCase()===String(id).toLowerCase();
+  for(const [aba,painel] of Object.entries(paineis)){
+   const linha=[...painel.querySelectorAll('[data-ant-pedido],[data-ant-interesse],[data-ant-espera-item]')].find(n=>chaves.some(c=>igual(n.dataset[c])));
+   if(!linha)continue;if(trocarAba)mostrarAba(aba,true);
+   linha.setAttribute('aria-current','true');linha.scrollIntoView?.({block:'center'});return true;}
+  return false;
+ }
 }

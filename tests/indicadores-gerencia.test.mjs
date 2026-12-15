@@ -90,19 +90,21 @@ test('Gerência: cada número com valor, seta, status com palavra e meta; perdas
 });
 
 test('Gerência: Para resolver com contagem, o mais antigo, até 3 linhas e as idas para as telas que já existem',async()=>{
- const {host,ctx}=await montar(contrato()),hoje=hojeBrasil(),fim=somarDias(hoje,6);
+ const {host,ctx}=await montar(contrato()),hoje=AGORA.slice(0,10),fim=somarDias(hoje,6);
  const risco=lista(host,'aulasEmRisco');
  assert.equal(txt(risco,'.ind-lista-qtd'),'4');assert.equal(txt(risco,'.ind-lista-sub'),'a 1ª amanhã às 09:00');
  const [carro,aula]=todos(risco,'.ind-item');assert.equal(carro.dataset.indTipo,'veiculo');assert.equal(txt(carro,'.ind-tag'),'2 aulas');
  assert.ok(buscar(aula,'.ind-tag').classList.contains('ind-crit'));
  buscar(carro,'button').click();buscar(aula,'button').click();buscar(risco,'.ind-lista-ver').click();
- assert.deepEqual(ctx.idas.splice(0),[['abrirAgendas',{inicio:'2026-10-22',fim}],['abrirAula','g9'],['abrirAgendas',{inicio:hoje,fim}]]);
- // Aguardando: o atestado abre as verificações; a contratação (sem tela) fica sem clique; "Ver todos" vai ao Início.
+ // 15/12/2026: a agenda já no carro (o carro em manutenção, com a placa) e na unidade do painel.
+ assert.deepEqual(ctx.idas.splice(0),[['abrirAgendas',{inicio:'2026-10-22',fim,unidade:'Centro',veiculoId:'v1',placa:'QWE1R23'}],['abrirAula','g9'],['abrirAgendas',{inicio:hoje,fim,unidade:'Centro'}]]);
+ // Aguardando: o atestado abre as verificações; a contratação (sem tela) fica sem clique; "Ver todos" vai ao Início
+ // (15/12/2026: já na faixa "Precisa de você").
  const dec=lista(host,'aguardandoDecisao'),[atestado,contratacao]=todos(dec,'.ind-item');
  assert.equal(txt(dec,'.ind-lista-sub'),'mais antigo há 2 d');assert.equal(txt(atestado,'.ind-tag'),'Vencido');
  assert.equal(buscar(contratacao,'button'),null);assert.ok(buscar(contratacao,'.ind-item-linha'));assert.equal(txt(contratacao,'strong'),'Maria da Silva');
  buscar(atestado,'button').click();buscar(dec,'.ind-lista-ver').click();
- assert.deepEqual(ctx.idas.splice(0),[['abrirVerificacoes'],['abrir','visao-geral']]);
+ assert.deepEqual(ctx.idas.splice(0),[['abrirVerificacoes'],['abrir','visao-geral','[data-bi-acao]']]);
  // Frota: manutenção atrasada; vai às manutenções dos veículos.
  const frota=lista(host,'frota');assert.equal(txt(frota,'.ind-lista-sub'),'mais antiga há 4 d');assert.equal(txt(frota,'.ind-tag'),'Atrasada');
  buscar(frota,'.ind-item-abrir').click();buscar(frota,'.ind-lista-ver').click();
@@ -110,25 +112,25 @@ test('Gerência: Para resolver com contagem, o mais antigo, até 3 linhas e as i
  // Documentos: vencido; a linha abre a ficha do instrutor e "Ver todos", a lista de instrutores.
  const doc=lista(host,'documentosInstrutor');assert.equal(txt(doc,'.ind-lista-sub'),'o 1º venceu há 9 d');assert.equal(txt(doc,'.ind-tag'),'Vencido');
  buscar(doc,'.ind-item-abrir').click();buscar(doc,'.ind-lista-ver').click();
- assert.deepEqual(ctx.idas.splice(0),[['abrirFichaInstrutor','b1'],['abrir','instrutores']]);
+ assert.deepEqual(ctx.idas.splice(0),[['abrirFichaInstrutor','b1',{bloco:'documentos'}],['abrir','instrutores']]);
 });
 
 test('Gerência: instrutores (os da API, o documento vencido com ícone e palavra) e o gráfico único de ocupação por hora',async()=>{
  const {host,ctx}=await montar(contrato());
  const ins=secao(host,'instrutores'),linhas=todos(ins,'tr').slice(1);
- assert.deepEqual(todos(ins,'th').map(t=>t.textContent),['Instrutor','Utilização','Satisfação']);
- assert.ok(todos(ins,'th').slice(1).every(t=>t.title));
- assert.deepEqual(linhas.map(l=>todos(l,'td').slice(1).map(c=>c.textContent)),[['0%','—'],['4,1%','4,0']]);
+ assert.deepEqual(todos(ins,'th').map(t=>t.textContent),['Instrutor','Utilização','Satisfação','Ações']);
+ assert.ok(todos(ins,'th').slice(1,3).every(t=>t.title));
+ assert.deepEqual(linhas.map(l=>todos(l,'td').slice(1,3).map(c=>c.textContent)),[['0%','—'],['4,1%','4,0']]);
  const tag=buscar(linhas[0],'[data-ind-documento]');assert.equal(tag.textContent,'CNH vencida');assert.ok(tag.classList.contains('ind-crit'));
  assert.equal(buscar(linhas[1],'[data-ind-documento]'),null);
  buscar(linhas[1],'button').click();buscar(ins,'.ind-link').click();
- assert.deepEqual(ctx.idas.splice(0),[['abrirFichaInstrutor','a1'],['abrir','instrutores']]);
+ assert.deepEqual(ctx.idas.splice(0),[['abrirFichaInstrutor','a1',{bloco:'desempenho',inicio:'2026-10-12',fim:'2026-10-18'}],['abrir','instrutores']]);
  const g=buscar(host,'.ind-grafico'),barras=todos(g,'.ind-barra');
  assert.equal(txt(g,'.ind-grafico-titulo'),'Ocupação por hora do dia');assert.equal(txt(g,'.ind-grafico-leg'),'meta 80%');
  assert.equal(barras.length,2);assert.equal(barras[1].title,'9h–10h · 80% · 4 aulas de 5 na frota');assert.equal(buscar(barras[1],'i').dataset.v,'80');
  assert.equal(buscar(g,'.ind-barras-ref').getAttribute('style'),'--v:80');
  assert.equal(buscar(g,'.ind-barras-area').getAttribute('aria-label'),'Ocupação por hora, de 7h a 10h. Pico às 9h, 80%. Mais vazias: 7h (0%), 9h (80%).');
- const link=buscar(g,'.ind-link');assert.equal(link.textContent,'Ver relatório');link.click();assert.deepEqual(ctx.idas.splice(0),[['abrirOcupacaoPorHora']]);
+ const link=buscar(g,'.ind-link');assert.equal(link.textContent,'Ver relatório');link.click();assert.deepEqual(ctx.idas.splice(0),[['abrirOcupacaoPorHora',{unidade:'Centro',inicio:'2026-10-12',fim:'2026-10-18'}]]);
 });
 
 test('Gerência: lista sem permissão some (e a seção some sem nenhuma); troca de período e de unidade relê',async()=>{
@@ -161,7 +163,7 @@ test('Gerência: contratação com alunoId abre a ficha do aluno',async()=>{
  const {host,ctx}=await montar(d);
  const [atestado,contratacao]=todos(lista(host,'aguardandoDecisao'),'.ind-item');
  assert.ok(buscar(contratacao,'button'));buscar(contratacao,'button').click();buscar(atestado,'button').click();
- assert.deepEqual(ctx.idas.splice(0),[['abrirFicha','al-k1'],['abrirVerificacoes']]);
+ assert.deepEqual(ctx.idas.splice(0),[['abrirFicha','al-k1','cadastro',{bloco:'contratacao'}],['abrirVerificacoes']]);
  // 07/12/2026 (indicadores): sem "consultar" (a tela de Alunos, que a ficha pede), a contratação fica sem clique.
  const {permissoesDoPerfil}=await import('../shared/js/permissoesAdministrativas.js'),todas=permissoesDoPerfil('gerencia');assert.ok(todas.includes('consultar'));
  const sem=document.createElement('div'),c2={...contexto(d),op:{nivel:2,permissoes:todas.filter(p=>p!=='consultar')}};await montarIndicadoresGerencia(sem,c2);
@@ -169,5 +171,5 @@ test('Gerência: contratação com alunoId abre a ficha do aluno',async()=>{
  assert.equal(buscar(ct2,'button'),null);assert.ok(buscar(ct2,'.ind-item-linha'));buscar(at2,'button').click();
  assert.deepEqual(c2.idas,[['abrirVerificacoes']]);
  const com=document.createElement('div'),c3={...contexto(d),op:{nivel:2,permissoes:todas}};await montarIndicadoresGerencia(com,c3);
- buscar(todos(lista(com,'aguardandoDecisao'),'.ind-item')[1],'button').click();assert.deepEqual(c3.idas,[['abrirFicha','al-k1']]);
+ buscar(todos(lista(com,'aguardandoDecisao'),'.ind-item')[1],'button').click();assert.deepEqual(c3.idas,[['abrirFicha','al-k1','cadastro',{bloco:'contratacao'}]]);
 });
