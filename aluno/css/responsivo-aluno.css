@@ -180,3 +180,13 @@ html body[data-sipa-escala=aluno] dialog[open]{box-sizing:border-box;max-width:c
  html body[data-sipa-escala=aluno] .lessons-header .lessons-header-actions>a.lessons-adiantar-button{grid-column:1/-1;white-space:normal;text-align:center;line-height:1.3;padding:8px 12px!important}
  html body[data-sipa-escala=aluno] .dashboard-header .header-greeting{margin-left:0}
 }
+/* 14/12/2026 (revisão visual): no computador, o botão de tema segue o fluxo do topo, alinhado ao centro com os outros
+   botões (antes ficava solto no alto, acima de "Voltar ao painel" e dos botões de Minhas aulas). A logo da autoescola
+   contratada (shared/js/marcaAutoescola.js) entra logo antes dele. */
+@media(min-width:1025px){
+ html body[data-sipa-aluno] main>header.sipa-theme-header{display:flex;align-items:center;gap:12px;padding-right:0}
+ html body[data-sipa-aluno] .booking-main .booking-header.sipa-theme-header{padding-right:0}
+ html body[data-sipa-aluno] main>header.sipa-theme-header>.sipa-theme-toggle{position:static;flex:0 0 auto;order:99}
+ html body[data-sipa-aluno] main>header.sipa-theme-header>.sipa-marca-autoescola{order:98}
+ html body[data-sipa-aluno] main>header.sipa-theme-header>:is(.header-greeting,.booking-header-left,.lessons-header-left,.progress-header-text,div:not([class])){margin-right:auto;min-width:0}
+}

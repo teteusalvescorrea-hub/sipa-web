@@ -9,9 +9,9 @@ export function dataRelatorio(valor){
 // 06/12/2026: + os totais da ocupação por hora (aulas, frota e capacidade com instrutor).
 // 06/12/2026 (junção com o Matheus): + os totais do relatório de frequência (remuneráveis, A.T. e faltas abonadas).
 // 07/12/2026 (rodada da agIA, 4.2): + o total de aulas, que o PDF e o Excel mostravam pela chave ("aulas").
-// 07/12/2026 (rodada da agIA, decisão #5): a reposição de aula por atestado com o selo "REP".
+// 07/12/2026 (rodada da agIA, decisão #5): a reposição de aula por atestado com o selo "A.T.".
 // 07/12/2026 (Adriano 7.7): + os totais da lista de pendências dos alunos (pendências e alunos distintos).
-export const ROTULOS_RESUMO={aulas:'Total de aulas',excecoes:'Operações excepcionais',agendadas:'Aulas agendadas',realizadas:'Aulas realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Aulas canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução',aulasQueOcupam:'Aulas que ocupam o veículo',frotaOperacional:'Frota operacional (veículo × hora)',capacidadeInstrutor:'Capacidade com instrutor',remuneraveis:'Aulas remuneráveis',reposicoesDeAtestado:'Reposições de aula por atestado (REP)',faltasAbonadas:'Faltas com atestado aprovado',pendencias:'Pendências',alunos:'Alunos'};
+export const ROTULOS_RESUMO={aulas:'Total de aulas',excecoes:'Operações excepcionais',agendadas:'Aulas agendadas',realizadas:'Aulas realizadas',presencas:'Presenças',faltas:'Faltas',canceladas:'Aulas canceladas',elegiveis:'Horários elegíveis',ocupados:'Horários ocupados',disponiveis:'Horários disponíveis',ocupacao:'Taxa de ocupação',solicitacoes:'Solicitações',pendentes:'Pendentes',aprovadas:'Aprovadas',reprovadas:'Reprovadas',creditosDevolvidos:'Créditos devolvidos',naoDevolvidos:'Sem devolução',aulasQueOcupam:'Aulas que ocupam o veículo',frotaOperacional:'Frota operacional (veículo × hora)',capacidadeInstrutor:'Capacidade com instrutor',remuneraveis:'Aulas remuneráveis',reposicoesDeAtestado:'Reposições de aula por atestado (A.T.)',faltasAbonadas:'Faltas com atestado aprovado',avaliados:'Alunos avaliados',aptos:'Aptos para a prova',naoAptos:'Ainda não aptos',precisamMaisAulas:'Precisam de mais aulas',chanceAlta:'Chance alta de comprar aulas extras',notaMedia:'Nota média (0 a 10)',pendencias:'Pendências',alunos:'Alunos'};
 // 06/12/2026 (ocupação por hora): coluna com "(%)" no fim guarda a taxa em número; aparece com vírgula e "%" ("—" sem frota).
 const TAXA_COLUNA=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
 export const colunaDeTaxa=c=>/\(%\)$/.test(String(c??''));
@@ -26,6 +26,9 @@ export function apresentarRelatorio(r){return {...r,linhas:r.linhas.map(l=>l.map
  if(c==='Tabela')return TABELAS_AUDITORIA[v]||String(v??'');
  if(c==='Referência')return r.nomes?.[v]||'Registro administrativo vinculado';
  if(['Situação','Crédito','Tipo / situação'].includes(c))return situacoes[v]||String(v??'').replace(/[-_]/g,' ');
+ // 15/12/2026 (pedido do usuário): toda data que vier da API no formato AAAA-MM-DD sai como DD/MM/AAAA (tela, PDF,
+ // Excel e CSV), em qualquer coluna (ex.: "Data da prova" do relatório de marketing).
+ if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(v))return dataRelatorio(v);
  return String(v??'');
 }))};}
 // O relatório na ordem escolhida. Compara o texto exibido e reordena as linhas originais, porque o Excel usa as duas pela mesma posição.

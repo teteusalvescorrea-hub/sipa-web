@@ -1,6 +1,6 @@
 // 07/12/2026 (rodada da agIA, onda 3b, área G, revisão): Minhas aulas montada de verdade (apresentarAulas, com um DOM
 // mínimo), para conferir no cartão o que o painel-aluno-agia.test.mjs confere pela função e pelo código.
-// G1: a reposição com o selo REP no título do cartão e "Tipo da aula: Reposição de aula por atestado (REP)." em
+// G1: a reposição com o selo A.T. no título do cartão e "Tipo da aula: Reposição de aula por atestado (A.T.)." em
 // "Detalhes e histórico", sem o " · Reposição por atestado" e sem falar de remuneração; a aula sem vínculo fica sem selo.
 // G3: a cancelada pela equipe ou pelo sistema diz "A agIA registrou o cancelamento.", sem setor; a do aluno, como antes.
 // Nada sai da máquina.
@@ -102,7 +102,7 @@ const cartao=id=>document.querySelector('[data-aula-local='+id+']');
 const detalhes=c=>c.querySelector('.local-lesson-history').querySelectorAll('p').map(p=>p.textContent);
 
 // 14/12/2026 (prévia de Minhas aulas): o selo saiu do título e foi para o topo do cartão, ao lado da situação.
-test('Minhas aulas: a reposição tem o selo REP ao lado da situação e o tipo em "Detalhes e histórico"; a outra aula, não',async()=>{
+test('Minhas aulas: a reposição tem o selo A.T. ao lado da situação e o tipo em "Detalhes e histórico"; a outra aula, não',async()=>{
  telaDeMinhasAulas();
  await apresentarAulas(servico,dados);
  const rep=cartao('rep');assert.ok(rep,'cartão da reposição');
@@ -112,12 +112,12 @@ test('Minhas aulas: a reposição tem o selo REP ao lado da situação e o tipo 
  assert.ok(selo,'o selo fica no topo do cartão, ao lado da situação');
  assert.equal(titulo.querySelector('.tipo-aula'),null,'o título fica só com o horário');
  assert.deepEqual(selos.children.map(n=>n.className),['tipo-aula tipo-aula-atestado','local-lesson-status']);
- assert.deepEqual([selo.tagName,selo.textContent,selo.className,selo.dataset.tipoAula],['SPAN','REP','tipo-aula tipo-aula-atestado','6']);
- assert.equal(selo.title,'REP · Reposição de aula por atestado · repõe a aula de 01/12/2026 às 08:00');
- assert.doesNotMatch(titulo.textContent,/REP/);
+ assert.deepEqual([selo.tagName,selo.textContent,selo.className,selo.dataset.tipoAula],['SPAN','A.T.','tipo-aula tipo-aula-atestado','6']);
+ assert.equal(selo.title,'A.T. · Reposição de aula por atestado · repõe a aula de 01/12/2026 às 08:00');
+ assert.doesNotMatch(titulo.textContent,/A\.T\./);
  assert.equal(rep.querySelector('.local-lesson-status').textContent,'Confirmada','a situação fica sem o " · Reposição por atestado"');
- assert.ok(detalhes(rep).includes('Tipo da aula: Reposição de aula por atestado (REP).'),detalhes(rep).join(' | '));
- assert.doesNotMatch(rep.textContent+' '+selo.title,/Reposição por atestado|remunera|A\.T\./);
+ assert.ok(detalhes(rep).includes('Tipo da aula: Reposição de aula por atestado (A.T.).'),detalhes(rep).join(' | '));
+ assert.doesNotMatch(rep.textContent+' '+selo.title,/Reposição por atestado|remunera|\bREP\b/);
  // A aula sem vínculo de reposição continua como era: sem selo, sem o tipo nos detalhes e sem a marca da reposição.
  const normal=cartao('normal');
  assert.equal(normal.querySelector('.tipo-aula'),null);
@@ -300,7 +300,7 @@ test('Minhas aulas: o atestado aprovado mostra as reposições geradas, com "Ver
  assert.equal(bloco.querySelector('.medical-request-reposicoes-titulo').textContent,'Reposições geradas (2)');
  const itens=bloco.querySelectorAll('li');
  assert.deepEqual(itens.map(li=>li.dataset.reposicao),['rp1','rp2']);
- assert.deepEqual(itens.map(li=>li.querySelector('.tipo-aula').textContent),['REP','REP']);
+ assert.deepEqual(itens.map(li=>li.querySelector('.tipo-aula').textContent),['A.T.','A.T.']);
  assert.deepEqual(itens.map(li=>li.querySelector('.medical-request-reposicao-situacao').textContent),['Confirmada','A agendar']);
  assert.equal(itens[1].querySelector('a').href,'agendamento.html');
  assert.equal(bloco.querySelector('.medical-request-reposicoes-dica').textContent,'A próxima aula de carro que você agendar será a reposição.');

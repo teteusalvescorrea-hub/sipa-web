@@ -527,3 +527,13 @@ html[data-theme=dark] .in-badge.in-status-2{color:#c2cfdc;background:#1c2b3b;bor
 .in-prova-botao[aria-pressed="true"]{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
 .in-prova-botao:disabled{opacity:.6;cursor:progress}
 .in-prova-erro{font-size:12px;color:#b42318}
+/* 14/12/2026: a avaliação final do aluno na última aula (mesmo visual do checklist) e o selo "Última aula". */
+.in-badge.in-ultima-aula{background:#fff4e0;border-color:#f3c77b;color:#8a4b00}
+html[data-theme=dark] .in-badge.in-ultima-aula{background:#3a2a10;border-color:#7a5a20;color:#f6cf8a}
+.in-avaliacao-final .in-ck-cabecalho .in-ultima-aula{justify-self:start;margin-bottom:2px}
+.in-avaliacao-final .in-af-notas{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:6px}
+.in-avaliacao-final .in-af-notas .in-seg-op span{justify-content:center;width:100%;padding:0}
+.in-avaliacao-final .in-af-quantas[hidden]{display:none}
+.in-avaliacao-final .in-af-quantas select{max-width:220px}
+@media (max-width:560px){.in-avaliacao-final .in-af-notas{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.ind-item-txt .in-ultima-aula{margin-left:8px;vertical-align:middle}

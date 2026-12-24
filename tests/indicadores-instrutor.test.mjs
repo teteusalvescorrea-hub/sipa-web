@@ -61,8 +61,10 @@ test('Instrutor: só a lista e os números do mês, sem texto explicativo, perí
  assert.equal(buscar(host,'.ind-lista-qtd').textContent,'2');
  assert.equal(buscar(host,'.ind-lista-sub').textContent,'mais antigo há 3 d');
  assert.deepEqual(todos(host,'.ind-item').map(li=>li.dataset.indItem),['g1','g2']);
- assert.deepEqual(textos(host,'.ind-item-meta'),['16/10 às 09:00','hoje às 08:00']);
- assert.match(buscar(host,'.ind-item').textContent,/^Maria da SilvaABC1D23/);
+ // 15/12/2026: o horário fica na 1ª coluna da linha (.in-ind-quando), como nas linhas da agenda.
+ assert.deepEqual(textos(host,'.in-ind-quando'),['16/10 às 09:00','hoje às 08:00']);
+ assert.equal(host.querySelectorAll('.ind-item-meta').length,0);
+ assert.match(buscar(host,'.ind-item').textContent,/^16\/10 às 09:00Maria da SilvaABC1D23$/);
  // Títulos: o da lista e "Neste mês". Nada de filtros, gráfico, tabela ou "Ver todos" (as 2 aulas já aparecem).
  assert.deepEqual(textos(host,'h3'),['Aulas sem presença marcada']);assert.deepEqual(textos(host,'h2'),['Neste mês']);
  for(const sel of ['select','[data-ind-periodo]','[data-ind-unidade]','.ind-grafico','.ind-tabela-caixa','.ind-lista-ver','.ind-erro'])assert.equal(todos(host,sel).length,0,sel);

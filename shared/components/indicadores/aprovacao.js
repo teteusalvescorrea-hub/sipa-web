@@ -43,7 +43,7 @@ function idasDoResultado(ctx,rc){
  return {pratica:ida('abrirProvas',()=>ctx.abrirProvas({visao:'historico',periodo:periodoProvas(rc.dias)}),'Aprovação 1ª prática: abrir o histórico de provas'),
   teorica:ida('abrirAlunos',()=>ctx.abrirAlunos({etapa:'Prova teórica',unidadeId:rc.unidadeId,categoria:rc.categoria,rotulo:'Prova teórica'}),'Aprovação 1ª teórica: abrir os alunos na prova teórica'),
   custo:ida('abrirRelatorio',()=>ctx.abrirRelatorio(filtroConsulta(rc,{tipo:'reprovados'})),'Custo da reprovação: abrir o relatório de alunos reprovados'),
-  satisfacao:ida('abrir',()=>ctx.abrir('relatorios','[data-op-avaliacoes]'),'Satisfação líquida: abrir as avaliações dos alunos')};
+  satisfacao:ida('abrir',()=>typeof ctx.abrirRelatorio==='function'?ctx.abrirRelatorio({tipo:'avaliacoes-alunos'}):ctx.abrir('relatorios'),'Satisfação líquida: abrir as avaliações dos alunos')};
 }
 
 // ---------------------------------------------------------------- placar das unidades (Master)

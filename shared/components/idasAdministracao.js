@@ -53,7 +53,8 @@ export function criarIdasAdministracao(p){
  // A Ocupação por hora (no fim dos Relatórios) já no período, na categoria e na unidade.
  async function abrirOcupacaoPorHora(f={}){
   try{(await import('./ocupacaoPorHora.js')).definirFiltrosOcupacao({inicio:f.inicio,fim:f.fim,categoria:letraCategoria(f.categoria),unidade:chaveUnidade(f.unidade)});}catch{}
-  abrir('relatorios','[data-adm-ocupacao-hora]');return true;
+  // 15/12/2026: a Ocupação por hora é um tipo do "Relatório" (quadro único).
+  memoria.relatorios={...(memoria.relatorios||{}),tipo:'ocupacao-hora'};abrir('relatorios');return true;
  }
  // Verificações: a aba (pendentes | historico) e, no Master, a unidade-base e a situação.
  function abrirVerificacoes(f={}){

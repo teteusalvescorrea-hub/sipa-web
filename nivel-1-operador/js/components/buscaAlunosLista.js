@@ -53,9 +53,10 @@ export function celulaAgendamento(a,{situacao,titulo,falta,extras=[]}){
         principal=detalhes;
     }
     if(principal){if(situacao){principal.dataset.opSituacaoLiberacao=String(situacao.id);if(titulo&&principal.tagName!=='DETAILS')principal.title=titulo;}linha.append(principal);}
-    for(const s of extras)if(s)linha.append(s);
-    const resumo=resumoDoAgendamento(a);
-    return [linha.childElementCount?linha:null,resumo?el('small',resumo):null];
+    void extras;
+    // 15/12/2026 (pedido do usuário): a coluna Agendamento mostra só a situação (o "Liberado" verde); a linha de baixo
+    // ("Parado · 19 a agendar") e os selos da LADV e da modalidade saíram da lista (a LADV fica na ficha do aluno).
+    return [linha.childElementCount?linha:null];
 }
 // "Carregando alunos…" (a prévia): seis linhas de esqueleto, escondidas do leitor de tela (o aviso fica na contagem).
 const LARGURAS_ESQUELETO=[82,40,66,64,74,46];

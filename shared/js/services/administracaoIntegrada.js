@@ -371,7 +371,8 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
  const Post=comando(PostApi),Put=comando(PutApi),Patch=comando(PatchApi),Delete=comando(DeleteApi);
  // 06/12/2026 (indicadores): leitura das rotas api/indicadores/* (ver indicadoresUnidade, indicadoresRede e indicadoresRecepcao).
  const filtroIndicadores=(f={})=>({dias:[7,30,90].includes(Number(f.dias))?Number(f.dias):30,categoria:f.categoria?NUMERO[f.categoria]??(Number(f.categoria)||undefined):undefined});
- async function indicadores(rota,filtro){const r=await opcional(GetCache(ComParams(rota,filtro),CURTA));return r==null?null:structuredClone(r);}
+ // 15/12/2026: guardados com releitura em segundo plano (volta à tela na hora; se mudou, aoMudarDados redesenha).
+ async function indicadores(rota,filtro){const r=await opcional(GetCache(ComParams(rota,filtro),{validade:VALIDADE_CURTA,vencida:VALIDADE_VENCIDA}));return r==null?null:structuredClone(r);}
  // Snapshot de leitura no formato do front (objetos novos: quem altera o retorno não suja o cache).
  // 19/11/2026 (tarefa 18): adaptado uma vez por conjunto de respostas. Com as mesmas respostas do cache, o retrato guardado
  // volta em cópia (listas e itens novos), sem readaptar todos os alunos e aulas a cada troca de seção.
@@ -465,7 +466,7 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   if(dados.ativa!==false&&!original.ativa){const r=await chamar(Post(`equipe/${original.id}/reativar`,{justificativa}));origemConta.clear();await chamar(Put(`equipe/${r?.id||original.id}`,corpo));return {};}
   await chamar(Put(`equipe/${original.id}`,corpo));return {};
  }
- return {...base,
+ const servico={...base,
   identidade:op,senhaPeloServidor:true,
   // 19/11/2026: avisa quando a releitura em segundo plano trouxe dados diferentes (a tela visível redesenha). Devolve o
   // cancelamento da assinatura.
@@ -556,7 +557,7 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
    // A API ainda não calcula a ocupação por par elegível: usa a regra do front sobre os dados lidos da API.
    const totais={...(r.totais||{})};
    // 24/11/2026 (pente-fino): o relatório de remuneração não leva a ocupação da agenda (não tem a ver com o pagamento).
-   if(f.tipo!=='frequencia'&&!Object.hasOwn(totais,'ocupacao')){const local=(await gerarRelatorio(permitido(await ler()),op,f))?.totais||{};for(const k of ['elegiveis','ocupados','disponiveis','ocupacao'])if(Object.hasOwn(local,k))totais[k]=local[k];}
+   if(!['frequencia','avaliacoes-finais'].includes(f.tipo)&&!Object.hasOwn(totais,'ocupacao')){const local=(await gerarRelatorio(permitido(await ler()),op,f))?.totais||{};for(const k of ['elegiveis','ocupados','disponiveis','ocupacao'])if(Object.hasOwn(local,k))totais[k]=local[k];}
    return {nomes:r.nomes||{},filtros:{...f},totais,colunas:r.colunas||[],linhas:r.linhas||[],criterio:r.criterio||''};
   },
   // ---- comandos da Recepção
@@ -642,7 +643,7 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async definirAtendimentoChat(d){return chamar(Put('equipe/atendimento',d));},
   // Fase 7 (4.2): o relatório diário do SIT (as 2 primeiras aulas de cada aluno marcadas no dia) e o "Lançado no SIT".
   // 18/11/2026 (tarefa 15): o painel de BI do Início da Gerência, da unidade atendida (null = rota ainda não publicada).
-  async painelGerencia(f={}){exigirCapacidade(op,'relatorios');return opcional(Get(ComParams('painel/gerencia',{dias:f.dias??30,categoria:f.categoria||undefined,unidadeId:u.guid(op.unidadeConsulta||op.unidade)||undefined})));},
+  async painelGerencia(f={}){exigirCapacidade(op,'relatorios');return opcional(Get(ComParams('painel/gerencia',{dias:f.de?undefined:f.dias??30,de:f.de||undefined,ate:f.ate||undefined,deComparacao:f.deComparacao||undefined,ateComparacao:f.ateComparacao||undefined,categoria:f.categoria||undefined,unidadeId:u.guid(op.unidadeConsulta||op.unidade)||undefined})));},
   // 06/12/2026 (pedido do João): a ocupação por hora, por unidade do escopo e geral (a conta e o escopo são da API).
   // f: inicio, fim, categoria (A, B ou D; sem ela, B) e unidade (chave do catálogo; vazia = todas). null = rota ausente.
   async ocupacaoPorHora(f={}){exigirCapacidade(op,'relatorios');return opcional(Get(ComParams('relatorios/ocupacao-por-hora',{de:f.inicio,ate:f.fim,categoria:NUMERO[f.categoria||'B'],unidadeId:f.unidade?u.guid(f.unidade):undefined})));},
@@ -999,4 +1000,14 @@ export function criarServicoAdministrativoIntegrado(identidade,u){
   async identidadesHistorico(){return (await consultarAcessos()).map(({id,nome,perfil,unidade})=>({id,nome,perfil,unidade}));},
   async consultarPendenciasAdministrativas(){return [];}
  };
+ // 15/12/2026 (pedido do usuário: "trocar de tela liso e rápido"): depois que a primeira tela termina, os indicadores
+ // do perfil são lidos em segundo plano (Gerência: unidade, aprovação, negócio e carros; Master: a rede; Recepção: o
+ // "Para resolver"). Quando a pessoa abre a tela, a resposta já está guardada e ela aparece na hora.
+ const preCarregar=()=>{const f={dias:30};const q=[];
+  if(master&&servico.indicadoresRede)q.push(servico.indicadoresRede(f));
+  else if(op.nivel===2&&servico.indicadoresUnidade)q.push(servico.indicadoresUnidade(f).then(un=>{if(!un?.unidadeId)return;const g={...f,unidadeId:un.unidadeId};return Promise.all([servico.indicadoresAprovacao?.(g),servico.indicadoresNegocio?.(g),servico.indicadoresCarros?.(g)]);}));
+  else if(op.nivel===1&&servico.indicadoresRecepcao)q.push(servico.indicadoresRecepcao());
+  return Promise.allSettled(q);};
+ if(typeof window!=='undefined'&&!globalThis.__semPreCargaIndicadores)setTimeout(()=>{const ocioso=window.requestIdleCallback||(fn=>setTimeout(fn,0));ocioso(()=>{preCarregar().catch(()=>{});});},2500);
+ return servico;
 }

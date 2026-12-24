@@ -30,3 +30,22 @@
 /* O bloco de destino rolado até o topo não fica embaixo da barra fixa do celular e do tablet. */
 .in-shell :is(#in-agenda-proxima,.in-agenda,.in-history-card){scroll-margin-top:16px}
 @media(max-width:1024px){.in-shell :is(#in-agenda-proxima,.in-agenda,.in-history-card){scroll-margin-top:76px}}
+
+/* 15/12/2026 (pedido do usuário: o bloco estava desorganizado): "Aulas sem presença marcada" no padrão das linhas da
+   agenda. No largo, cada aula é uma linha só: horário (azul) | aluno e veículo | "Aula realizada" (destaque) e "Aluno
+   faltou" à direita. No estreito, horário e aluno em cima e os dois botões dividindo a largura embaixo. */
+.ind [data-ind-lista=semPresenca] .ind-lista-itens{display:grid;gap:6px;margin-top:14px}
+.ind [data-ind-lista=semPresenca] .ind-item{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--in-line,var(--ind-grid));border-radius:8px;background:var(--in-card,transparent)}
+.ind [data-ind-lista=semPresenca] .ind-item-linha,.ind [data-ind-lista=semPresenca] button.ind-item-abrir{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:4px 14px;padding:4px 2px}
+.ind [data-ind-lista=semPresenca] .in-ind-quando{font-size:12.5px;font-weight:600;color:var(--in-blue,#1769aa);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ind [data-ind-lista=semPresenca] .ind-item-txt{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.ind [data-ind-lista=semPresenca] .ind-item-txt>span:not(.in-badge){flex-basis:100%}
+.ind [data-ind-lista=semPresenca] .ind-item-txt strong{white-space:normal;overflow-wrap:anywhere}
+.ind [data-ind-lista=semPresenca] .in-ind-acoes{padding:0;flex-wrap:nowrap}
+.ind [data-ind-lista=semPresenca] .in-ind-acoes .in-button{min-height:36px;padding:6px 14px;font-weight:600}
+.ind [data-ind-lista=semPresenca]>button.ind-lista-ver{padding-top:12px}
+@container ind (min-width:641px){
+  .ind [data-ind-lista=semPresenca] .ind-item{grid-template-columns:minmax(0,1fr) auto;gap:16px}
+  .ind [data-ind-lista=semPresenca] .ind-item-linha,.ind [data-ind-lista=semPresenca] button.ind-item-abrir{grid-template-columns:110px minmax(0,1fr)}
+  .ind [data-ind-lista=semPresenca] .in-ind-acoes .in-button{min-width:132px}
+}

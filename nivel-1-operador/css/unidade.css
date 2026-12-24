@@ -655,3 +655,25 @@ html[data-theme=dark] .operador-page .op-badge.op-selo-na{background:transparent
 html[data-theme=dark] .op-jornada-req[data-ok=sim]{background:#173b2a;border-color:#2e6248;color:#9fe0bb}
 html[data-theme=dark] .op-jornada-req[data-ok=nao]{background:#3d3016;border-color:#6b5525;color:#f3d38b}
 html[data-theme=dark] .op-jornada-etapa[data-estado=alerta] .op-jornada-etapa-marca{border-color:#ffb4ab;background:#ffb4ab;color:#3b0a05}
+/* 15/12/2026 (pedido do usuário): a ficha mais larga e o "Enviar arquivo para o aluno" na linha das abas, depois de
+   "Acesso", numa linha só. No estreito, as abas quebram e o botão vai para a linha de baixo, inteiro. */
+html body.operador-page .op-unidade dialog[data-op-ficha]{width:min(1240px,calc(100vw - 32px));max-width:min(1240px,calc(100vw - 32px))}
+html body .op-unidade [data-op-ficha] .op-local-tabs{align-items:center}
+html body .op-unidade [data-op-ficha] .op-local-tabs .op-ficha-enviar-arquivo{margin-left:auto;white-space:nowrap;flex:none;min-height:38px;padding:0 18px;max-width:none}
+/* 15/12/2026 (pedido do usuário: o Cadastro da ficha estava "flutuando, sem ordem"):
+   - as ações (Vínculo e situação cadastral, Enviar mensagem) no cabeçalho de "Dados pessoais", à direita do título;
+   - os campos em 4 colunas alinhadas; a Contratação numa linha inteira, embaixo, com os pacotes lado a lado;
+   - o aviso da última ação (ex.: "Arquivo enviado") num quadro verde (vermelho no erro), abaixo do nome. */
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px}
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab>h4{margin:0}
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab .op-ficha-barra{margin:0}
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab .op-ficha-barra .op-button{min-height:36px;padding:0 14px;font-size:13px}
+@media(min-width:900px){html body .op-unidade [data-op-ficha] .op-ficha-campos{grid-template-columns:repeat(4,minmax(0,1fr))}}
+html body .op-unidade [data-op-ficha] .op-ficha-campos>div:has(.op-ficha-contratacoes){grid-column:1/-1}
+html body .op-unidade [data-op-ficha] .op-ficha-contratacoes{flex-direction:row;flex-wrap:wrap;gap:8px}
+html body .op-unidade [data-op-ficha] > .op-modal-feedback{margin:0 0 10px;padding:9px 14px;border-radius:10px;border:1px solid #b7e1c6;background:#edf8f1;color:#1f6b3d;font-size:13px;font-weight:600}
+html body .op-unidade [data-op-ficha] > .op-modal-feedback[role=alert]{border-color:#efc2c2;background:#fdf1f1;color:#a12525}
+html body .op-unidade [data-op-ficha] > .op-modal-feedback:empty{display:none}
+html[data-theme=dark] body .op-unidade [data-op-ficha] > .op-modal-feedback{background:#163b29;border-color:#2c6a49;color:#bfe9cf}
+html[data-theme=dark] body .op-unidade [data-op-ficha] > .op-modal-feedback[role=alert]{background:#3a2020;border-color:#6b3a3a;color:#f3a3a3}
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab>h4{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--progress-text-secondary,#4c6278)}

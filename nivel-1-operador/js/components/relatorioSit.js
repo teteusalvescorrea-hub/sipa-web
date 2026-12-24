@@ -153,6 +153,17 @@ export function cartaoSit(servico,{aoMudar,dia:diaInicial,filtro:filtroInicial}=
   if(!itens.length){resumo.replaceChildren();filtros.replaceChildren();corpo.replaceChildren(el('p','Nenhuma aula para lançar neste dia.','op-help'));return;}
   desenhar();
  }
- dia.onchange=()=>{if(dia.value)buscarDia();};carregar();contarPendentes();
+ // 17/12/2026 (pedido do usuário): abrir em ontem sem aula marcada para lançar deixava a tela vazia mesmo com dias pendentes.
+ // Sem um dia pedido na abertura, o vazio de ontem leva ao último dia com pendência (nos últimos 62), com o aviso.
+ async function abrir(){
+  await carregar();
+  if(itens.length||diaAbertura===diaInicial||!servico.diasSit)return;
+  let dias;try{dias=await servico.diasSit();}catch{return;}
+  const ultimo=(dias||[]).filter(d=>d.pendentes>0).map(d=>String(d.data).slice(0,10)).filter(d=>d<=hojeBrasil()).sort().pop();
+  if(!ultimo||ultimo===dia.value)return;
+  const ontem=dia.value,br=d=>d.split("-").reverse().join("/");dia.value=ultimo;await carregar();
+  if(itens.length)resumo.prepend(el("p","Ontem ("+br(ontem)+") ninguém marcou aula nova para lançar. Abrimos o último dia com pendência: "+br(ultimo)+".","op-help op-sit-aviso"));
+ }
+ dia.onchange=()=>{if(dia.value)buscarDia();};abrir();contarPendentes();
  return card;
 }

@@ -1,5 +1,5 @@
 // 07/12/2026 (rodada da agIA, onda 3b, área G): o painel do aluno.
-// G1: a reposição em Minhas aulas com o selo REP e "Reposição de aula por atestado" (variante do aluno, sem a remuneração
+// G1: a reposição em Minhas aulas com o selo A.T. e "Reposição de aula por atestado" (variante do aluno, sem a remuneração
 // do instrutor), no lugar do " · Reposição por atestado".
 // G2: "Sua habilitação" com "Exames médicos" e "Avaliação psicológica" separados (os mesmos cartões; o toxicológico só
 // informa) e os textos da agIA.
@@ -55,20 +55,20 @@ const ler=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 // O código sem os comentários de linha (os comentários contam a história com os nomes antigos).
 const codigo=p=>ler(p).replace(/^\s*\/\/.*$/gm,'');
 
-test('Minhas aulas: a reposição tem o selo REP e o nome "Reposição de aula por atestado", sem falar de remuneração',()=>{
+test('Minhas aulas: a reposição tem o selo A.T. e o nome "Reposição de aula por atestado", sem falar de remuneração',()=>{
  const aulas=[{id:'origem',inicio:'2026-12-01T08:00:00-03:00'},{id:'rep',inicio:'2026-12-10T09:00:00-03:00',tipoAula:1},{id:'outra',inicio:'2026-12-11T09:00:00-03:00'}];
  const reposicoes=[{id:'r1',aulaOrigemId:'origem',aulaReposicaoId:'rep'},{id:'r2',aulaOrigemId:'x',aulaReposicaoId:null}];
  const rep=reposicaoDaAula(aulas[1],reposicoes,aulas);
  assert.equal(rep.tipoAula,REPOSICAO_ATESTADO);assert.equal(rep.id,'rep');
- assert.equal(textoTipoAulaDoAluno(rep),'Reposição de aula por atestado (REP)');
+ assert.equal(textoTipoAulaDoAluno(rep),'Reposição de aula por atestado (A.T.)');
  const selo=seloTipoAulaDoAluno(rep);
- assert.deepEqual([selo.tagName,selo.textContent,selo.className,selo.dataset.tipoAula],['SPAN','REP','tipo-aula tipo-aula-atestado','6']);
- assert.equal(selo.title,'REP · Reposição de aula por atestado · repõe a aula de 01/12/2026 às 08:00');
- assert.doesNotMatch(selo.title+' '+textoTipoAulaDoAluno(rep),/remunera|A\.T\./i);
+ assert.deepEqual([selo.tagName,selo.textContent,selo.className,selo.dataset.tipoAula],['SPAN','A.T.','tipo-aula tipo-aula-atestado','6']);
+ assert.equal(selo.title,'A.T. · Reposição de aula por atestado · repõe a aula de 01/12/2026 às 08:00');
+ assert.doesNotMatch(selo.title+' '+textoTipoAulaDoAluno(rep),/remunera|\bREP\b/);
  // A aula de origem em UTC (modo local) também sai no horário de Brasília.
  assert.match(seloTipoAulaDoAluno(reposicaoDaAula(aulas[1],reposicoes,[{id:'origem',inicio:'2026-12-01T11:00:00.000Z'}])).title,/repõe a aula de 01\/12\/2026 às 08:00$/);
  // Sem a aula de origem nos dados, o selo sai sem o horário dela.
- assert.equal(seloTipoAulaDoAluno(reposicaoDaAula(aulas[1],[{aulaOrigemId:'sumiu',aulaReposicaoId:'rep'}],aulas)).title,'REP · Reposição de aula por atestado');
+ assert.equal(seloTipoAulaDoAluno(reposicaoDaAula(aulas[1],[{aulaOrigemId:'sumiu',aulaReposicaoId:'rep'}],aulas)).title,'A.T. · Reposição de aula por atestado');
  // A regra de quem é reposição não muda: só a aula ligada a uma reposição do aluno.
  assert.equal(reposicaoDaAula(aulas[2],reposicoes,aulas),null);
  assert.equal(reposicaoDaAula({id:undefined},reposicoes,aulas),null);

@@ -45,7 +45,8 @@ test('Gerência: os números (Resultado do aluno, Negócio e Operação) abrem a
  cartao(host,'aprovacaoPratica').click();assert.deepEqual(ultima(ctx),['abrirProvas',{visao:'historico',periodo:'30'}]);
  cartao(host,'aprovacaoTeorica').click();assert.deepEqual(ultima(ctx),['abrirAlunos',{etapa:'Prova teórica',unidadeId:'u-cobilandia',rotulo:'Prova teórica'}]);
  cartao(host,'custoReprovacao').click();assert.deepEqual(ultima(ctx),['abrirRelatorio',{...rc,tipo:'reprovados'}]);
- cartao(host,'satisfacaoLiquida').click();assert.deepEqual(ultima(ctx),['abrir','relatorios','[data-op-avaliacoes]']);
+ cartao(host,'satisfacaoLiquida').click();// 15/12/2026 (Relatórios num quadro só): as avaliações são um tipo do "Relatório".
+ assert.deepEqual(ultima(ctx),['abrirRelatorio',{tipo:'avaliacoes-alunos'}]);
  cartao(host,'abono').click();assert.deepEqual(ultima(ctx),['abrirRelatorio',{...rc,tipo:'creditos'}]);
  cartao(host,'contratosVencendo').click();assert.deepEqual(ultima(ctx),['abrirAlunos',{contrato:'Vencendo em 60 dias',aulas:'Com saldo para agendar',rotulo:'Contratos vencendo com saldo',unidadeId:'u-cobilandia'}]);
  cartao(host,'alunosEsperando').click();assert.deepEqual(ultima(ctx),['abrirLiberacoes',{visao:'pedidos'}]);
@@ -221,7 +222,7 @@ test('idasAdministracao: unidade, categoria, instrutor e veículo convertidos; a
  idas.abrirFicha('a-1','cadastro',{bloco:'contrato'});assert.deepEqual(chamadas.at(-1),['ficha','a-1','cadastro',{bloco:'contrato'}]);
  assert.equal(typeof idas.abrirMensagens,'undefined');assert.equal(typeof administracao({comChat:true}).idas.abrirMensagens,'function');
  await idas.abrirOcupacaoPorHora({inicio:'2026-12-01',fim:'2026-12-07',categoria:1,unidade:'Cobilândia'});
- assert.deepEqual(abertos.at(-1),['relatorios','[data-adm-ocupacao-hora]']);
+ assert.deepEqual(abertos.at(-1).slice(0,1),['relatorios']);
 });
 
 test('idasAdministracao: manutenções e veículos filtrados pelos controles da tela (sem mexer na unidadeOperador)',async()=>{
@@ -264,7 +265,8 @@ test('BI do Início da Gerência e o painelAdministrativo: as idas filtradas no 
  assert.match(adm,/\(\)=>idasAdm\(\)\.abrirVerificacoes\(\{status:'gerencia'\}\)/);
  assert.match(adm,/\(\)=>idasAdm\(\)\.abrirRelatorio\(\{tipo:'aulas',inicio:hojeBrasil\(\),fim:hojeBrasil\(\)\}\)/);
  // O trecho da agIA (o título da aba e a MARCA) fica como estava.
- assert.match(adm,/document\.title=NOMES_PERFIL\[op\.perfil\]\+' \| AgIA'/);
+ // 15/12/2026 (junção local com a feature/agia): a marca pela constante (MARCA).
+ assert.match(adm,/document\.title=NOMES_PERFIL\[op\.perfil\]\+(' \| AgIA'|' \| '\+MARCA)/);
 });
 
 // 15/12/2026 (revisão das idas da Gerência e do Master).

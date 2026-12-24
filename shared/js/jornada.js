@@ -35,13 +35,15 @@ const FORA_DO_CAMINHO=['cadastro','documentacao','contrato','curso_teorico','con
 // liberação, aulas, provas práticas e conclusão) ficam assim, quando pendentes depois da etapa atual. Prova teórica,
 // avaliação psicológica e curso ficam "Pendente", como na prévia.
 const ESPERA=c=>['ladv','liberacao','aulas','conclusao'].includes(c)||/^prova_pratica_/.test(c);
+// 15/12/2026 (pedido do usuário): o Curso teórico (etapa informativa) não aparece mais na jornada (ficha e aluno).
+export const ETAPAS_OCULTAS=Object.freeze(['curso_teorico']);
 export function etapasNaTela(etapas){
- const lista=Array.isArray(etapas)?etapas:[];
+ const lista=(Array.isArray(etapas)?etapas:[]).filter(e=>!ETAPAS_OCULTAS.includes(e?.chave));
  let marco=lista.findIndex(e=>e.estado==='atual');
  if(marco<0)marco=lista.findIndex(e=>e.estado==='alerta'&&!FORA_DO_CAMINHO.includes(e.chave));
  const teoricaFeita=['concluida','nao-se-aplica'].includes(lista.find(e=>e.chave==='prova_teorica')?.estado);
  const aguarda=(e,i)=>e.estado==='pendente'&&marco>=0&&i>marco&&ESPERA(e.chave)&&!(e.chave==='ladv'&&teoricaFeita);
- return lista.map((e,i)=>({...e,tela:e.estado==='nao-se-aplica'?'dispensada':aguarda(e,i)?'aguardando':e.estado,
+ return lista.map((e,i)=>({...e,tela:e.telaForcada||(e.estado==='nao-se-aplica'?'dispensada':aguarda(e,i)?'aguardando':e.estado),
   informativa:ETAPAS_INFORMATIVAS.includes(e.chave)}));
 }
 
@@ -53,13 +55,15 @@ export function fasesDaJornada(etapas){
 
 // "X de Y etapas concluídas": as dispensadas (Não se aplica) ficam fora do total.
 export function contagemDaJornada(etapas){
- const lista=Array.isArray(etapas)?etapas:[],fora=lista.filter(e=>e.estado==='nao-se-aplica').length,concluidas=lista.filter(e=>e.estado==='concluida').length;
+ // 15/12/2026 (pedido do usuário): a informativa (curso teórico) também fica fora do total.
+ const lista=(Array.isArray(etapas)?etapas:[]).filter(e=>!ETAPAS_INFORMATIVAS.includes(e.chave)),fora=lista.filter(e=>e.estado==='nao-se-aplica').length,concluidas=lista.filter(e=>e.estado==='concluida').length;
  return {concluidas,total:lista.length-fora,fora,percentual:lista.length-fora>0?Math.round(100*concluidas/(lista.length-fora)):0};
 }
 
 // Situação da fase no stepper da ficha: feito, atual (tem a etapa atual da API), falhou (tem alerta), pendente ou na.
 export function situacaoDaFase(f){
- const conta=f.etapas.filter(e=>e.estado!=='nao-se-aplica');
+ // 15/12/2026 (pedido do usuário): a etapa informativa (curso teórico) não conta: ela não trava nada.
+ const conta=f.etapas.filter(e=>e.estado!=='nao-se-aplica'&&!e.informativa);
  if(!conta.length)return 'na';
  if(conta.every(e=>e.estado==='concluida'))return 'feito';
  if(conta.some(e=>e.estado==='alerta'))return 'falhou';

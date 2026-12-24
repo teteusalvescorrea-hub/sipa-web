@@ -143,6 +143,8 @@ export function montarFiltrosAulas(principal,anterior,grupos,tabs,opcoes={}){
   voltar.type=avancar.type='button';voltar.className=avancar.className='local-lesson-cancel';voltar.textContent='Anterior';avancar.textContent='Próxima';voltar.disabled=pagina===1;avancar.disabled=pagina===resultado.paginas;
   info.setAttribute('aria-live','polite');info.textContent='Página '+pagina+' de '+resultado.paginas+' · '+resultado.total+' aula(s)';
   voltar.onclick=()=>{pagina--;aplicar();};avancar.onclick=()=>{pagina++;aplicar();};nav.append(voltar,info,avancar);
+  // 14/12/2026 (revisão visual): sem nenhuma aula, a barra de páginas (Anterior, Página 1 de 1, Próxima) não aparece.
+  nav.hidden=!resultado.total;
  }
  function limparFiltros(){for(const c of Object.values(controles))c.value='';pagina=1;aplicar();}
  function abrirLista(){memoria.listaAberta=true;pagina=1;const aba=tabs?.querySelector('[data-vista=confirmadas]');if(aba&&aba.getAttribute('aria-pressed')!=='true')aba.click();else aplicar();}

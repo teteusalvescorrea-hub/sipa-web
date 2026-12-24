@@ -89,12 +89,13 @@ test('fases e estados na tela: Aguardando depois da etapa atual, Dispensada no "
  const fases=J.fasesDaJornada(etapas);
  assert.deepEqual(fases.map(f=>[f.titulo,f.etapas.map(e=>e.chave)]),[
   ['Matrícula',['cadastro','documentacao','contrato']],['Exames médicos e avaliação psicológica',['exames','psicologica']],
-  ['Processo de formação',['curso_teorico','prova_teorica']],['Aulas práticas',['ladv','liberacao','aulas']],['Habilitação',['prova_pratica_b','conclusao']]]);
+  ['Processo de formação',['prova_teorica']],['Aulas práticas',['ladv','liberacao','aulas']],['Habilitação',['prova_pratica_b','conclusao']]]);
  const tela=Object.fromEntries(J.etapasNaTela(etapas).map(e=>[e.chave,e.tela]));
- assert.equal(tela.curso_teorico,'pendente','o curso é informativo: não fica "Aguardando"');
+ // 15/12/2026 (pedido do usuário): o curso teórico não aparece mais na jornada.
+ assert.equal(tela.curso_teorico,undefined);
  assert.equal(tela.ladv,'aguardando');assert.equal(tela.conclusao,'aguardando');
  assert.deepEqual(fases.map(J.situacaoDaFase),['feito','feito','atual','pendente','pendente']);
- assert.deepEqual(J.contagemDaJornada(etapas),{concluidas:5,total:12,fora:0,percentual:42});
+ assert.deepEqual(J.contagemDaJornada(etapas),{concluidas:5,total:11,fora:0,percentual:45});
  // Já habilitado: exames e práticas "Não se aplica" (dispensadas, fora da conta); a fase sem etapa que conta é "na".
  const hab=J.etapasNaTela([J.adaptarEtapaDaJornada(etapa('exames',5,'Exames médicos','Dispensados')),J.adaptarEtapaDaJornada(etapa('psicologica',5,'Avaliação psicológica','Dispensada'))]);
  assert.deepEqual(hab.map(e=>e.tela),['dispensada','dispensada']);
@@ -154,7 +155,7 @@ test('Meu progresso: "Sua jornada" com as fases da API, "Você está aqui" e o p
  apresentarProgresso(dados(acomp));
  const secao=document.querySelector('[data-jornada-aluno]');assert.ok(secao);
  assert.equal(secao.querySelector('h2').textContent,'Sua jornada');
- assert.equal(secao.querySelector('[data-jornada-resumo]').textContent,'5 de 12 etapas concluídas');
+ assert.equal(secao.querySelector('[data-jornada-resumo]').textContent,'5 de 11 etapas concluídas');
  assert.deepEqual(textos(secao,'h3').slice(0,5),['Matrícula','Exames médicos e avaliação psicológica','Processo de formação','Aulas práticas','Habilitação']);
  const atual=secao.querySelector('[data-etapa-jornada=prova_teorica]');
  assert.equal(atual.dataset.estado,'atual');assert.equal(atual.getAttribute('aria-current'),'step');assert.ok(atual.textContent.includes('Você está aqui'));
@@ -216,14 +217,14 @@ test('ficha da equipe: aba Jornada com stepper por fase, bloco da liberação e 
  const passos=destino.querySelectorAll('.op-passo');
  assert.deepEqual(passos.map(p=>p.className),['op-passo op-passo-feito','op-passo op-passo-feito','op-passo op-passo-atual','op-passo op-passo-pendente','op-passo op-passo-pendente']);
  assert.equal(passos[2].getAttribute('aria-label'),'Processo de formação: Agora: Prova teórica');
- assert.equal(destino.querySelector('.op-jornada-topo').querySelector('p').textContent,'5 de 12 etapas concluídas');
+ assert.equal(destino.querySelector('.op-jornada-topo').querySelector('p').textContent,'5 de 11 etapas concluídas');
  const lib=destino.querySelector('[data-op-jornada-liberacao]');
  assert.equal(lib.querySelector('h4').textContent,'Habilitar agendamento de aulas');
  assert.ok(lib.textContent.includes('A '+MARCA+' identificou pendências para liberar o agendamento.'));
  assert.equal(lib.querySelector('[data-op-pendencias]').textContent,'Falta: Prova teórica aprovada, LADV.');
  assert.ok(lib.querySelectorAll('BUTTON').includes(acao),'o botão da ficha entra no bloco');
  assert.deepEqual(lib.querySelectorAll('.op-jornada-req').map(r=>r.dataset.ok),['sim','sim','sim','sim','nao','nao']);
- const curso=destino.querySelector('[data-op-etapa=curso_teorico]');assert.ok(curso.querySelector('.op-jornada-info'),'o curso é informativo');
+ assert.equal(destino.querySelector('[data-op-etapa=curso_teorico]'),null,'o curso teórico não aparece');
  assert.equal(destino.querySelector('[data-op-etapa=ladv]').querySelector('.op-badge').textContent,'Aguardando');
  assert.equal(destino.querySelector('[data-op-etapa=prova_teorica]').querySelector('.op-badge').textContent,'Agendado');
  // A aba só aparece com a jornada da API; sem ela, o stepper de antes no Cadastro.
@@ -236,7 +237,7 @@ test('ficha da equipe: aba Jornada com stepper por fase, bloco da liberação e 
 test('estados na tela: a prova teórica fica "Pendente" com o aluno nos exames; a LADV só "Aguardando" antes da teórica',()=>{
  const nosExames=adaptarAcompanhamento({jornadas:[jornadaApi()]},['B'],[]).jornadas[0].etapas.map(e=>e.chave==='exames'?{...e,estado:'atual'}:e.chave==='prova_teorica'?{...e,estado:'pendente'}:e);
  const tela=Object.fromEntries(J.etapasNaTela(nosExames).map(e=>[e.chave,e.tela]));
- assert.deepEqual([tela.prova_teorica,tela.psicologica,tela.curso_teorico],['pendente','concluida','pendente']);
+ assert.deepEqual([tela.prova_teorica,tela.psicologica,tela.curso_teorico],['pendente','concluida',undefined]);
  assert.deepEqual([tela.ladv,tela.liberacao,tela.aulas,tela.prova_pratica_b,tela.conclusao],['aguardando','aguardando','aguardando','aguardando','aguardando']);
  const aprovado=nosExames.map(e=>e.chave==='prova_teorica'?{...e,estado:'concluida'}:e);
  assert.equal(J.etapasNaTela(aprovado).find(e=>e.chave==='ladv').tela,'pendente','depois da teórica, a LADV não espera mais nada');

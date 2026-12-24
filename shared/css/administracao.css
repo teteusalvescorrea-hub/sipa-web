@@ -296,3 +296,31 @@ html[data-theme=dark] .op-unidade .op-avaliacoes-resumo{background:#203247}
 .op-instrutor-fields>.op-checkbox-line input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;flex:0 0 auto}
 html[data-theme=dark] .op-pontos-aviso{background:#203247;border-color:#3c536a;border-left-color:#f79009}
 @media(max-width:600px){.op-pontos-topo>.op-button{width:100%}}
+/* 15/12/2026 (pedido do usuário: "Precisam de atenção" embolado): uma lista em linhas dentro de um quadro, alinhada como
+   tabela. Placa (e modelo · unidade embaixo) | motivos em selos | "Ver histórico". A faixa colorida à esquerda continua
+   (vermelha: avaria/crítico; laranja: manutenção). No celular, cada linha empilha. */
+.adm-veic-secao h3{display:flex;align-items:center;gap:8px}
+.adm-veic-qtd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:#fdecec;color:#a12525;font-size:12px;font-weight:700}
+html body .adm-veic-alertas{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border:1px solid #d8e5f0;border-radius:12px;overflow:hidden;background:#fff}
+html body .adm-veic-alerta{display:grid;grid-template-columns:minmax(200px,1.1fr) minmax(0,2fr) auto;align-items:center;gap:8px 20px;padding:12px 16px;border:0;border-left:5px solid transparent;border-radius:0;background:transparent}
+html body .adm-veic-alerta+.adm-veic-alerta{border-top:1px solid #e6edf4}
+html body .adm-veic-alerta header{display:grid;gap:2px;min-width:0}
+html body .adm-veic-alerta header strong{font-size:15px;letter-spacing:.03em}
+html body .adm-veic-alerta header span{font-size:12px;color:#6d8499;overflow-wrap:anywhere}
+html body .adm-veic-alerta ul{display:flex;flex-wrap:wrap;gap:6px}
+html body .adm-veic-alerta li{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#fff4e5;color:#8a4b00;border:1px solid #f6d39f}
+html body .adm-veic-alerta li::before{content:none}
+html body .adm-veic-alerta li.adm-veic-m-alto{background:#fdecec;color:#a12525;border-color:#f3c0c0}
+html body .adm-veic-alerta .adm-veic-ver{justify-self:end;min-height:34px;padding:0 14px;font-size:13px;white-space:nowrap}
+html[data-theme=dark] body .adm-veic-alertas{background:#172b40;border-color:#2b4157}
+html[data-theme=dark] body .adm-veic-alerta+.adm-veic-alerta{border-top-color:#2b4157}
+html[data-theme=dark] body .adm-veic-alerta li{background:#3a2608;color:#ffd79a;border-color:#6b4510}
+html[data-theme=dark] body .adm-veic-alerta li.adm-veic-m-alto{background:#3a2020;color:#f3a3a3;border-color:#6b3a3a}
+@media(max-width:760px){html body .adm-veic-alerta{grid-template-columns:minmax(0,1fr)}html body .adm-veic-alerta .adm-veic-ver{justify-self:start}}
+/* 15/12/2026 (pedido do usuário: o selo do problema ficava solto no meio): o problema fica logo abaixo da placa e do
+   modelo, no mesmo bloco, e o "Ver histórico" à direita, no meio da altura da linha. */
+html body .adm-veic-alerta{grid-template-columns:minmax(0,1fr) auto;gap:8px 20px}
+html body .adm-veic-alerta header{grid-column:1;grid-row:1}
+html body .adm-veic-alerta ul{grid-column:1;grid-row:2}
+html body .adm-veic-alerta .adm-veic-ver{grid-column:2;grid-row:1/span 2;align-self:center}
+@media(max-width:760px){html body .adm-veic-alerta{grid-template-columns:minmax(0,1fr)}html body .adm-veic-alerta .adm-veic-ver{grid-column:1;grid-row:3}}

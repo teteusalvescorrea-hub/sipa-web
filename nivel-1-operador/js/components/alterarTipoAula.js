@@ -90,7 +90,7 @@ export function botaoAlterarTipoAula({raiz,servico,aluno,aoConcluir}={}){
  return b;
 }
 
-// "Aulas por tipo" em cada categoria da aba Aulas: "Por tipo: Pacote inicial 10 · Aula extra 2 · REP 1"; null sem aulas.
+// "Aulas por tipo" em cada categoria da aba Aulas: "Por tipo: Pacote inicial 10 · Aula extra 2 · A.T. 1"; null sem aulas.
 export function linhaAulasPorTipo(aulas,categoria){
  const texto=textoAulasPorTipo(aulas,{categoria});if(!texto)return null;
  const p=el('p','Por tipo: '+texto,'op-help op-resumo-tipos');p.dataset.opAulasPorTipo=categoria||'';

@@ -79,11 +79,13 @@ export async function montarAuditoriaVeiculos(host,servico,{veiculos,unidades=[]
    tile('Rodaram no período',fmtKm(dados.reduce((s,d)=>s+(d.rodou||0),0)),'pela diferença de KM dos checklists'));
 
   const atencao=dados.filter(d=>d.nivel>=2);
-  const blocoAtencao=el('section',undefined,'adm-veic-secao');blocoAtencao.append(el('h3','Precisam de atenção'));
+  const blocoAtencao=el('section',undefined,'adm-veic-secao');// 15/12/2026 (pedido do usuário: o quadro estava embolado): uma lista em linhas, como uma tabela: placa e modelo à
+  // esquerda, os motivos em selos no meio e "Ver histórico" à direita; o título mostra quantos são.
+  const tituloAtencao=el('h3','Precisam de atenção');if(atencao.length)tituloAtencao.append(el('span',String(atencao.length),'adm-veic-qtd'));blocoAtencao.append(tituloAtencao);
   if(!atencao.length)blocoAtencao.append(el('p','Nenhum veículo com desgaste, avaria ou manutenção pendente no período.','adm-veic-ok'));
   else{const grade=el('div',undefined,'adm-veic-alertas');for(const d of atencao){const c=el('article',undefined,'adm-veic-alerta adm-veic-n'+d.nivel);const topo=el('header');topo.append(el('strong',d.v.placa||d.v.nome),el('span',[d.v.modelo,nomeUnidade(d.v.unidade)].filter(Boolean).join(' · ')));
     const ul=el('ul');for(const m of d.motivos.filter(m=>m.nivel!=='baixo'))ul.append(el('li',m.texto,'adm-veic-m-'+m.nivel));
-    c.append(topo,ul,botao('Ver histórico',()=>historico(d,de,ate),'op-link'));grade.append(c);}blocoAtencao.append(grade);}
+    c.append(topo,ul,botao('Ver histórico',()=>historico(d,de,ate),'op-button op-button-outline adm-veic-ver'));grade.append(c);}blocoAtencao.append(grade);}
 
   const blocoTabela=el('section',undefined,'adm-veic-secao');blocoTabela.append(el('h3','Todos os veículos'));
   const rolagem=el('div',undefined,'adm-veic-tabela'),t=el('table'),cab=el('tr');for(const h of ['Veículo','Unidade','Status','KM atual','Rodou','Último checklist','Itens com problema','Próxima preventiva','Observações',''])cab.append(el('th',h));

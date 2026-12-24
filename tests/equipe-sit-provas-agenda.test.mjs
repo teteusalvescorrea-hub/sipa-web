@@ -27,7 +27,9 @@ test('SIT: um grupo por aluno, com as categorias, o mínimo (A e B: 2; D: 10) e 
 // 18/11/2026 (tarefa 11): o dia de prova exige tudo e confirma antes de gravar.
 test('Provas: campos obrigatórios, confirmação com resumo e ids no PUT',()=>{
  const fonte=ler('nivel-1-operador/js/components/diasProva.js');
- assert.match(fonte,/manha\.required=true/);
+ // 15/12/2026 (pedido do usuário): sem a quantidade de alunos (a prova não tem limite); a tela só conta os alunos.
+ assert.doesNotMatch(fonte,/manha\.required=true|campoComErro\('Quantidade de alunos'/);
+ assert.match(fonte,/const lotado=\(\)=>false;/);
  assert.match(fonte,/instrutor\.required=true;veiculo\.required=true/);
  assert.match(fonte,/confirmarAcao\('Confira os dados antes de salvar\.'/);
  assert.match(fonte,/motoristaId:instrutor\.value,veiculoId:veiculo\.value/);

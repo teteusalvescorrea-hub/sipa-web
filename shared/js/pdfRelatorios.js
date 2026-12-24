@@ -18,7 +18,12 @@ export async function criarPdfRelatorio(relatorio,meta={},agora=new Date()){
  let y=46;
  if(meta.filtros?.length){doc.autoTable({...comum,startY:y,head:[['Filtros da consulta','Seleção']],body:meta.filtros.map(l=>l.map(texto))});y=doc.lastAutoTable.finalY+6;}
  const pesos=r.colunas.map(c=>['Aluno','Instrutor','Veículo','Agrupamento','Justificativa','Motivo'].includes(c)?2.1:['Data','Horário','Cancelada em','Solicitação'].includes(c)?1.35:c==='Categoria'?.9:1.25),soma=pesos.reduce((a,b)=>a+b,0);
- const columnStyles=Object.fromEntries(pesos.map((p,i)=>[i,{cellWidth:(largura-2*m)*p/soma}]));
+ // 15/12/2026 (pedido do usuário): o e-mail numa linha só. A coluna ganha a largura do maior e-mail (na fonte da tabela)
+ // e o resto da folha é dividido pelos pesos das outras colunas.
+ const tamanho=r.colunas.length>10?8:9;doc.setFontSize(tamanho);
+ const fixas=Object.fromEntries(r.colunas.map((c,i)=>[i,c]).filter(([,c])=>/^e-?mail$/i.test(c)).map(([i])=>[i,Math.max(...r.linhas.map(l=>doc.getTextWidth(texto(l[i]??''))),doc.getTextWidth(r.colunas[i]))+5]));
+ const livre=(largura-2*m)-Object.values(fixas).reduce((a,b)=>a+b,0),somaLivre=pesos.reduce((a,p,i)=>a+(i in fixas?0:p),0);
+ const columnStyles=Object.fromEntries(pesos.map((p,i)=>[i,i in fixas?{cellWidth:fixas[i],overflow:'visible'}:{cellWidth:livre*p/somaLivre}]));
  doc.autoTable({...comum,startY:y,head:[r.colunas.map(texto)],body:r.linhas.length?r.linhas.map(l=>l.map(texto)):[[{content:'Nenhum registro encontrado para os filtros selecionados.',colSpan:r.colunas.length}]],columnStyles,styles:{...comum.styles,fontSize:r.colunas.length>10?8:9}});
  y=doc.lastAutoTable.finalY+8;
  if(y>altura-45){doc.addPage();cabecalho();y=46;}

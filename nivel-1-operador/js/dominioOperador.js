@@ -181,6 +181,9 @@ export function textoAulasDepoisDoVencimento(lista,validade){
     const quando=dataValida(validade)?'depois de '+dataCurtaBr(validade):'depois do vencimento';
     return n===1?`1 aula ${quando} continua marcada.`:`${n} aulas ${quando} continuam marcadas.`;
 }
+// 15/12/2026 (pedido do usuário): na ficha, a LADV diz só se a Recepção já enviou o documento (categoria LADV):
+// "LADV enviada" ou "LADV não enviada". O arquivo vem da API (ladv.arquivoId).
+export const textoLadvEnviada=ladv=>ladv?.arquivoId?'LADV enviada':'LADV não enviada';
 // 07/12/2026 (Adriano 7.6): o selo da LADV pela situação do back (SituacaoLadvEnum). Sem LADV (sem matrícula): ''.
 const ID_SITUACAO_LADV=Object.freeze({'Não informada':1,Pendente:2,Regular:3,'Sem validade':4,Vencida:5,Reprovada:6,Dispensada:7});
 export function seloLadv(ladv){

@@ -155,7 +155,8 @@ test('tela: carregando, tabela com destaque por faixa, total e exportação libe
 
 test('ligação: só nos Relatórios do painel da Gerência e do Master, com a permissão; tema claro e escuro',()=>{
  const painel=ler('shared/components/painelAdministrativo.js'),css=ler('shared/css/ocupacao-hora.css');
- assert.match(painel,/id==='relatorios'&&servico\.ocupacaoPorHora&&op\.permissoes\.includes\('relatorios'\)\)anexarNaSecao\('relatorios','ocupacao-hora'/);
+ // 15/12/2026 (Relatórios num quadro só): a ocupação por hora é um tipo do "Relatório".
+ assert.match(painel,/\['ocupacao-hora','Ocupação por hora'\]/);
  assert.match(painel,/import\('\.\/ocupacaoPorHora\.js'\)/);
  assert.match(css,/html\[data-theme=dark\] \.ocp\{/);
  assert.match(css,/\.ocp-tabela td\.ocp-alta\{/);

@@ -71,7 +71,8 @@ function secaoSemPresenca(lista,ctx,baixar=()=>undefined){
  const desde=dia(lista.maisAntigoEm||itens[0]?.em);
  const todas=abrirHist?()=>abrirHist({filtro:'completo',situacao:'pendentes',...(desde?{periodo:{inicio:desde}}:{})}):abrirDia?()=>abrirDia(desde):null;
  const bloco=C.blocoLista({total,maisAntigoEm:lista.maisAntigoEm,itens},{titulo:'Aulas sem presença marcada',chave:'semPresenca',agora,aoBaixar:baixar('semPresenca'),
-  item:i=>({meta:C.quando(i.em,agora)}),
+  // 15/12/2026: o horário vai na 1ª coluna da linha (como nas linhas da agenda), não mais solto à direita.
+  item:()=>({meta:null}),
   aoAbrirItem:abrirDia?i=>abrirDia(dia(i.em),{aulaId:i.id}):undefined,
   aoVerTodos:todas&&total>itens.length?todas:undefined,
   aoAbrirLista:abrirHist?todas:false});
@@ -79,9 +80,17 @@ function secaoSemPresenca(lista,ctx,baixar=()=>undefined){
  const h=bloco.querySelector('[data-ind-abrir-lista="titulo"]')||bloco.querySelector('.ind-lista-titulo');if(h)h.title=DICA_LISTA;
  for(const li of bloco.querySelectorAll('[data-ind-item]')){
   const item=itens.find(i=>mesmoId(i.id,li.dataset.indItem)),botoes=botoesDaAula(item,ctx);
+  // 15/12/2026: linha em 3 colunas (horário | aluno e veículo | botões), no padrão das linhas da agenda; "Aula realizada"
+  // em destaque, como no detalhe da aula.
+  const hora=document.createElement('span');hora.className='in-ind-quando';hora.textContent=C.quando(item?.em,agora);
+  li.children?.[0]?.prepend?.(hora);
+  for(const b of botoes)if(b.dataset.registrar==='5')b.classList.add('in-primary');
   if(!botoes.length)continue;
   const acoes=document.createElement('div');acoes.className='in-ind-acoes';acoes.setAttribute('role','group');acoes.setAttribute('aria-label','Registrar a aula de '+item.titulo);
   acoes.append(...botoes);li.append(acoes);
+  // 14/12/2026: a última aula do aluno ganha o mesmo selo da agenda (a presença abre a avaliação final).
+  const daAula=(ctx.estado?.()?.aulas||[]).find(x=>mesmoId(x.id,item.id));
+  if(daAula?.ultimaAula){const selo=document.createElement('span');selo.className='in-badge in-ultima-aula';selo.textContent='Última aula';li.querySelector('.ind-item-txt strong')?.after(selo);}
  }
  return C.secao(null,bloco,{chave:'semPresenca',rotulo:'Aulas sem presença marcada'});
 }

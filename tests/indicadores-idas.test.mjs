@@ -173,6 +173,17 @@ test('SIT: abre no dia e no filtro pedidos (sem eles, ontem e Todas)',async()=>{
  assert.equal(buscar(padrao,'input').value,somarDias(hojeBrasil(),-1));assert.equal(buscar(padrao,'[data-op-sit-filtro="todas"]').getAttribute('aria-pressed'),'true');
 });
 
+test('SIT: sem dia pedido e ontem vazio, abre no último dia com pendência (com o aviso)',async()=>{
+ const pedidos=[],servico={relatorioSit:async d=>{pedidos.push(d);return {itens:d==='2026-12-14'?[{agendamentoId:'g1',alunoId:'a1',aluno:'Maria',categoria:'B',ordem:1,inicio:'2026-12-14T08:00:00',lancado:false}]:[]};},
+  diasSit:async()=>[{data:'2026-12-10',total:1,pendentes:1},{data:'2026-12-14',total:2,pendentes:1},{data:'2026-12-15',total:1,pendentes:0}]};
+ const c=cartaoSit(servico);await esperar(10);
+ assert.equal(buscar(c,'input').value,'2026-12-14');assert.deepEqual(pedidos,[somarDias(hojeBrasil(),-1),'2026-12-14']);
+ assert.match(buscar(c,'.op-sit-aviso').textContent,/último dia com pendência: 14\/12\/2026/);
+ assert.deepEqual(todos(c,'[data-op-sit-aluno]').map(li=>li.dataset.opSitAluno),['a1']);
+ // Com o dia pedido (vindo dos indicadores), fica nele mesmo vazio.
+ const pedido=cartaoSit(servico,{dia:'2026-12-15'});await esperar(10);assert.equal(buscar(pedido,'input').value,'2026-12-15');
+});
+
 test('ligação: montarUnidade cria as idas fora das áreas da feature/agia e as telas de destino leem as opções',()=>{
  const uni=ler('nivel-1-operador/js/components/unidadeOperador.js');
  assert.match(uni,/import \{criarIdas\} from '\.\/idasUnidade\.js';/);
@@ -182,8 +193,9 @@ test('ligação: montarUnidade cria as idas fora das áreas da feature/agia e as
  assert.match(uni,/cartaoDiasProva\(servico,\{\.\.\.idas\.pegarDestino\('provas'\),veiculos:/);
  assert.match(uni,/idas\.aoAbrirSecao\('verificacoes',/);assert.match(uni,/idas\.aoAbrirSecao\('liberacoes',/);
  // As linhas que a feature/agia reescreveu continuam como estavam (abrirFicha, abas da ficha e o return).
- assert.match(uni,/async function abrirFicha\(id,aba='cadastro',\{editar=false\}=\{\}\) \{alunoAtual=id;/);
- assert.match(uni,/for\(const \[id,titulo\] of \[\['cadastro','Cadastro'\],\['etapas','Exames médicos'\]/);
+ assert.match(uni,/async function abrirFicha\(id,aba='(cadastro|jornada)',\{editar=false\}=\{\}\) \{alunoAtual=id;/);
+ // 15/12/2026 (junção local com a feature/agia): a aba "Jornada" pode vir antes do Cadastro.
+ assert.match(uni,/for\(const \[id,titulo\] of \[(\.\.\.\(temJornada\?\[\['jornada','Jornada'\]\]:\[\]\),)?\['cadastro','Cadastro'\],\['etapas','Exames médicos'\]/);
  assert.match(uni,/return \{\.\.\.navegacao,executar,abrirFicha,abrirAula:id=>\{const a=dados\.aulas\.find\(a=>a\.id===id\);if\(a\)detalhes\.abrir\(a\);\},/);
  const ent=ler('shared/js/entradaEquipeIntegrada.js');
  assert.match(ent,/const destino=ui\.idas\?\.pegarDestino\('antecipacao'\)\|\|\{\};/);assert.match(ent,/montarAntecipacaoPainel\(host,servico,raiz,destino\)/);

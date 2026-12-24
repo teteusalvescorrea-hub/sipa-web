@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="28 12 424 104" role="img" aria-label="Autoescola KM - Com você na estrada.">
+  <title>Autoescola KM - Com você na estrada.</title>
+  <!-- Redesenho em vetor da logo da Autoescola KM (14/12/2026), nas medidas da imagem original de 530x128. -->
+  <defs>
+    <clipPath id="km-circulo"><circle cx="80" cy="63" r="47.5"/></clipPath>
+  </defs>
+  <!-- O selo: o círculo azul aberto em baixo pela estrada, que vem fina do alto e chega larga na frente. -->
+  <g clip-path="url(#km-circulo)">
+    <path d="M20 0 H140 V130 H20 Z M24 92 L92 35 C99 44 104 52 103 62 C102 71 99 76 106 82 C112 87 122 90 132 92 L132 130 L24 130 Z"
+          fill="#2f3091" fill-rule="evenodd"/>
+  </g>
+  <!-- A faixa tracejada no meio da estrada, que segue para fora do círculo, e o acostamento à direita. -->
+  <path d="M95 41 C92 52 86 60 82 70 C78 80 74 92 71 112" fill="none" stroke="#2f3091" stroke-width="2.4" stroke-dasharray="6 5" stroke-linecap="round"/>
+  <path d="M104 83 C110 87 116 89 122 90" fill="none" stroke="#2f3091" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
+  <!-- Nome e slogan. -->
+  <text x="145" y="75" textLength="250" lengthAdjust="spacingAndGlyphs" font-family="Arial, Helvetica, sans-serif" font-size="35" font-weight="700" fill="#808088">AUTOESCOLA</text>
+  <text x="396" y="75" textLength="49" lengthAdjust="spacingAndGlyphs" font-family="Arial, Helvetica, sans-serif" font-size="35" font-weight="700" fill="#2f3091">KM</text>
+  <text x="194" y="97.5" textLength="202" lengthAdjust="spacingAndGlyphs" font-family="Arial, Helvetica, sans-serif" font-size="18.5" fill="#2f3091">Com você na estrada.</text>
+</svg>

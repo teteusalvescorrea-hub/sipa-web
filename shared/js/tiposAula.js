@@ -8,8 +8,8 @@ export const TIPOS_AULA = Object.freeze({
   4: {id: 4, nome: 'Cortesia', classe: 'cortesia'},
   5: {id: 5, nome: 'Habilitados', classe: 'habilitados'},
   // 25/11/2026 (pedido do usuário): nas agendas do instrutor e da recepção a reposição de atestado aparece abreviada.
-  // 07/12/2026 (rodada da agIA, decisão #5 a): "Reposição de aula por atestado", selo "REP", em todas as telas.
-  6: {id: 6, nome: 'Reposição de aula por atestado', sigla: 'REP', classe: 'atestado'},
+  // 07/12/2026 (rodada da agIA, decisão #5 a): "Reposição de aula por atestado", selo "A.T.", em todas as telas.
+  6: {id: 6, nome: 'Reposição de aula por atestado', sigla: 'A.T.', classe: 'atestado'},
 });
 export const REPOSICAO_ATESTADO = 6;
 
@@ -137,7 +137,7 @@ export function contarAulasPorTipo(aulas, {categoria = ''} = {}) {
     .map(id => Object.freeze({id, nome: TIPOS_AULA[id].nome, selo: TIPOS_AULA[id].sigla || TIPOS_AULA[id].nome, total: totais.get(id)}));
 }
 
-// "Pacote inicial 10 · Aula extra 2 · REP 1"; vazio sem aulas.
+// "Pacote inicial 10 · Aula extra 2 · A.T. 1"; vazio sem aulas.
 export const textoAulasPorTipo = (aulas, opcoes) => contarAulasPorTipo(aulas, opcoes).map(t => `${t.selo} ${t.total}`).join(' · ');
 
 // A linha do tempo da ficha (fichaEvolucao.js): o campo TIPO_AULA da auditoria por extenso e o valor pelo nome do tipo.

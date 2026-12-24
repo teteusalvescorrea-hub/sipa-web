@@ -119,7 +119,8 @@ test('células: aluno, etapa e agendamento (Liberado, Pendente, Pediu liberaçã
  assert.equal(textoDe(l.celulaUnidades('Cobilândia','Santa Rita')),'Cobilândia | Carro: Santa Rita');
  assert.equal(textoDe(l.celulaEtapa(aluno({situacoes:situacoes({examesMedicos:'Vencido'})}),'Aulas práticas')),'Aulas práticasExames médicos: Vencido');
  const liberado=l.celulaAgendamento(aluno({situacoes:situacoes({agendamento:'Com aula marcada',proximaAulaEm:'2026-12-16'})}),{situacao:{id:4,rotulo:'Liberado'},titulo:'Agendamento pelo aluno: liberado.'});
- assert.equal(textoDe(liberado),'Liberado | Próxima aula 16/12 · Com saldo para agendar');assert.equal(liberado[0].children[0].dataset.opSituacaoLiberacao,'4');
+ // 15/12/2026 (pedido do usuário): só a situação, sem a linha de baixo nem os selos da LADV e da modalidade.
+ assert.equal(textoDe(liberado),'Liberado');assert.equal(liberado[0].children[0].dataset.opSituacaoLiberacao,'4');
  assert.equal(textoDe(l.celulaAgendamento(aluno({situacoes:situacoes({status:'Bloqueio administrativo'})}),{situacao:{id:4,rotulo:'Liberado'}})[0]),'Liberado · com bloqueio');
  assert.equal(l.celulaAgendamento(aluno(),{situacao:{id:2,rotulo:'Pendente'}})[0].children[0].textContent,'Pendente');
  const pedido=l.celulaAgendamento(aluno({contrato:{liberacaoSolicitadaEm:'2026-12-05T17:20:00Z'}}),{situacao:{id:3,rotulo:'Pedido'},titulo:'Agendamento pelo aluno: pedido em 05/12/2026 às 14:20.'})[0].children[0];
@@ -128,9 +129,9 @@ test('células: aluno, etapa e agendamento (Liberado, Pendente, Pediu liberaçã
  const detalhes=naoElegivel.children[0];assert.equal(detalhes.tagName,'DETAILS');
  assert.equal(detalhes.children[0].textContent,'Não elegível · 2 pendências');assert.equal(detalhes.children[0].dataset.opPendencias,'a1');
  assert.equal(detalhes.children[1].textContent,'Falta para agendar:Exame médicoProva teórica aprovada');
- assert.equal(naoElegivel.children.length,2,'o selo da LADV ou da modalidade vem junto');
+ assert.equal(naoElegivel.children.length,1,'os selos da LADV e da modalidade não vêm mais na lista');
  // Sem contrato nem pendências (modo local), nada na linha da habilitação.
- assert.deepEqual(l.celulaAgendamento({id:'x',situacoes:null},{situacao:null}),[null,null]);
+ assert.deepEqual(l.celulaAgendamento({id:'x',situacoes:null},{situacao:null}),[null]);
 });
 
 test('tabela e vazio: 6 colunas com data-label (bloco por aluno abaixo de 760 px) e o "Limpar filtros" da lista vazia',()=>{

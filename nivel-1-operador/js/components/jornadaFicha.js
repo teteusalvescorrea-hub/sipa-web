@@ -20,7 +20,7 @@ function stepper(fases){
  const ol=el('ol',undefined,'op-passos op-jornada-fases');ol.setAttribute('aria-label','Fases até a habilitação');
  let n=0;
  for(const f of fases){
-  const estado=situacaoDaFase(f),conta=f.etapas.filter(e=>e.estado!=='nao-se-aplica'),ok=conta.filter(e=>e.estado==='concluida').length,alerta=conta.find(e=>e.estado==='alerta'),atual=conta.find(e=>e.estado==='atual');
+  const estado=situacaoDaFase(f),conta=f.etapas.filter(e=>e.estado!=='nao-se-aplica'&&!e.informativa),ok=conta.filter(e=>e.estado==='concluida').length,alerta=conta.find(e=>e.estado==='alerta'),atual=conta.find(e=>e.estado==='atual');
   const detalhe=estado==='na'?(f.etapas.every(e=>e.situacao&&/^Dispensad/.test(e.situacao))?'Dispensada':'Não se aplica')
    :estado==='falhou'?alerta.titulo+': '+(alerta.situacao||'Atenção'):estado==='atual'&&atual?'Agora: '+atual.titulo:ok+' de '+conta.length+' concluídas';
   n++;const li=el('li',undefined,'op-passo op-passo-'+(estado==='na'?'pendente op-passo-na':estado)),marca=el('span',estado==='feito'?'✓':estado==='falhou'?'✕':estado==='na'?'–':String(n),'op-passo-marca'),texto=el('div',undefined,'op-passo-texto');
@@ -128,7 +128,12 @@ export const temJornadaNaFicha=a=>Array.isArray(a?.jornada)&&a.jornada.length>0;
 export const abaDaFicha=(aba,a)=>(aba||'jornada')==='jornada'&&!temJornadaNaFicha(a)?'cadastro':aba||'jornada';
 
 export function montarAbaJornada(destino,a,{acoes=[],podeRevogar=true}={}){
- const etapas=Array.isArray(a?.jornada)?a.jornada:[],fases=fasesDaJornada(etapas),c=contagemDaJornada(etapas);
+ // 15/12/2026 (pedido do usuário): a LADV na Jornada diz só se a Recepção já enviou o documento (categoria LADV):
+ // "LADV enviada" (verde) ou "LADV não enviada" (laranja). A dispensada e a que ainda aguarda (pendente) ficam como vieram da API.
+ const etapas=(Array.isArray(a?.jornada)?a.jornada:[]).map(e=>e?.chave!=='ladv'||e.estado==='pendente'||/^Dispensad/.test(e.situacao||'')?e:a?.ladv?.arquivoId
+  ?{...e,situacao:'LADV enviada',detalhe:'Documento enviado pela Recepção'+(a.ladv.arquivoEnviadoEm?' em '+dataBrasilia(a.ladv.arquivoEnviadoEm):'')+'.',telaForcada:'concluida'}
+  :{...e,situacao:'LADV não enviada',detalhe:'Envie a LADV em "Enviar arquivo para o aluno".',telaForcada:'pendente'});
+ const fases=fasesDaJornada(etapas),c=contagemDaJornada(etapas);
  const naoContam=etapas.filter(e=>e.estado==='nao-se-aplica'),dispensadas=naoContam.filter(e=>/^Dispensad/.test(e.situacao||'')).length,naoSeAplicam=naoContam.length-dispensadas;
  const secao=el('section',undefined,'op-jornada op-jornada-aba');secao.dataset.opJornada='api';
  const topo=el('div',undefined,'op-jornada-topo');
@@ -136,8 +141,8 @@ export function montarAbaJornada(destino,a,{acoes=[],podeRevogar=true}={}){
  secao.append(topo,stepper(fases));
  const grade=el('div',undefined,'op-jornada-grade');
  for(const f of fases){
-  const conta=f.etapas.filter(e=>e.estado!=='nao-se-aplica'),bloco=el('section',undefined,'op-jornada-fase');bloco.dataset.opFase=f.id;
-  const cab=el('div',undefined,'op-jornada-fase-topo');cab.append(el('h4',f.titulo),el('span',conta.length?conta.filter(e=>e.estado==='concluida').length+' de '+conta.length:situacaoDaFase(f)==='na'&&f.etapas.every(e=>/^Dispensad/.test(e.situacao||''))?'Dispensada':'Não se aplica'));
+  const conta=f.etapas.filter(e=>e.estado!=='nao-se-aplica'&&!e.informativa),bloco=el('section',undefined,'op-jornada-fase');bloco.dataset.opFase=f.id;
+  const cab=el('div',undefined,'op-jornada-fase-topo');cab.append(el('h4',f.titulo),el('span',conta.length?conta.filter(e=>(e.telaForcada||e.estado)==='concluida').length+' de '+conta.length:situacaoDaFase(f)==='na'&&f.etapas.every(e=>/^Dispensad/.test(e.situacao||''))?'Dispensada':'Não se aplica'));
   const ol=el('ol',undefined,'op-jornada-etapas');
   for(const e of f.etapas){
    const li=el('li',undefined,'op-jornada-etapa');li.dataset.estado=e.tela;li.dataset.opEtapa=e.chave;

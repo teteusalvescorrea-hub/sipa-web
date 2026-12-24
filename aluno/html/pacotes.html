@@ -15,6 +15,9 @@
     <script>location.replace('minhas-aulas.html#contratar');</script>
 
     <meta http-equiv="refresh" content="0; url=minhas-aulas.html#contratar">
+<!-- 15/12/2026 (pedido do usuário: "trocar de tela liso e rápido"): o navegador prepara a página do menu quando o mouse
+     para sobre o item (ou o dedo encosta), e a troca fica instantânea. Mensagens fica de fora (ela marca como lidas ao abrir). -->
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"selector_matches":"nav a[href$=\".html\"]"},{"not":{"href_matches":"*mensagens*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 
 <body>

@@ -1,5 +1,5 @@
 // 07/12/2026 (rodada da agIA, onda 3b, área A+R): o modo local dos relatórios com o tipo da aula, como a API (o filtro,
-// "Aulas por tipo", o tipo nos cancelamentos e as 6 contagens por tipo nos agrupados, como número no Excel); o selo REP
+// "Aulas por tipo", o tipo nos cancelamentos e as 6 contagens por tipo nos agrupados, como número no Excel); o selo A.T.
 // no lugar de "A.T." (decisão #5); o filtro com as opções de tiposAula.js; a unidade do responsável na atividade (#29).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ const op={id:'g',nome:'Gerente',perfil:'gerencia',nivel:2,unidade:'Vila Velha',p
 const periodo={inicio:'2026-10-19',fim:'2026-10-28'};
 const NOMES=[1,2,3,4,5,6].map(id=>TIPOS_AULA[id].nome);
 const aula=(id,data,status,tipoAula,extra={})=>({id,data,inicio:'08:00',fim:'08:50',status,unidade:'Vila Velha',alunoId:'s',instrutorId:'i',veiculoId:'v',categoria:'B',...(tipoAula?{tipoAula}:{}),...extra});
-// Pacote inicial realizada, aula extra com falta, cortesia cancelada, cortesia agendada, REP realizada e uma aula sem
+// Pacote inicial realizada, aula extra com falta, cortesia cancelada, cortesia agendada, A.T. realizada e uma aula sem
 // tipo (dado local antigo).
 const estado=()=>({alunos:[{id:'s',nome:'Aluno Teste'}],recursos:[{id:'i',nome:'Instrutor Teste'},{id:'v',nome:'Carro Teste'}],aulas:[
  aula('a1','2026-10-19',5,1),aula('a2','2026-10-20',6,2),aula('a3','2026-10-21',2,4,{cancelamento:{motivo:'Chuva',credito:'devolvido'}}),
@@ -74,13 +74,13 @@ test('Excel: as contagens por tipo saem como número; o nome do tipo na linha co
  assert.deepEqual(tipos.linhas[tipos.inicioTabela+1].slice(0,2),[{t:'Pacote inicial',estilo:ESTILO.texto},{n:1,estilo:ESTILO.numero}]);
 });
 
-test('REP no lugar de "A.T." nos rótulos da frequência e do resumo (decisão #5)',()=>{
- assert.equal(ROTULOS_RESUMO.reposicoesDeAtestado,'Reposições de aula por atestado (REP)');
+test('A.T. no lugar de "A.T." nos rótulos da frequência e do resumo (pedido do usuário, 25/11)',()=>{
+ assert.equal(ROTULOS_RESUMO.reposicoesDeAtestado,'Reposições de aula por atestado (A.T.)');
  const painel=ler('shared/components/painelAdministrativo.js');
- assert.match(painel,/reposicoesDeAtestado:'Reposições de aula por atestado \(REP\)'/);
- assert.match(painel,/\['frequencia','Frequência: presenças, faltas e REP'\]/);
+ assert.match(painel,/reposicoesDeAtestado:'Reposições de aula por atestado \(A\.T\.\)'/);
+ assert.match(painel,/\['frequencia','Frequência: presenças, faltas e A\.T\.'\]/);
  for(const p of ['shared/components/painelAdministrativo.js','shared/js/apresentacaoRelatorios.js','shared/js/relatoriosAdministrativos.js','shared/js/excelRelatorios.js'])
-  assert.doesNotMatch(semComentarios(ler(p)),/A\.T\.|Reposições de atestado/,p);
+  assert.doesNotMatch(semComentarios(ler(p)),/\bREP\b|Reposições de atestado/,p);
 });
 
 test('o filtro "Tipo da aula" do painel usa as opções de tiposAula.js, com um "Todos" só',()=>{

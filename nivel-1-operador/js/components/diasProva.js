@@ -32,7 +32,9 @@ const plural=(n,um,varios)=>n+' '+(n===1?um:varios);
 // 06/12/2026 (junção com o Matheus): os alunos do dia (a lista do Matheus; sem ela, a conta antiga, com a tentativa sem
 // período ou marcada à tarde) e o limite do dia (a capacidade continua por dia).
 const alunosDoDia=d=>Array.isArray(d.alunos)?d.alunos.length:(d.agendadosManha||0)+(d.agendadosTarde||0)+(d.agendadosSemPeriodo||0);
-const lotado=d=>d.maxManha!=null&&alunosDoDia(d)>=d.maxManha;
+// 15/12/2026 (pedido do usuário): a prova não tem limite de alunos; a Recepção vai colocando e a tela só conta quantos
+// já estão nela. O maxManha que vier da API é ignorado.
+const lotado=()=>false;
 const quantidadeValida=v=>{const q=Number(v);return v!==''&&Number.isInteger(q)&&q>=1&&q<=200;};
 
 // O veículo da prova: um grupo por categoria (moto, carro, ônibus), em ordem de modelo e placa, com a placa no nome.
@@ -88,7 +90,7 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
  // veículo mostram só os da categoria; o veículo escolhido aparece com a placa no modelo Mercosul, para conferir na hora.
  const janela=modal(raiz,'Agendar prova','opJanelaAgendarProva');janela.classList.add('op-provas-janela');
  const f=el('form',undefined,'op-provas-nova'),data=entrada('date',''),manha=entrada('number',''),instrutor=select([['','Selecione o instrutor']]),veiculo=select([['','Selecione o veículo']]);
- data.min=hojeBrasil();data.required=true;data.name='data';manha.min='1';manha.max='200';manha.placeholder='Ex.: 8';manha.name='maxManha';manha.required=true;instrutor.name='instrutorId';veiculo.name='veiculoId';instrutor.required=true;veiculo.required=true;
+ data.min=hojeBrasil();data.required=true;data.name='data';manha.min='1';manha.max='200';manha.placeholder='Ex.: 8';manha.name='maxManha';instrutor.name='instrutorId';veiculo.name='veiculoId';instrutor.required=true;veiculo.required=true;
  instrutor.dataset.opInstrutorProva='';veiculo.dataset.opVeiculoProva='';
  const categorias=['A','B','D'].filter(c=>veiculos.some(v=>v.categoria===c));
  const categoriasDoInstrutor=i=>(i.categorias||[]).map(c=>String(c?.valor??c?.letra??c).toUpperCase());
@@ -138,7 +140,7 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
  const botoesNova=el('div',undefined,'op-provas-janela-botoes');botoesNova.append(cancelarNova,revisar);
  const campoCategoria=el('div',undefined,'op-provas-campo');campoCategoria.append(el('span','Categoria da prova','op-provas-rotulo'),grupoCategoria);
  const linha=el('div',undefined,'op-provas-janela-linha');linha.append(campoComErro('Instrutor da prova',instrutor,'instrutor',dicaInstrutor),campoComErro('Veículo da prova',veiculo,'veiculo',dicaVeiculo));
- const linhaData=el('div',undefined,'op-provas-janela-linha');linhaData.append(campoComErro('Data da prova',data,'data'),campoComErro('Quantidade de alunos',manha,'quantidade'));
+ const linhaData=el('div',undefined,'op-provas-janela-linha');linhaData.append(campoComErro('Data da prova',data,'data'));
  // O instrutor e o veículo logo depois da categoria (a lista deles abre para baixo, com espaço); a data e a quantidade vêm depois.
  f.append(ajuda,obrigatorios,campoCategoria,linha,fichaVeiculo,linhaData,botoesNova);
  janela.append(f);
@@ -149,7 +151,7 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
  function validar(){
   limparErros();
   if(!data.value)marcarErro('data','Informe a data da prova.');else if(data.value<hojeBrasil())marcarErro('data','A data da prova não pode estar no passado.');
-  if(!quantidadeValida(manha.value))marcarErro('quantidade','Informe a quantidade de alunos (de 1 a 200).');
+  // 15/12/2026 (pedido do usuário): sem a quantidade de alunos (a prova não tem limite).
   if(!instrutor.value)marcarErro('instrutor','Selecione o instrutor da prova.');
   if(!veiculo.value)marcarErro('veiculo','Selecione o veículo da prova.');
   return !focarErro();
@@ -188,10 +190,10 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
    if(aviso)resumo.append(el('p',aviso,'op-prova-resumo-alerta'));
    resumo.append(listaDeAulas(previa?.aulasCanceladas||[]));
    const ok=await confirmarAcao('Confira os dados antes de salvar.',{titulo:'Conferir a prova de '+formatarData(dia),confirmar:'Confirmar prova',
-    itens:[['Data',porExtenso(dia)+' ('+quando(dia)+')'],['Categoria',NOMES_CATEGORIA[categoria]||categoria||'—'],['Horário','Manhã, até 11:00'],['Alunos',plural(Number(manha.value),'aluno','alunos')],['Instrutor',textoDoSelect(instrutor)],['Veículo',textoDoSelect(veiculo)],['Reserva','Instrutor e veículo fora da agenda até 13:00']],
-    conteudo:resumo,conferencia:'Conferi a data, a quantidade, o instrutor e o veículo.'});
+    itens:[['Data',porExtenso(dia)+' ('+quando(dia)+')'],['Categoria',NOMES_CATEGORIA[categoria]||categoria||'—'],['Horário','Manhã, até 11:00'],['Instrutor',textoDoSelect(instrutor)],['Veículo',textoDoSelect(veiculo)],['Reserva','Instrutor e veículo fora da agenda até 13:00']],
+    conteudo:resumo,conferencia:'Conferi a data, o instrutor e o veículo.'});
    if(!ok){janela.showModal();return false;}
-   let r;try{r=await servico.definirDiaProva(dia,{maxManha:manha.value,maxTarde:'',motoristaId:instrutor.value,veiculoId:veiculo.value});}
+   let r;try{r=await servico.definirDiaProva(dia,{maxManha:'',maxTarde:'',motoristaId:instrutor.value,veiculoId:veiculo.value});}
    catch(erro){if(errosDaApi(erro)){janela.showModal();focarErro();return false;}throw erro;}
    const avisos=[],i=r?.instrutores?.find(x=>x.motoristaId===instrutor.value),v=r?.veiculos?.find(x=>x.veiculoId===veiculo.value);
    if(i?.aulasNoDia)avisos.push('O instrutor tem '+plural(i.aulasNoDia,'aula','aulas')+' antes das 13:00 que não puderam ser canceladas.');
@@ -205,11 +207,10 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
  // 06/12/2026 (junção com o Matheus): no mesmo dia, o PUT do dia (tarefa 11) grava a quantidade e reserva o instrutor e o
  // veículo novos SEM liberar os que já estavam ("Liberar" devolve um deles à agenda). Com a data nova, a edição do Matheus
  // leva a prova (alunos, instrutor e veículo escolhidos) e o PUT do dia grava a quantidade na data nova.
- function editar(d,form){const dia=diaIso(d),c=form.elements,novaData=c.novaData.value||dia,novoMax=c.maxManha.value,novoInstrutor=c.instrutorId.value,novoVeiculo=c.veiculoId.value,mudaData=novaData!==dia;
+ function editar(d,form){const dia=diaIso(d),c=form.elements,novaData=c.novaData.value||dia,novoInstrutor=c.instrutorId.value,novoVeiculo=c.veiculoId.value,mudaData=novaData!==dia;
   if(novaData<hojeBrasil()){avisarErro('A data da prova não pode estar no passado.');return;}
-  if(!quantidadeValida(novoMax)){avisarErro('Informe a quantidade de alunos (de 1 a 200).');return;}
-  const q=Number(novoMax),instrutoresAntes=d.instrutores||[],veiculosAntes=d.veiculos||[];
-  const temInstrutor=instrutoresAntes.some(i=>i.motoristaId===novoInstrutor),temVeiculo=veiculosAntes.some(v=>v.veiculoId===novoVeiculo),mudaMax=String(d.maxManha??'')!==String(q);
+  const instrutoresAntes=d.instrutores||[],veiculosAntes=d.veiculos||[];
+  const temInstrutor=instrutoresAntes.some(i=>i.motoristaId===novoInstrutor),temVeiculo=veiculosAntes.some(v=>v.veiculoId===novoVeiculo),mudaMax=d.maxManha!=null;
   if(!mudaData&&!mudaMax&&temInstrutor&&temVeiculo){mostrarToast('Nada mudou.');return;}
   const nomesInstrutor=instrutoresAntes.map(i=>i.instrutor),nomesVeiculo=veiculosAntes.map(v=>v.veiculo);
   // Depois: com a data nova, só os escolhidos vão; no mesmo dia, o escolhido entra ao lado dos que já estavam.
@@ -219,16 +220,15 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
    if(previa?.jaExiste){avisarErro('Já existe prova marcada em '+formatarData(novaData)+'. Escolha outra data.',{titulo:'Essa data já tem prova'});return false;}
    const alunosNaProva=alunosDoDia(d),resumo=el('div',undefined,'op-prova-resumo');
    resumo.append(linhaResumo('Data',porExtenso(novaData),{antes:porExtenso(dia),nota:mudaData?quando(novaData):'',alerta:mudaData?avisoDoDia(novaData):''}),
-    linhaResumo('Quantidade de alunos',plural(q,'aluno','alunos'),{antes:d.maxManha!=null?plural(d.maxManha,'aluno','alunos'):'Sem limite',alerta:q<alunosNaProva?'Já há '+plural(alunosNaProva,'aluno','alunos')+' na prova.':''}),
     linhaResumo('Instrutor',depois(nomesInstrutor,temInstrutor,textoDoSelect(c.instrutorId)),{antes:nomesInstrutor.join(', ')||'Nenhum'}),
     linhaResumo('Veículo',depois(nomesVeiculo,temVeiculo,textoDoSelect(c.veiculoId)),{antes:nomesVeiculo.join(', ')||'Nenhum'}));
    if(mudaData)resumo.append(linhaResumo('Alunos',alunosNaProva?plural(alunosNaProva,'aluno vai','alunos vão')+' para a nova data e '+(alunosNaProva===1?'recebe':'recebem')+' o aviso':'Nenhum aluno na prova'));
    resumo.append(listaDeAulas(previa?.aulasCanceladas||[]));
-   const ok=await confirmarAcao(mudaData?'Confira o que muda antes de confirmar. A prova vai para a nova data com o instrutor e o veículo escolhidos; os da data antiga voltam para a agenda.':'Confira o que muda antes de confirmar. O instrutor e o veículo novos saem da agenda na manhã da prova; os que já estavam continuam reservados (use "Liberar" para devolver um deles à agenda).',{titulo:'Conferir a alteração da prova',confirmar:'Confirmar alteração',conteudo:resumo,conferencia:'Conferi a data, a quantidade, o instrutor e o veículo.'});
+   const ok=await confirmarAcao(mudaData?'Confira o que muda antes de confirmar. A prova vai para a nova data com o instrutor e o veículo escolhidos; os da data antiga voltam para a agenda.':'Confira o que muda antes de confirmar. O instrutor e o veículo novos saem da agenda na manhã da prova; os que já estavam continuam reservados (use "Liberar" para devolver um deles à agenda).',{titulo:'Conferir a alteração da prova',confirmar:'Confirmar alteração',conteudo:resumo,conferencia:'Conferi a data, o instrutor e o veículo.'});
    if(!ok)return false;
    let canceladas=0;
    if(mudaData){const r=await servico.editarDiaProva(dia,{novaData,motoristaId:novoInstrutor,veiculoId:novoVeiculo});canceladas+=Number(r?.aulasCanceladas)||0;}
-   const r=await servico.definirDiaProva(novaData,{maxManha:q,maxTarde:'',motoristaId:novoInstrutor,veiculoId:novoVeiculo});canceladas+=Number(r?.aulasCanceladas)||0;
+   const r=await servico.definirDiaProva(novaData,{maxManha:'',maxTarde:'',motoristaId:novoInstrutor,veiculoId:novoVeiculo});canceladas+=Number(r?.aulasCanceladas)||0;
    abertos.delete(dia);
    return canceladas;
   },n=>'Prova '+(mudaData?'remarcada para '+formatarData(novaData):'de '+formatarData(novaData)+' alterada')+'.'+textoCanceladas(n));}
@@ -259,7 +259,7 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
  // Os alunos da prova: a lista (com "Tirar da prova") e "Colocar aluno", com a busca pelo nome ou CPF.
  function blocoAlunos(d){
   const dia=diaIso(d),caixa=el('div',undefined,'op-prova-alunos'),doDia=d.alunos||[],ids=new Set(doDia.map(x=>x.alunoId)),cat=categoriaDaProva(d);
-  const cabeca=el('div',undefined,'op-prova-alunos-cabeca');cabeca.append(el('h4','Alunos na prova'),el('span',d.maxManha!=null?doDia.length+' de '+d.maxManha:String(doDia.length),'op-prova-alunos-numero'));
+  const cabeca=el('div',undefined,'op-prova-alunos-cabeca');cabeca.append(el('h4','Alunos na prova'),el('span',String(doDia.length),'op-prova-alunos-numero'));
   caixa.append(cabeca);
   if(doDia.length){const ul=el('ul',undefined,'op-prova-alunos-lista');
    for(const x of doDia){const li=el('li'),info=el('div',undefined,'op-prova-aluno-info');info.append(el('strong',x.nome),el('span',[x.cpf?'CPF '+formatarCpf(x.cpf):'',x.tipo].filter(Boolean).join(' · ')));li.append(info,el('span',x.situacao,CLASSE_SITUACAO[x.situacao]||'op-badge'));li.dataset.opAlunoNaProva=x.alunoId;
@@ -313,7 +313,9 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
   dataCaixa.append(el('span',dt.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.',''),'op-prova-data-semana'),el('strong',String(dt.getDate()).padStart(2,'0')),el('span',dt.toLocaleDateString('pt-BR',{month:'short'}).replace('.',''),'op-prova-data-mes'));
   const info=el('div',undefined,'op-prova-info'),cat=categoriaDaProva(d);
   const titulo=el('div',undefined,'op-prova-titulo');titulo.append(el('strong',maiuscula(dt.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))));
-  const meta=el('div',undefined,'op-prova-meta');meta.append(el('span',maiuscula(quando(dia))));if(cat)meta.append(el('span','Prova de '+nomeCategoria(cat)));meta.append(el('span','Manhã, até 11:00'));
+  // 15/12/2026 (pedido do usuário): o "quando" numa linha só (em destaque) e a categoria e o horário embaixo, sem quebrar
+  // no meio da frase.
+  const meta=el('div',undefined,'op-prova-meta op-prova-meta-linhas');meta.append(el('span',maiuscula(quando(dia)),'op-prova-quando'),el('span',[cat?'Prova de '+nomeCategoria(cat):'',`Manhã, até 11:00`].filter(Boolean).join(' · ')));
   const ficha=el('dl',undefined,'op-prova-ficha');
   const linhaFicha=(rotulo,valores)=>{const dd=el('dd');if(valores.length)dd.append(...valores);else{dd.textContent='Nenhum';dd.classList.add('op-prova-vazio-texto');}ficha.append(el('dt',rotulo),dd);};
   // 22/11/2026 (tarefa 11): o dia marcado não fica sem instrutor nem sem veículo: o último não tem "Liberar" (a API
@@ -327,12 +329,17 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
   const reservado=(conteudo,liberar,marca)=>{const linha=el('span',undefined,'op-dias-prova-veiculo');linha.append(conteudo);if(liberar){const tirar=botao('Liberar',liberar,'op-link');tirar.dataset[marca[0]]=marca[1];linha.append(tirar);}return linha;};
   linhaFicha('Instrutor',listaInstrutores.map(i=>reservado(nomeProprio(i.instrutor||'—'),liberavel(listaInstrutores)&&(()=>rodar(()=>servico.liberarInstrutorProva(dia,i.motoristaId),'Instrutor liberado.')),['opLiberarInstrutorProva',i.motoristaId])));
   linhaFicha('Veículo',listaVeiculos.map(v=>reservado(textoVeiculo(v),liberavel(listaVeiculos)&&(()=>rodar(()=>servico.liberarVeiculoProva(dia,v.veiculoId),'Veículo liberado.')),['opLiberarVeiculoProva',v.veiculoId])));
-  info.append(titulo,meta,ficha);
+  // 15/12/2026 (pedido do usuário: o cartão estava embolado): o instrutor e o veículo saem do bloco do título e viram uma
+  // coluna própria (rótulo em cima, valor embaixo), separada por uma linha fina.
+  info.append(titulo,meta);
   const remanejar=[...listaInstrutores,...listaVeiculos].reduce((s,x)=>s+(x.aulasNoDia||0),0);
   if(remanejar)info.append(el('span',plural(remanejar,'aula','aulas')+' na manhã a remanejar','op-checklist-alerta'));
   // A conta de alunos com o limite do dia ("3 de 8 alunos"; lotado avisa).
   const n=alunosDoDia(d),cheio=lotado(d);
-  const conta=el('span',d.maxManha!=null?n+' de '+plural(d.maxManha,'aluno','alunos')+(cheio?' · lotado':''):plural(n,'aluno','alunos'),'op-prova-conta'+(n?'':' op-prova-conta-zero'));conta.dataset.opContaAlunos=String(n);if(cheio)conta.title='Lotado';
+  // 15/12/2026 (pedido do usuário): as vagas como um bloco (o número em destaque, o total e uma barra de ocupação).
+  const conta=el('div',undefined,'op-prova-vagas'+(n?'':' op-prova-vagas-zero')+(cheio?' op-prova-vagas-cheia':''));conta.dataset.opContaAlunos=String(n);if(cheio)conta.title='Lotado';
+  const numVagas=el('div',undefined,'op-prova-vagas-num');numVagas.append(el('strong',String(n)),el('span',n===1?'aluno':'alunos'));
+  conta.append(el('small','Alunos na prova','op-prova-vagas-rotulo'),numVagas);
   const acoes=el('div',undefined,'op-prova-acoes');
   const verAlunos=botao(abertos.has(dia)?'Fechar alunos':'Ver alunos',()=>{if(abertos.has(dia))abertos.delete(dia);else abertos.add(dia);pintar();},'op-button op-button-outline');verAlunos.dataset.opVerAlunosProva=dia;verAlunos.setAttribute('aria-expanded',String(abertos.has(dia)));
   acoes.append(verAlunos);
@@ -343,17 +350,17 @@ export function cartaoDiasProva(servico,{veiculos=[],instrutores=[],alunos=[],ex
    acoes.append(ed,ex);
    formEdicao=el('form',undefined,'op-provas-nova op-prova-edicao');formEdicao.hidden=true;
    const nd=entrada('date',dia),nq=entrada('number',d.maxManha??''),ni=seletorInstrutor(instrutores),nv=seletorVeiculo(veiculos);
-   nd.min=hojeBrasil();nd.required=true;nd.name='novaData';nq.name='maxManha';nq.min='1';nq.max='200';nq.placeholder='Ex.: 8';nq.required=true;ni.name='instrutorId';nv.name='veiculoId';ni.required=true;nv.required=true;
+   nd.min=hojeBrasil();nd.required=true;nd.name='novaData';nq.name='maxManha';nq.min='1';nq.max='200';nq.placeholder='Ex.: 8';ni.name='instrutorId';nv.name='veiculoId';ni.required=true;nv.required=true;
    garantirOpcao(ni,d.instrutores?.[0]?.motoristaId,d.instrutores?.[0]?.instrutor);garantirOpcao(nv,d.veiculos?.[0]?.veiculoId,d.veiculos?.[0]?.veiculo);
    const valoresAtuais=()=>{nd.value=dia;nq.value=d.maxManha??'';ni.value=d.instrutores?.[0]?.motoristaId||'';nv.value=d.veiculos?.[0]?.veiculoId||'';};
    valoresAtuais();ligarPar(ni,nv,instrutores,veiculos);
    const cancelar=botao('Cancelar',()=>{formEdicao.reset();valoresAtuais();formEdicao.hidden=true;ed.setAttribute('aria-expanded','false');},'op-button op-button-outline');
    const salvar=el('button','Revisar alteração','op-button op-button-primary');salvar.type='submit';
    const botoes=el('div',undefined,'op-prova-edicao-botoes');botoes.append(cancelar,salvar);
-   formEdicao.append(el('h3','Editar prova','op-provas-nova-titulo'),campo('Data da prova',nd),campo('Quantidade de alunos',nq),campo('Instrutor da prova',ni),campo('Veículo da prova',nv),botoes);
+   formEdicao.append(el('h3','Editar prova','op-provas-nova-titulo'),campo('Data da prova',nd),campo('Instrutor da prova',ni),campo('Veículo da prova',nv),botoes);
    formEdicao.onsubmit=e=>{e.preventDefault();if(formEdicao.reportValidity())editar(d,formEdicao);};
   }
-  topo.append(dataCaixa,info,conta,acoes);item.append(topo);
+  topo.append(dataCaixa,info,ficha,conta,acoes);item.append(topo);
   if(formEdicao)item.append(formEdicao);
   if(abertos.has(dia)){item.classList.add('op-prova-aberta');item.append(blocoAlunos(d));}
   return item;

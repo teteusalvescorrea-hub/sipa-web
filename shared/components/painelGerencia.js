@@ -3,7 +3,7 @@
 // agrupa por semana ou mês e se desenha (SVG puro). Cores: realizadas #1769aa e faltas #c9701e (claro); #3f8fd2 e
 // #cf7526 (escuro), no painel-gerencia.css.
 const CSS=new URL('../css/painel-gerencia.css',import.meta.url).href;
-const memoria={dias:30,categoria:'',ordIns:{k:'realizadas',d:-1},tabelas:new Set()};
+const memoria={dias:30,categoria:'',livre:null,ordIns:{k:'realizadas',d:-1},tabelas:new Set()};
 const CAT={1:'A',2:'B',3:'D'},NOME_CAT={1:'A (moto)',2:'B (carro)',3:'D (ônibus)'};
 const nf=new Intl.NumberFormat('pt-BR'),nf1=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
 const N=v=>nf.format(Math.round(v||0)),P1=v=>nf1.format(v||0),MENOS='−';
@@ -54,8 +54,8 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},i
  const raiz=document.createElement('div');raiz.className='bi-g';raiz.dataset.biGerencia='';
  raiz.innerHTML=`<div class="bi-filtros" role="group" aria-label="Filtros do painel">
   <div class="bi-seg" role="group" aria-label="Período">${[[0,'Hoje'],[7,'7 dias'],[30,'30 dias'],[90,'90 dias']].map(([v,t])=>`<button type="button" data-bi-per="${v}" aria-pressed="${memoria.dias===v}">${t}</button>`).join('')}</div>
-  <label class="bi-fsel">Categoria <select data-bi-cat data-sem-busca><option value="">Todas</option><option value="1">A (moto)</option><option value="2">B (carro)</option><option value="3">D (ônibus)</option></select></label>
-  <div class="bi-meta" data-bi-meta></div></div>
+  <label class="bi-fsel"><select data-bi-cat data-sem-busca aria-label="Categoria" title="Categoria"><option value="">Categoria</option><option value="1">A (moto)</option><option value="2">B (carro)</option><option value="3">D (ônibus)</option></select></label>
+  <button type="button" class="bi-meta" data-bi-meta aria-haspopup="dialog" title="Escolher as datas do período e da comparação"></button></div>
   <div class="bi-erro" data-bi-erro role="alert" hidden></div>
   <section class="bi-acao" data-bi-acao aria-label="Precisa de você"></section>
   <div class="bi-dash">${[1,2,3,4,5,6,7,8].map(i=>`<section class="bi-card bi-b${i}" data-bi-b${i} aria-labelledby="bi-t${i}"></section>`).join('')}</div>`;
@@ -73,10 +73,33 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},i
  const cat=()=>memoria.categoria||undefined,periodo=(extra={})=>({inicio:de(),fim:ate(),categoria:cat(),...extra});
  const somar=(iso,n)=>{const d=data(iso);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 
+ // 15/12/2026 (pedido do usuário): escolher as datas do período e as da comparação. Começa com as que estão na tela.
+ function escolherDatas(){
+  if(!D)return;
+  const hojeIso=dia(D.agora),dlg=document.createElement('dialog');dlg.className='bi-datas';dlg.setAttribute('aria-label','Escolher as datas');
+  const campo=(rotulo,nome,valor)=>`<label><span>${rotulo}</span><input type="date" name="${nome}" value="${esc(dia(valor))}" max="${esc(hojeIso)}" required></label>`;
+  dlg.innerHTML=`<form method="dialog"><h3>Escolher as datas</h3>
+   <fieldset><legend>Período</legend>${campo('De','de',D.de)}${campo('Até','ate',D.ate)}</fieldset>
+   <fieldset><legend>Comparar com</legend>${campo('De','deComparacao',D.deAnterior)}${campo('Até','ateComparacao',D.ateAnterior)}</fieldset>
+   <p class="bi-datas-erro" role="alert" hidden></p>
+   <div class="bi-datas-acoes"><button type="button" data-bi-datas-padrao>Voltar ao padrão</button><button type="button" data-bi-datas-cancelar>Cancelar</button><button type="submit" class="bi-datas-aplicar">Aplicar</button></div></form>`;
+  raiz.append(dlg);const f=dlg.querySelector('form'),erro=dlg.querySelector('.bi-datas-erro');
+  const fechar=()=>{dlg.close();dlg.remove();};
+  dlg.addEventListener('cancel',()=>dlg.remove());
+  dlg.querySelector('[data-bi-datas-cancelar]').onclick=fechar;
+  dlg.querySelector('[data-bi-datas-padrao]').onclick=()=>{memoria.livre=null;raiz.querySelectorAll('[data-bi-per]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.biPer)===memoria.dias)));fechar();carregar();};
+  f.onsubmit=ev=>{ev.preventDefault();const v=Object.fromEntries(new FormData(f));
+   const ruim=[['de','ate'],['deComparacao','ateComparacao']].find(([a,b])=>!v[a]||!v[b]||v[a]>v[b]||v[b]>hojeIso);
+   if(ruim){erro.textContent='Confira as datas: a inicial antes da final, e a final até hoje.';erro.hidden=false;return;}
+   memoria.livre={de:v.de,ate:v.ate,deComparacao:v.deComparacao,ateComparacao:v.ateComparacao};
+   raiz.querySelectorAll('[data-bi-per]').forEach(b=>b.setAttribute('aria-pressed','false'));fechar();carregar();};
+  dlg.showModal();dlg.querySelector('input')?.focus();
+ }
+
  async function carregar(){
   const v=++versao;raiz.classList.add('bi-carregando');esconder();
   try{
-   const r=await servico.painelGerencia({dias:memoria.dias,categoria:memoria.categoria?Number(memoria.categoria):undefined});
+   const r=await servico.painelGerencia({dias:memoria.dias,categoria:memoria.categoria?Number(memoria.categoria):undefined,...(memoria.livre||{})});
    if(v!==versao)return;
    if(!r){if(semRota){semRota();return;}throw new Error('Os indicadores ainda não estão disponíveis no servidor.');}
    D=r;$('[data-bi-erro]').hidden=true;desenharTudo();
@@ -95,7 +118,10 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},i
  const tabWrap=(id,html)=>`<div class="bi-tbl-wrap" id="${id}"${aberta(id)?'':' hidden'}>${html}</div>`;
 
  function desenharTudo(){
-  $('[data-bi-meta]').innerHTML=(D.dias===0?`<b>Hoje até ${esc(hora())}</b> ${esc(vsTxt())}`:`<b>${esc(rng(D.de,D.ate))}</b> ${esc(vsTxt())} · dias completos`)+'. Faixa de ação, Hoje na agenda, Capacidade e Jornada mostram a situação atual.';
+  // 15/12/2026 (pedido do usuário: o texto ao lado dos filtros estava estranho): uma linha só, "Período: ... · comparado com ...";
+  // a explicação dos blocos que mostram a situação atual fica na dica (title).
+  const meta=$('[data-bi-meta]');meta.innerHTML='Período: '+(D.dias===0?`<b>hoje até ${esc(hora())}</b>`:`<b>${esc(rng(D.de,D.ate))}</b>`)+(vsTxt()?` · ${esc(String(vsTxt()).replace(/^vs\s*/,'comparado com '))}`:'');
+  meta.title='Dias completos. "Precisa de você", "Hoje na agenda", Capacidade e Jornada mostram a situação atual.';
   destinos.clear();rAcao();rDia();rKpis();rPerdas();rCap();rJornada();rMotivos();rPicos();rIns();
  }
 
@@ -108,7 +134,7 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},i
    // 15/12/2026 (revisão): a fila são os horários liberados com interessados: a Antecipação já nessa aba (sem a ida, a seção).
    {rot:'Fila de antecipação',v:a.horariosComInteressados,sub:a.interessados?pl(a.interessados,'aluno aguardando','alunos aguardando'):'ninguém aguardando',
     fn:ir('abrirAntecipacao',{aba:'liberados'})||(typeof idas.temSecao!=='function'||idas.temSecao('antecipacao')?()=>abrir('antecipacao'):null)},
-   {rot:'Documentos de instrutor',v:a.documentosInstrutor,sub:a.documentosVencidos?pl(a.documentosVencidos,'vencido','vencidos'):a.documentosInstrutor?'vencem em até 30 dias':'nenhum vencendo',alerta:a.documentosVencidos>0,fn:ir('abrirInstrutores',{categoria:cat()})||(()=>abrir('instrutores'))},
+   // 16/12/2026 (pedido do usuário): sem o item "Documentos de instrutor" (a validade da CNH e do credenciamento saiu do sistema).
    // 06/12/2026 (8.4 do Adriano): os alertas de checklist abertos nos veículos da unidade (ficam até serem resolvidos).
    ...(a.alertasChecklist==null?[]:[{rot:'Alertas de checklist',v:a.alertasChecklist,sub:a.alertasChecklist?pl(a.veiculosComAlerta,'veículo precisa de manutenção','veículos precisam de manutenção'):'nenhum em aberto',alerta:a.alertasChecklist>0,fn:()=>abrir('recursos','[data-op-alertas-checklist]')}])];
   const box=$('[data-bi-acao]');
@@ -285,7 +311,7 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},i
   const el=$('[data-bi-hm7]');if(!el||!D)return;const g=grade7();
   if(!g.horas.length){el.innerHTML='<p class="bi-vazio">Sem aulas no período.</p>';return;}
   const all=g.rows.flatMap(r=>r.cells.map(x=>({...x,w:r.w}))),vs=all.map(x=>x.v),mn=Math.min(...vs),mx=Math.max(...vs),ord=[...all].sort((a,b)=>b.v-a.v);
-  const top=new Set(ord.slice(0,3).filter(x=>x.v>0).map(x=>x.w+'-'+x.h)),bin=v=>mx===mn?3:Math.min(6,Math.floor((v-mn)/(mx-mn)*6)+1);
+  const top=new Set(ord.slice(0,3).filter(x=>x.v>0).map(x=>x.w+'-'+x.h)),bin=v=>mx===mn?3:v<=mn?1:Math.max(2,Math.min(6,Math.floor((v-mn)/(mx-mn)*6)+1));/* 15/12/2026: acima do mínimo, nunca a cor do mínimo (poucas aulas sumiam no 0) */
   const cel=(x,w)=>{const b=bin(x.v),k=w+'-'+x.h;return `<div class="bi-c" role="link" style="background:var(--bi-h${b});color:var(--bi-hi${b})" tabindex="0" data-bi-go="agenda-global"${vai(ir('abrirAgendas',periodo({horaInicio:String(x.h).padStart(2,'0')+':00',horaFim:String(x.h).padStart(2,'0')+':59'})))} data-tip="${tip(SEM[w]+' '+hh(x.h)+' · '+pl(x.v,'aula','aulas'),top.has(k)?'entre os 3 mais cheios':'')}" aria-label="${esc(SEM[w]+' '+hh(x.h)+': '+pl(x.v,'aula','aulas'))}">${top.has(k)?N(x.v):''}</div>`;};
   let h='';
   if(el.clientWidth>=40+g.horas.length*34){h=`<div class="bi-hm" style="grid-template-columns:34px repeat(${g.horas.length},minmax(0,1fr))"><div></div>${g.horas.map(x=>`<div class="bi-hd">${hh(x)}</div>`).join('')}`;g.rows.forEach(r=>{h+=`<div class="bi-dl">${SEM[r.w]}</div>`+r.cells.map(x=>cel(x,r.w)).join('');});}
@@ -337,7 +363,9 @@ export async function montarPainelGerencia(host,{servico,acoes=[],abrir=()=>{},i
  const aoRolar=()=>esconder();addEventListener('scroll',aoRolar,{passive:true,capture:true});
  raiz.addEventListener('click',e=>{
   const per=e.target.closest('[data-bi-per]');
-  if(per){memoria.dias=Number(per.dataset.biPer);raiz.querySelectorAll('[data-bi-per]').forEach(b=>b.setAttribute('aria-pressed',String(b===per)));carregar();return;}
+  // 15/12/2026: o quadrinho do período abre a escolha das datas; os botões de dias voltam ao padrão (sem datas livres).
+  if(e.target.closest('[data-bi-meta]')){escolherDatas();return;}
+  if(per){memoria.livre=null;memoria.dias=Number(per.dataset.biPer);raiz.querySelectorAll('[data-bi-per]').forEach(b=>b.setAttribute('aria-pressed',String(b===per)));carregar();return;}
   const tb=e.target.closest('[data-bi-tabela]');
   if(tb){const id=tb.dataset.biTabela,alvo=raiz.querySelector('#'+id);if(!alvo)return;const abrirT=alvo.hidden;alvo.hidden=!abrirT;abrirT?memoria.tabelas.add(id):memoria.tabelas.delete(id);tb.setAttribute('aria-expanded',String(abrirT));tb.textContent=abrirT?'ocultar tabela':'ver tabela';return;}
   const o=e.target.closest('[data-bi-ord]');

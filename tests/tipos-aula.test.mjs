@@ -1,4 +1,4 @@
-// 07/12/2026 (rodada da agIA, área A): os tipos de aula (decisão #5: "Reposição de aula por atestado", selo REP), a
+// 07/12/2026 (rodada da agIA, área A): os tipos de aula (decisão #5: "Reposição de aula por atestado", selo A.T.), a
 // legenda, o filtro, a variante do aluno, a contagem por tipo da ficha, o campo da linha do tempo e o "Alterar tipo".
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,20 +13,20 @@ globalThis.sessionStorage??={getItem:k=>guardado.get(k)??null,setItem:(k,v)=>gua
 const {painelAlteraTipo,contratacoesAlteraveis,podeAlterarTipoAula,validarAlteracaoTipo,corpoAlteracaoTipo,rotaAlteracaoTipo,textoConfirmacaoTipo,alterarTipoAulaContratacao,MENSAGEM_TIPO,MENSAGEM_MESMO_TIPO,MENSAGEM_JUSTIFICATIVA}=await import('../nivel-1-operador/js/components/alterarTipoAula.js');
 const fonte=c=>fs.readFileSync(new URL('../'+c,import.meta.url),'utf8');
 
-test('tipo 6 é "Reposição de aula por atestado" com o selo REP; os exports antigos continuam',()=>{
+test('tipo 6 é "Reposição de aula por atestado" com o selo A.T.; os exports antigos continuam',()=>{
  assert.equal(REPOSICAO_ATESTADO,6);
- assert.deepEqual([TIPOS_AULA[6].nome,TIPOS_AULA[6].sigla,TIPOS_AULA[6].classe],['Reposição de aula por atestado','REP','atestado']);
+ assert.deepEqual([TIPOS_AULA[6].nome,TIPOS_AULA[6].sigla,TIPOS_AULA[6].classe],['Reposição de aula por atestado','A.T.','atestado']);
  assert.deepEqual(OPCOES_TIPO_AULA.map(([id])=>id),['1','2','3','4','5']);
- assert.equal(textoTipoAula({tipoAula:6}),'Reposição de aula por atestado (REP) · não remunera o instrutor');
- assert.equal(textoTipoAula({reposicao:{aulaOrigemInicio:'2026-12-01T08:00:00'}}),'Reposição de aula por atestado (REP) · não remunera o instrutor');
+ assert.equal(textoTipoAula({tipoAula:6}),'Reposição de aula por atestado (A.T.) · não remunera o instrutor');
+ assert.equal(textoTipoAula({reposicao:{aulaOrigemInicio:'2026-12-01T08:00:00'}}),'Reposição de aula por atestado (A.T.) · não remunera o instrutor');
  assert.equal(textoTipoAula({tipoAula:{valor:2,descricao:'Aula extra'}}),'Aula extra');
  assert.equal(tipoDaAula({}),null);assert.equal(remunera({tipoAula:6}),false);assert.equal(remunera({tipoAula:1}),true);
  for(const arquivo of ['shared/js/tiposAula.js','nivel-1-operador/js/components/alterarTipoAula.js','nivel-1-operador/js/components/reservaRecepcao.js','nivel-1-operador/js/components/aulaOperador.js','instrutor/js/painel.js']){
   const texto=fonte(arquivo).replace(/^\s*\/\/.*$/gm,'');
-  assert.doesNotMatch(texto,/'A\.T\.|"A\.T\.|\(A\.T\.\)|A\.T\. ·/,arquivo+' sem o selo antigo');
+  assert.doesNotMatch(texto,/'REP'|"REP"|\(REP\)|\bREP ·/,arquivo+' sem o selo antigo');
   assert.doesNotMatch(texto,/Reposição por atestado|reposição por atestado/,arquivo+' sem o nome antigo');
  }
- assert.doesNotMatch(fonte('nivel-1-operador/js/components/alterarTipoAula.js'),/AgIA|A\.T\./);
+ assert.doesNotMatch(fonte('nivel-1-operador/js/components/alterarTipoAula.js'),/AgIA|\bREP\b/);
 });
 
 test('filtro com os 6 tipos; "Alterar tipo" com 1 a 5 sem o atual',()=>{
@@ -41,11 +41,11 @@ test('filtro com os 6 tipos; "Alterar tipo" com 1 a 5 sem o atual',()=>{
 
 test('legenda: 6 itens com selo e frase; a variante do aluno não fala da remuneração',()=>{
  const equipe=itensLegendaTiposAula(),aluno=itensLegendaTiposAula({publico:true});
- assert.deepEqual(equipe.map(i=>i.selo),['Pacote inicial','Aula extra','Reposição com ônus','Cortesia','Habilitados','REP']);
+ assert.deepEqual(equipe.map(i=>i.selo),['Pacote inicial','Aula extra','Reposição com ônus','Cortesia','Habilitados','A.T.']);
  assert.equal(equipe[0].descricao,DESCRICOES_TIPO_AULA[1]);
  assert.match(equipe[5].descricao,/atestado aprovado\. Não remunera o instrutor\.$/);
  assert.ok(aluno.every(i=>!/remunera/i.test(i.descricao)));
- assert.equal(textoTipoAulaDoAluno({tipoAula:6}),'Reposição de aula por atestado (REP)');
+ assert.equal(textoTipoAulaDoAluno({tipoAula:6}),'Reposição de aula por atestado (A.T.)');
  assert.equal(textoTipoAulaDoAluno({tipoAula:1}),'Pacote inicial');
  assert.equal(textoTipoAulaDoAluno({}),'');
 });
@@ -54,10 +54,10 @@ test('aulas por tipo: só as que contam (1, 3, 5 e 6), por categoria, na ordem d
  const aulas=[{status:5,categoria:'B',tipoAula:1},{status:1,categoria:'B',tipoAula:1},{status:6,categoria:'B',tipoAula:2},{status:3,categoria:'B',reposicao:{}},
   {status:2,categoria:'B',tipoAula:1},{status:4,categoria:'B',tipoAula:2},{status:7,categoria:'B',tipoAula:2},{status:5,categoria:'A',tipoAula:4},{status:5,categoria:'B'}];
  assert.deepEqual(contarAulasPorTipo(aulas,{categoria:'B'}).map(t=>[t.id,t.total]),[[1,2],[2,1],[6,1]]);
- assert.equal(textoAulasPorTipo(aulas,{categoria:'B'}),'Pacote inicial 2 · Aula extra 1 · REP 1');
+ assert.equal(textoAulasPorTipo(aulas,{categoria:'B'}),'Pacote inicial 2 · Aula extra 1 · A.T. 1');
  assert.equal(textoAulasPorTipo(aulas,{categoria:'A'}),'Cortesia 1');
  assert.equal(textoAulasPorTipo(aulas,{categoria:'D'}),'');
- assert.equal(textoAulasPorTipo(aulas),'Pacote inicial 2 · Aula extra 1 · Cortesia 1 · REP 1');
+ assert.equal(textoAulasPorTipo(aulas),'Pacote inicial 2 · Aula extra 1 · Cortesia 1 · A.T. 1');
 });
 
 test('linha do tempo da ficha: TIPO_AULA por extenso',()=>{
@@ -99,7 +99,7 @@ test('"Alterar tipo": a conferência antes de enviar, o corpo e a rota',()=>{
  assert.equal(MENSAGEM_JUSTIFICATIVA,'Informe a justificativa da alteração (de 5 a 2000 caracteres).');
  assert.deepEqual(corpoAlteracaoTipo('4','  Motivo  '),{tipoAula:4,justificativa:'Motivo'});
  assert.equal(rotaAlteracaoTipo('a b'),'contratacoes/a%20b/tipo-aula');
- assert.equal(textoConfirmacaoTipo(),'A agIA vai atualizar o tipo de todas as aulas desta contratação, inclusive as realizadas e as canceladas. As reposições de aula por atestado (REP) ficam como estão.');
+ assert.equal(textoConfirmacaoTipo(),'A agIA vai atualizar o tipo de todas as aulas desta contratação, inclusive as realizadas e as canceladas. As reposições de aula por atestado (A.T.) ficam como estão.');
 });
 
 test('"Alterar tipo": usa o comando do serviço quando existe; senão, o POST da rota nova',async()=>{

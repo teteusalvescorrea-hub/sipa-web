@@ -33,7 +33,9 @@ export function adaptarAulaInstrutor(a){
   // 17/11/2026: a aula é reposição de uma aula abonada por atestado.
   ...(a.reposicao?{reposicao:{aulaOrigemInicio:comFusoBrasil(a.reposicao.aulaOrigemInicio)}}:{}),
   // 24/11/2026: o tipo da aula e se ela remunera (a reposição de atestado não remunera).
-  ...(numero(a.tipoAula)?{tipoAula:Number(numero(a.tipoAula)),remunera:a.remunera!==false}:{})};
+  ...(numero(a.tipoAula)?{tipoAula:Number(numero(a.tipoAula)),remunera:a.remunera!==false}:{}),
+  // 14/12/2026: a última aula do aluno (a presença vai com a avaliação final).
+  ...(a.ultimaAula===true?{ultimaAula:true}:{})};
 }
 
 export function adaptarInstrutor(me,veiculos=[]){
@@ -94,9 +96,10 @@ export function criarServicoInstrutor(){
   const estado=ultimo&&Date.now()-ultimo.em<5000?ultimo.estado:await dados();
   return agendaDeHoje(estado,estado.instrutor.id,dia===hojeBrasil()?new Date():new Date(dia+'T23:59:00-03:00'));
  }
- async function registrar(id,status){
+ async function registrar(id,status,avaliacaoFinal=null){
   if(![5,6].includes(status))throw new Error('Ação não permitida.');
-  try{await api.Post('agendamentos/'+id+'/'+(status===5?'marcar-realizada':'marcar-falta'));}catch(e){throw comoErro(e);}
+  // 14/12/2026: na última aula, a avaliação final vai junto com a presença.
+  try{await api.Post('agendamentos/'+id+'/'+(status===5?'marcar-realizada':'marcar-falta'),status===5&&avaliacaoFinal?{avaliacaoFinal}:undefined);}catch(e){throw comoErro(e);}
   ultimo=null;return dados();
  }
  // Fase 4 (6.1): o veículo do dia e o checklist do primeiro uso da placa.

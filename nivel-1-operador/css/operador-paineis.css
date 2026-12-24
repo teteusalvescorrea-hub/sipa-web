@@ -1058,3 +1058,79 @@ html body .op-lib-topo .op-button.op-button-outline{min-height:44px;padding:10px
 .op-lib-filtros label{display:grid;gap:6px;margin:0;font-size:13px;font-weight:600;color:var(--progress-text)}
 .op-lib-filtros :is(input,select){height:44px;box-sizing:border-box;width:100%}
 @media(max-width:600px){.op-lib-filtros{grid-template-columns:minmax(0,1fr)}.op-lib-topo .op-button{flex:1 1 auto}}
+/* 15/12/2026 (pedido do usuário: o cartão da prova estava embolado): uma linha limpa em colunas, no largo:
+   data | dia e quando | instrutor e veículo (rótulo em cima, valor embaixo, separados por uma linha fina) | alunos na prova
+   com a barra de ocupação | ações. No médio, o instrutor e o veículo descem para a 2ª linha; no celular, tudo empilha. */
+.op-provas-pagina .op-prova-topo{grid-template-columns:72px minmax(190px,1fr) minmax(0,1.6fr) 150px auto;align-items:center;gap:16px 28px;padding:18px 22px}
+.op-provas-pagina .op-prova-titulo strong{font-size:17px}
+.op-provas-pagina .op-prova-ficha{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;grid-auto-flow:column;gap:5px 24px;margin:0;padding:2px 0 2px 26px;border-left:1px solid var(--progress-border-light);font-size:14px}
+.op-provas-pagina .op-prova-ficha dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:0}
+.op-provas-pagina .op-prova-ficha dd{display:grid;gap:4px;font-weight:600}
+.op-provas-pagina .op-prova-ficha .op-dias-prova-veiculo{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.op-provas-pagina .op-prova-placa-texto{margin-left:0}
+.op-prova-vagas{display:grid;gap:6px;min-width:0}
+.op-prova-vagas-rotulo{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sipa-texto-neutro)}
+.op-prova-vagas-num{display:flex;align-items:baseline;gap:6px;color:var(--progress-text)}
+.op-prova-vagas-num strong{font-size:22px;font-weight:800;line-height:1}
+.op-prova-vagas-num span{font-size:13px;color:var(--sipa-texto-neutro);white-space:nowrap}
+.op-prova-vagas-barra{height:6px;border-radius:999px;background:#e3ebf3;overflow:hidden}
+.op-prova-vagas-barra span{display:block;height:100%;border-radius:inherit;background:#1769ab;min-width:0}
+.op-prova-vagas-cheia .op-prova-vagas-barra span{background:#d98a16}
+.op-prova-vagas-cheia .op-prova-vagas-num span{color:#a35f00;font-weight:600}
+html[data-theme=dark] .op-prova-vagas-barra{background:#1b3044}
+html[data-theme=dark] .op-prova-vagas-barra span{background:#5aa7ea}
+html[data-theme=dark] .op-provas-pagina .op-prova-ficha{border-color:#30465b}
+.op-provas-pagina .op-prova-acoes .op-button{min-height:40px;padding:8px 18px}
+@media(max-width:1100px){
+  .op-provas-pagina .op-prova-topo{grid-template-columns:72px minmax(0,1fr) 150px}
+  .op-provas-pagina .op-prova-ficha{grid-column:2/-1;grid-row:2;padding:14px 0 0;border-left:0;border-top:1px solid var(--progress-border-light)}
+  .op-provas-pagina .op-prova-acoes{grid-column:2/-1;justify-content:flex-start}
+}
+@media(max-width:600px){
+  .op-provas-pagina .op-prova-topo{grid-template-columns:58px minmax(0,1fr);gap:14px 16px;padding:14px}
+  .op-provas-pagina .op-prova-ficha{grid-column:1/-1;grid-template-columns:minmax(0,1fr);grid-auto-flow:row}
+  .op-provas-pagina .op-prova-ficha dd+dt{margin-top:6px}
+  .op-provas-pagina .op-prova-vagas,.op-provas-pagina .op-prova-acoes{grid-column:1/-1}
+  .op-provas-pagina .op-prova-acoes .op-button{flex:1 1 auto}
+}
+/* 15/12/2026 (ajuste do cartão): o título e a linha do "quando" sem quebrar no meio de um item, os valores do instrutor e
+   do veículo alinhados pelo topo e as colunas com mais espaço para o título. */
+.op-provas-pagina .op-prova-topo{grid-template-columns:72px minmax(250px,1.15fr) minmax(0,1.45fr) 150px auto}
+.op-provas-pagina .op-prova-titulo strong{white-space:nowrap}
+.op-provas-pagina .op-prova-meta{column-gap:0}
+.op-provas-pagina .op-prova-meta span{white-space:nowrap}
+.op-provas-pagina .op-prova-ficha dd{align-content:start;align-self:start}
+@media(max-width:1100px){.op-provas-pagina .op-prova-topo{grid-template-columns:72px minmax(0,1fr) 150px}}
+@media(max-width:600px){.op-provas-pagina .op-prova-topo{grid-template-columns:58px minmax(0,1fr)}.op-provas-pagina .op-prova-titulo strong{white-space:normal}}
+.op-provas-pagina .op-prova-meta-linhas{display:grid;gap:2px}
+.op-provas-pagina .op-prova-meta-linhas span+span::before{content:none}
+.op-provas-pagina .op-prova-meta-linhas span{white-space:normal}
+.op-provas-pagina .op-prova-quando{font-weight:600;color:#1769ab}
+html[data-theme=dark] .op-provas-pagina .op-prova-quando{color:#8cc4f5}
+/* 15/12/2026 (ajuste final do cartão): em duas faixas, para os nomes não quebrarem em 3 linhas quando a Gerência tem os
+   3 botões. Em cima: data | dia e quando | alunos na prova | ações. Embaixo, sob o título: instrutor e veículo. */
+@media(min-width:1101px){
+  .op-provas-pagina .op-prova-topo{grid-template-columns:72px minmax(0,1fr) 170px auto;gap:14px 28px}
+  .op-provas-pagina .op-prova-data{grid-row:1/span 2;align-self:start}
+  .op-provas-pagina .op-prova-info{grid-column:2;grid-row:1}
+  .op-provas-pagina .op-prova-vagas{grid-column:3;grid-row:1}
+  .op-provas-pagina .op-prova-acoes{grid-column:4;grid-row:1}
+  .op-provas-pagina .op-prova-ficha{grid-column:2/-1;grid-row:2;grid-template-columns:repeat(2,minmax(0,340px));padding:12px 0 0;border-left:0;border-top:1px solid var(--progress-border-light)}
+}
+html[data-theme=dark] body .op-provas-pagina .op-prova-acoes .op-button.op-prova-excluir{color:#f3a3a3;border-color:#6b3a3a}
+html[data-theme=dark] body .op-provas-pagina .op-prova-acoes .op-button.op-prova-excluir:hover{background:#3a2020}
+/* 15/12/2026 (pedido do usuário): o instrutor e o veículo na linha de cima, numa faixa só: data | dia e quando | instrutor
+   e veículo (separados por uma linha fina) | alunos na prova | ações. Os nomes podem quebrar em 2 linhas, nunca o título. */
+@media(min-width:1101px){
+  .op-provas-pagina .op-prova-topo{grid-template-columns:72px max-content minmax(0,1fr) auto auto;gap:14px 26px}
+  .op-provas-pagina .op-prova-data{grid-row:1}
+  .op-provas-pagina .op-prova-ficha{grid-column:3;grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr));padding:2px 0 2px 26px;border-top:0;border-left:1px solid var(--progress-border-light)}
+  .op-provas-pagina .op-prova-vagas{grid-column:4;grid-row:1}
+  .op-provas-pagina .op-prova-acoes{grid-column:5;grid-row:1}
+}
+html[data-theme=dark] .op-provas-pagina .op-prova-ficha{border-color:#30465b}
+/* 15/12/2026 (pedido do usuário): "Enviar arquivo para o aluno" na linha do CPF, à direita, numa linha só. */
+.op-ficha-topo{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-bottom:4px}
+.op-ficha-topo .op-ficha-subtitulo{margin:0}
+html body .op-ficha-topo .op-ficha-enviar-arquivo{margin:0;min-height:38px;padding:0 18px;font-size:13px;white-space:nowrap;width:auto}
+@media(max-width:600px){html body .op-ficha-topo .op-ficha-enviar-arquivo{width:100%}}
