@@ -2442,59 +2442,47 @@ a {
     color: var(--sipa-texto-neutro);
     font-size: 11px;
 }/* Histórico local: campos separados e linhas compactas, sem alterar outras telas. */
-[data-sipa-local=aluno] .lessons-main .lessons-summary .summary-card { padding: 14px; min-height: 0; }
-[data-sipa-local=aluno] .lessons-main .summary-card > div > strong { white-space: normal; overflow: visible; text-overflow: clip; font-size: 16px; line-height: 1.5; }
-[data-sipa-local=aluno] .lessons-main .summary-card > div > span { font-size: 12px; }
-[data-sipa-local=aluno] .lessons-main .student-local-lesson { padding: 14px 16px; margin-top: 10px; border: 1px solid #d9e5ef; border-radius: 10px; background: #fff; }
-[data-sipa-local=aluno] .lessons-main .local-lesson-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-[data-sipa-local=aluno] .lessons-main .local-lesson-heading h3 { font-size: 16px; margin: 0; }
-[data-sipa-local=aluno] .local-lesson-status { font-size: 12px; border-radius: 6px; padding: 4px 8px; background: #edf5fc; color: #12578f; }
-[data-sipa-local=aluno] [data-status='2'] .local-lesson-status { background: #f4f5f7; color: #596676; }
-[data-sipa-local=aluno] [data-status='5'] .local-lesson-status { background: #edf7f2; color: #26734c; }
-[data-sipa-local=aluno] .local-lesson-fields { display: grid; grid-template-columns: .6fr 1fr 1.3fr 1.3fr; gap: 12px; margin: 0 0 12px; }
-[data-sipa-local=aluno] .local-lesson-fields dt { font-size: 12px; color: var(--sipa-texto-neutro); }
-[data-sipa-local=aluno] .local-lesson-fields dd { font-size: 14px; margin: 3px 0 0; overflow-wrap: anywhere; }
-[data-sipa-local=aluno] .local-lesson-history { font-size: 13px; color: var(--sipa-texto-neutro); }
-[data-sipa-local=aluno] .local-lesson-history summary { cursor: pointer; color: #12578f; }
-[data-sipa-local=aluno] .local-lesson-history p { font-size: 13px; margin: 8px 0; }
-[data-sipa-local=aluno] .local-lesson-history ul { padding-left: 18px; }
-[data-sipa-local=aluno] .lessons-main .local-lesson-cancel { font-size: 13px; padding: 6px 10px; margin-top: 10px; }
-@media(max-width:900px) { [data-sipa-local=aluno] .local-lesson-fields { grid-template-columns: 1fr 1fr; } }
-@media(max-width:500px) { [data-sipa-local=aluno] .lessons-main .local-lesson-heading { align-items: start; flex-direction: column; gap: 6px; } }
-[data-sipa-local=aluno] .lessons-main .student-local-lesson { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 12px; }
-[data-sipa-local=aluno] .local-lesson-heading,[data-sipa-local=aluno] .local-lesson-fields { grid-column: 1/-1; }
-[data-sipa-local=aluno] .local-lesson-history { align-self: center; min-width: 0; }
-[data-sipa-local=aluno] .local-lesson-history:last-child { grid-column: 1/-1; }
-[data-sipa-local=aluno] .lessons-main .local-lesson-cancel { margin-top: 0; }
-[data-sipa-local=aluno] .lessons-main .lessons-count { font-size: 13px; padding: 4px 9px; }
-[data-sipa-local=aluno] .lessons-main .lessons-card-header > div > span { font-size: 12px; }
-
-[data-sipa-local=aluno] .local-lesson-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }
-[data-sipa-local=aluno] .local-lesson-tabs button { border:1px solid #cbddec; border-radius:8px; padding:10px 14px; background:#fff; color:var(--sipa-texto-neutro); font:inherit; cursor:pointer; }
-[data-sipa-local=aluno] .local-lesson-tabs button[aria-pressed=true] { background:#1769aa; color:#fff; }
-[data-sipa-local=aluno] [hidden] { display:none !important; }
-
-/* Ajuste pontual: canceladas mais enxutas, com todos os campos e histórico preservados. */
-[data-sipa-local=aluno] .lessons-main .student-local-lesson:is([data-status='1'],[data-status='2']) { padding:10px 12px; margin-top:6px; gap:6px 12px; }
-[data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-heading { grid-column:1; grid-row:1; margin:0; gap:8px; }
-[data-sipa-local=aluno] .lessons-main :is([data-status='1'],[data-status='2']) .local-lesson-heading h3 { font-size:14px; line-height:1.4; }
-[data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-status { padding:2px 6px; font-size:11px; }
-[data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-fields { grid-column:1/-1; grid-row:2; gap:6px 12px; margin:0; }
-[data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-fields dt { font-size:11px; line-height:1.4; }
-[data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-fields dd { margin:1px 0 0; font-size:13px; line-height:1.4; }
-[data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-history:last-child { grid-column:2; grid-row:1; font-size:12px; }
-[data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-history[open] { grid-column:1/-1; grid-row:3; }
-@media(max-width:600px) {
- [data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-heading { grid-column:1/-1; flex-direction:row; align-items:center; flex-wrap:wrap; }
- [data-sipa-local=aluno] :is([data-status='1'],[data-status='2']) .local-lesson-history:last-child { grid-column:1/-1; grid-row:3; }
+[data-sipa-aluno] .lessons-main .lessons-summary .summary-card { padding: 14px; min-height: 0; }
+[data-sipa-aluno] .lessons-main .summary-card > div > strong { white-space: normal; overflow: visible; text-overflow: clip; font-size: 16px; line-height: 1.5; }
+[data-sipa-aluno] .lessons-main .summary-card > div > span { font-size: 12px; }
+/* Cartão de aula (todas as abas): data e situação no topo, campos em grade, local e ações no rodapé. */
+[data-sipa-aluno] .lessons-main .student-local-lesson { display:flex; flex-direction:column; gap:10px; padding:14px 16px; margin-top:10px; border:1px solid #d9e5ef; border-radius:10px; background:#fff; min-width:0; }
+[data-sipa-aluno] .lessons-main .student-local-lesson > button { align-self:flex-start; margin:0; }
+[data-sipa-aluno] .lessons-main .local-lesson-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; margin:0; }
+[data-sipa-aluno] .lessons-main .local-lesson-heading h3 { font-size:16px; font-weight:700; line-height:1.4; margin:0; }
+[data-sipa-aluno] .local-lesson-status { display:inline-block; font-size:12px; font-weight:600; line-height:1.4; border-radius:999px; padding:3px 10px; background:#edf5fc; color:#12578f; white-space:nowrap; }
+[data-sipa-aluno] [data-status='2'] .local-lesson-status { background:#f4f5f7; color:#596676; }
+[data-sipa-aluno] [data-status='5'] .local-lesson-status { background:#edf7f2; color:#26734c; }
+[data-sipa-aluno] .lessons-main .local-lesson-fields { display:grid; grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.2fr); gap:8px 16px; margin:0; padding:10px 12px; border-radius:8px; background:#f7fafd; }
+[data-sipa-aluno] .local-lesson-fields > div { min-width:0; }
+[data-sipa-aluno] .local-lesson-fields dt { font-size:12px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; }
+[data-sipa-aluno] .local-lesson-fields dd { font-size:14px; margin:2px 0 0; overflow-wrap:anywhere; }
+[data-sipa-aluno] .lessons-main .student-local-lesson > p { margin:0; }
+[data-sipa-aluno] .lessons-main .confirmed-lesson-location { margin:0; padding:0; font-size:13px; }
+[data-sipa-aluno] .confirmed-lesson-location > div { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px; }
+[data-sipa-aluno] .lessons-main .confirmed-lesson-location p { margin:0; font-size:13px; overflow-wrap:anywhere; }
+[data-sipa-aluno] .confirmed-lesson-location .unit-map-link { margin:0; white-space:nowrap; }
+[data-sipa-aluno] .confirmed-lesson-actions { display:flex; align-items:flex-start; justify-content:space-between; gap:8px 16px; min-width:0; padding-top:10px; border-top:1px solid #e6eef6; }
+[data-sipa-aluno] .local-lesson-history { flex:1; min-width:0; font-size:13px; }
+[data-sipa-aluno] .local-lesson-history summary { cursor:pointer; color:#12578f; font-weight:600; width:max-content; max-width:100%; }
+[data-sipa-aluno] .local-lesson-history p { font-size:13px; margin:8px 0; }
+[data-sipa-aluno] .local-lesson-history ul { padding-left:18px; margin:8px 0 0; }
+[data-sipa-aluno] .lessons-main .local-lesson-cancel { flex-shrink:0; margin:0; padding:6px 12px; font-size:13px; }
+@media(max-width:900px) { [data-sipa-aluno] .lessons-main .local-lesson-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:500px) {
+ [data-sipa-aluno] .lessons-main .student-local-lesson { padding:12px; }
+ [data-sipa-aluno] .confirmed-lesson-actions { flex-wrap:wrap; }
+ [data-sipa-aluno] .lessons-main .confirmed-lesson-actions .local-lesson-cancel { width:100%; }
 }
+@media(max-width:360px) { [data-sipa-aluno] .lessons-main .local-lesson-fields { grid-template-columns:minmax(0,1fr); } }
+[data-sipa-aluno] .lessons-main .lessons-count { font-size: 13px; padding: 4px 9px; }
+[data-sipa-aluno] .lessons-main .lessons-card-header > div > span { font-size: 12px; }
 
-/* Confirmadas usam a mesma densidade das canceladas; ações ficam em uma linha própria. */
-[data-sipa-local=aluno] .lessons-main .student-local-lesson[data-status='1'] { padding:10px 12px; margin-top:6px; gap:6px 12px; }
-[data-sipa-local=aluno] [data-status='1'] .local-lesson-history { grid-column:1; grid-row:3; font-size:12px; }
-[data-sipa-local=aluno] [data-status='1'] .local-lesson-cancel { grid-column:2; grid-row:3; padding:5px 10px; }
-[data-sipa-local=aluno] [data-status='1'] .local-lesson-history[open] { grid-column:1/-1; grid-row:4; }
-@media(max-width:600px) { [data-sipa-local=aluno] [data-status='1'] .local-lesson-cancel { font-size:12px; } }
+[data-sipa-aluno] .local-lesson-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }
+[data-sipa-aluno] .local-lesson-tabs button { border:1px solid #cbddec; border-radius:8px; padding:10px 14px; background:#fff; color:var(--sipa-texto-neutro); font:inherit; cursor:pointer; }
+[data-sipa-aluno] .local-lesson-tabs button[aria-pressed=true] { background:#1769aa; color:#fff; }
+[data-sipa-aluno] [hidden] { display:none !important; }
+
 
 /* Cancelamento local: diálogo modal nativo com apresentação própria do SIPA. */
 .lesson-cancel-dialog { margin:auto; width:min(560px,calc(100vw - 32px)); max-height:85dvh; overflow-y:auto; padding:22px; border:1px solid #d8e5f0; border-radius:16px; background:#fff; color:var(--sipa-texto-neutro); box-shadow:0 18px 65px #123f6830; font:14px/1.5 Inter,Arial,sans-serif; }
@@ -2534,21 +2522,6 @@ a {
 .local-cancel-cleanup button:disabled { opacity:.5; cursor:default; }
 .cleanup-review { overflow-wrap:anywhere; padding-left:18px; }
 
-/* Mesmo cartão compacto para todas as categorias confirmadas. */
-[data-sipa-aluno] .lessons-main .student-local-lesson.confirmed-lesson { grid-template-columns:minmax(0,1fr); gap:8px; padding:10px 12px; margin-top:6px; }
-[data-sipa-aluno] .confirmed-lesson > .local-lesson-heading { grid-column:1; grid-row:1; margin:0; flex-direction:row; align-items:center; flex-wrap:wrap; }
-[data-sipa-aluno] .confirmed-lesson > .local-lesson-fields { grid-column:1; grid-row:2; margin:0; gap:6px 12px; }
-[data-sipa-aluno] .confirmed-lesson > .confirmed-lesson-location { grid-column:1; grid-row:3; margin:0; padding:0; font-size:12px; }
-[data-sipa-aluno] .confirmed-lesson-location > div { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 12px; }
-[data-sipa-aluno] .lessons-main .confirmed-lesson-location p { margin:0; font-size:12px; overflow-wrap:anywhere; }
-[data-sipa-aluno] .confirmed-lesson-location .unit-map-link { margin:0; white-space:nowrap; }
-[data-sipa-aluno] .confirmed-lesson > .confirmed-lesson-actions { grid-column:1; grid-row:4; display:flex; align-items:flex-start; justify-content:space-between; gap:8px 16px; min-width:0; }
-[data-sipa-aluno] .confirmed-lesson-actions .local-lesson-history { flex:1; min-width:0; font-size:12px; }
-[data-sipa-aluno] .lessons-main .confirmed-lesson-actions .local-lesson-cancel { flex-shrink:0; margin:0; padding:5px 10px; }
-@media(max-width:500px){
- [data-sipa-aluno] .confirmed-lesson > .local-lesson-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
- [data-sipa-aluno] .confirmed-lesson-actions { flex-wrap:wrap; }
-}
 .medical-request-dialog form { display:grid; gap:14px; }
 .medical-request-dialog label { display:grid; gap:7px; font-size:13px; }
 .medical-request-dialog input[type=file],.medical-request-dialog textarea { max-width:100%; width:100%; font:inherit; }
@@ -2559,6 +2532,8 @@ a {
 .student-local-lesson .student-medical-state { grid-column:1/-1; color:inherit; font-size:12px; line-height:1.6; }
 
 .student-medical-requests > h2 { font-size:18px; margin:16px 0 12px; }
+.student-interests > h2 { font-size:18px; margin:16px 0 8px; }
+.student-interests > p { font-size:14px; line-height:1.6; margin:0 0 8px; }
 [data-sipa-aluno] .lessons-main .student-local-lesson.medical-request-card { display:grid; grid-template-columns:minmax(0,1fr); padding:12px; gap:9px; margin-top:8px; }
 [data-sipa-aluno] .medical-request-card > .local-lesson-heading { margin:0; align-items:flex-start; flex-wrap:wrap; }
 [data-sipa-aluno] .medical-request-card .local-lesson-heading h3 { font-size:14px; line-height:1.5; }
@@ -2577,3 +2552,524 @@ a {
 .medical-document-viewer img { display:block; max-width:100%; max-height:60dvh; object-fit:contain; margin:12px auto; }
 .medical-document-viewer a { display:block; margin:12px 0; color:var(--sipa-accent,#1769aa); }
 @media(max-width:650px){.medical-request-progress { grid-template-columns:repeat(2,minmax(0,1fr)); }}
+
+/* Contratar mais aulas: botão secundário ao lado de "Agendar nova aula" e pop-up com os 3 passos e o WhatsApp da Recepção. */
+.lessons-header-actions { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+.lessons-hire-button { min-height:43px; display:inline-flex; align-items:center; justify-content:center; padding:0 16px; border:1px solid #b8cfe3; border-radius:9px; background:var(--white); color:#12578f; font-size:13px; font-weight:600; text-decoration:none; white-space:nowrap; }
+.lessons-hire-button:hover { background:#edf5fc; border-color:#1769aa; }
+.lessons-hire-button:focus-visible { outline:3px solid rgba(35,136,217,.30); outline-offset:3px; }
+/* Celular: os dois botões vão para uma linha própria embaixo do título (o botão do tema fica só na primeira linha). */
+@media (max-width:640px) {
+ [data-sipa-aluno] .lessons-header { flex-wrap:wrap; row-gap:12px; padding-bottom:14px; }
+ [data-sipa-aluno] .lessons-header-left { flex:1 1 100%; }
+ [data-sipa-aluno] .lessons-header-actions { flex:1 1 100%; gap:8px; margin-right:-54px; }
+ html body[data-sipa-aluno] .lessons-header-actions>a { flex:1 1 0; min-width:0; width:auto!important; height:auto!important; min-height:42px!important; padding:0 10px!important; font-size:13px!important; white-space:nowrap; }
+}
+@media (max-width:360px) { .lessons-hire-extra { display:none; } }
+.lesson-hire-dialog { width:min(480px,calc(100vw - 32px)); }
+.lesson-hire-dialog h2:focus { outline:none; }
+.lesson-hire-steps { display:grid; gap:10px; margin:14px 0 0; padding:0; list-style:none; }
+.lesson-hire-steps li { display:flex; align-items:flex-start; gap:10px; font-size:14px; line-height:1.5; }
+.lesson-hire-step-number { flex:none; display:grid; place-items:center; width:24px; height:24px; border:2px solid #1769aa; border-radius:50%; color:#12578f; font-size:12px; font-weight:700; line-height:1; }
+.lesson-hire-dialog .lesson-hire-whatsapp { display:inline-flex; align-items:center; border:1px solid #1769aa; border-radius:8px; padding:10px 14px; background:#1769aa; color:#fff; font-weight:600; text-decoration:none; }
+.lesson-hire-dialog .lesson-hire-whatsapp:hover { background:#12578f; }
+.lesson-hire-dialog .lesson-hire-whatsapp:focus-visible { outline:3px solid #2388d9; outline-offset:2px; }
+.lesson-hire-note { display:block; margin-top:10px; font-size:12px; text-align:right; color:var(--sipa-texto-neutro); }
+@media (max-width:380px) { .lesson-hire-dialog footer>* { flex:1; justify-content:center; } .lesson-hire-note { text-align:left; } }
+/* Filtros e paginação das listas de aulas. */
+.student-lesson-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end;margin:16px 0;padding:16px;border:1px solid var(--profile-border,#c7dbea);border-radius:14px;background:var(--profile-card,#f7fbff)}
+.student-lesson-filters label{display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600}.student-lesson-filters :is(input,select){width:100%;min-width:0;padding:10px 12px;border:1px solid #b7cee2;border-radius:10px;background:var(--profile-card,#fff);color:inherit;font:inherit;min-height:42px}.student-lesson-filter-error{grid-column:1/-1;color:#a12525;margin:0}.student-lesson-filter-error:empty{display:none}
+.student-lesson-pagination{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:16px;margin-top:18px;font-size:13px}.student-lesson-pagination button:disabled{opacity:.45;cursor:default}.student-lesson-filter-empty{padding:20px 0;text-align:center}
+#student-lesson-filters[hidden],.student-lesson-pagination[hidden],.student-local-lesson[hidden]{display:none!important}
+html[data-theme=dark] .student-lesson-filters{background:#172b40;border-color:#4d6a86}html[data-theme=dark] .student-lesson-filters :is(input,select){background:#20384f;border-color:#667c93;color:#f4f7fb}
+@media(max-width:900px){.student-lesson-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.student-lesson-filters>button{justify-self:start}}@media(max-width:480px){.student-lesson-filters{grid-template-columns:minmax(0,1fr)}}
+/* Ação de cancelamento das aulas. */
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions > .local-lesson-cancel{background:#b4232d!important;border-color:#b4232d!important;color:#fff!important}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions > .local-lesson-cancel:not(:disabled):hover{background:#941c25!important;border-color:#941c25!important}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions > .local-lesson-cancel:focus-visible{outline:3px solid #ef9ba1;outline-offset:3px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions > .local-lesson-cancel:disabled{opacity:.5;cursor:not-allowed}
+
+/* 09/11/2026: resumo de Minhas aulas (próxima aula, aulas agendadas e local) com ícone, cor e hierarquia. */
+.lessons-summary .summary-card{position:relative;min-height:84px;gap:14px;padding:16px 18px;border-left:4px solid var(--resumo-cor,#1769aa);overflow:hidden}
+.lessons-summary .summary-card:nth-child(1){--resumo-cor:#1769aa;--resumo-fundo:#e6f1fb;--resumo-icone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231769aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
+/* 10/11/2026: os três cartões no mesmo azul da Próxima aula (antes: verde em Aulas agendadas e roxo em Unidade). */
+.lessons-summary .summary-card:nth-child(2){--resumo-cor:#1769aa;--resumo-fundo:#e6f1fb;--resumo-icone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231769aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M7 2v6M17 2v6M3 11h18'/%3E%3C/svg%3E")}
+.lessons-summary .summary-card:nth-child(3){--resumo-cor:#1769aa;--resumo-fundo:#e6f1fb;--resumo-icone:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231769aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E")}
+.lessons-summary .summary-card::before{content:"";flex:none;width:44px;height:44px;border-radius:12px;background:var(--resumo-fundo) var(--resumo-icone) center/22px no-repeat}
+.lessons-summary .summary-card>div{gap:5px}
+.lessons-summary .summary-card>div>span{font-size:10.5px;font-weight:700;letter-spacing:.8px;color:var(--resumo-cor)}
+.lessons-summary .summary-card>div>strong{font-size:17px;font-weight:700;color:var(--text,#18324a)}
+html[data-theme=dark] .lessons-summary .summary-card{--resumo-fundo:#1b3046}
+html[data-theme=dark] .lessons-summary .summary-card>div>strong{color:#e3edf6}
+
+/* 09/11/2026: Contratar mais aulas — as duas formas de pedir como cartões, um embaixo do outro, e o Fechar discreto. */
+.lesson-hire-dialog .lesson-hire-escolha{margin:18px 0 8px;font-size:13px;font-weight:600;color:#365a78}
+.lesson-hire-opcoes{display:grid;gap:10px}
+.lesson-hire-dialog .lesson-hire-opcao{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;border:1px solid #cfe0ee;border-radius:12px;background:#f7fbff;color:#18324a;font:inherit;text-align:left;text-decoration:none;cursor:pointer;box-sizing:border-box;transition:border-color .15s,box-shadow .15s,background .15s}
+.lesson-hire-dialog .lesson-hire-opcao:hover{border-color:#1769aa;background:#eef6fd;box-shadow:0 4px 14px rgba(23,105,170,.12)}
+.lesson-hire-dialog .lesson-hire-opcao:focus-visible{outline:3px solid rgba(35,136,217,.35);outline-offset:2px}
+.lesson-hire-opcao-icone{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#1769aa;color:#fff}
+.lesson-hire-opcao-wpp .lesson-hire-opcao-icone{background:#1f9d55}
+.lesson-hire-opcao-icone svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.lesson-hire-opcao-texto{display:grid;gap:2px;flex:1;min-width:0}
+.lesson-hire-opcao-texto strong{font-size:14.5px;font-weight:700}
+.lesson-hire-opcao-texto small{font-size:12.5px;line-height:1.4;color:#5b7690}
+.lesson-hire-opcao-seta{flex:none;font-size:22px;line-height:1;color:#7d97ad}
+.lesson-hire-dialog .lesson-hire-opcao:disabled{cursor:default;opacity:1;box-shadow:none}
+.lesson-hire-dialog .lesson-hire-opcao.lesson-hire-opcao-ok{border-color:#1f9d55;background:#effaf3}
+.lesson-hire-opcao-ok .lesson-hire-opcao-icone{background:#1f9d55}
+.lesson-hire-opcao-ok .lesson-hire-opcao-seta{color:#1f9d55;font-size:18px}
+.lesson-hire-dialog p.lesson-hire-note{margin:10px 0 0;text-align:left;font-size:13px}
+.lesson-hire-dialog p.lesson-hire-note:empty{display:none}
+.lesson-hire-dialog p.lesson-hire-note.lesson-hire-erro{color:#a12525}
+.lesson-hire-dialog .lesson-hire-ir{color:#1769aa;font-weight:600}
+.lesson-hire-dialog footer{display:flex;justify-content:flex-end;margin-top:16px}
+.lesson-hire-dialog .lesson-hire-fechar{min-height:40px;padding:0 20px;border:1px solid #c9d9e6;border-radius:9px;background:transparent;color:#365a78;font:inherit;font-weight:600;cursor:pointer}
+.lesson-hire-dialog .lesson-hire-fechar:hover{background:#f1f6fb}
+/* 14/12/2026 (rodada da agIA, seção 7): o "Ver oportunidades" do "Quero adiantar" é link com o desenho do botão. */
+.lesson-hire-dialog a.lesson-hire-fechar{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+html[data-theme=dark] .lesson-hire-dialog .lesson-hire-opcao{background:#172b40;border-color:#36506a;color:#eef4fa}
+html[data-theme=dark] .lesson-hire-dialog .lesson-hire-opcao:hover{background:#1d3550;border-color:#82c4fa}
+html[data-theme=dark] .lesson-hire-dialog .lesson-hire-opcao.lesson-hire-opcao-ok{background:#163a2a;border-color:#3cc27a}
+html[data-theme=dark] .lesson-hire-opcao-texto small{color:#a9bfd3}
+html[data-theme=dark] .lesson-hire-dialog .lesson-hire-escolha{color:#c7d8e8}
+html[data-theme=dark] .lesson-hire-dialog .lesson-hire-fechar{color:#dbe7f2;border-color:#4d6a86}
+html[data-theme=dark] .lesson-hire-dialog .lesson-hire-ir{color:#82c4fa}
+
+/* 10/11/2026: Quero adiantar minhas aulas (botão no topo e a confirmação). */
+.lessons-adiantar-button { gap:8px; font:inherit; cursor:pointer; }
+.lessons-adiantar-button i { display:inline-grid; place-items:center; width:18px; height:18px; }
+.lessons-adiantar-button i svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.lessons-adiantar-button[aria-busy=true] { opacity:.7; cursor:progress; }
+.lesson-adiantar-dialog .lesson-adiantar-corpo { display:grid; justify-items:center; gap:10px; text-align:center; padding:6px 4px 2px; }
+.lesson-adiantar-dialog .lesson-adiantar-corpo p { margin:0; line-height:1.55; }
+.lesson-adiantar-selo { display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:#e3f5ea; color:#1f7a45; font-size:24px; font-weight:800; }
+.lesson-adiantar-dica { font-size:12.5px; color:#5b6f82; }
+.lesson-adiantar-erro .lesson-adiantar-corpo p { color:#b42318; }
+html[data-theme=dark] .lesson-adiantar-selo { background:#173826; color:#7fd6a2; }
+html[data-theme=dark] .lesson-adiantar-dica { color:#a9bccd; }
+
+/* 10/11/2026: o "Quero adiantar minhas aulas" depois de enviado (verde, com o visto). */
+.lessons-adiantar-button.lessons-adiantar-enviado { background:#e9f7ef; border-color:#9fd5b3; color:#1d6b3e; }
+.lessons-adiantar-button.lessons-adiantar-enviado:hover { background:#dcf2e5; border-color:#1f9d55; }
+.lessons-adiantar-button.lessons-adiantar-enviado i svg { stroke-width:2.6; }
+html[data-theme=dark] body .lessons-header-actions .lessons-adiantar-button.lessons-adiantar-enviado { background:#173826!important; border-color:#2f6b45!important; color:#7fd6a2!important; }
+
+/* 11/11/2026: tema escuro — os rótulos azuis dos cartões (2,5:1) e o "Visualizar documento" dos atestados (texto claro
+   sobre fundo claro) ficavam ilegíveis. */
+html[data-theme=dark] .lessons-summary .summary-card>div>span,html[data-theme=dark] .lessons-card-header>div>span{color:#8cc4ef}
+html[data-theme=dark] .medical-request-document button{background:#1b3046;color:#e3edf6;border-color:#3a5470}
+
+/* 16/11/2026 (pedido do usuário): filtro de categoria em Minhas aulas (Todas, Moto, Carro, Ônibus), com a contagem. */
+.student-lesson-categorias{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 16px}
+.student-lesson-categorias[hidden]{display:none}
+[data-sipa-aluno] .student-lesson-categorias button{display:inline-flex;align-items:center;gap:8px;min-height:36px;margin:0;padding:6px 8px 6px 14px;border:1px solid #cbddec;border-radius:999px;background:#fff;color:var(--sipa-texto-neutro);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+[data-sipa-aluno] .student-lesson-categorias button::before{content:"";width:8px;height:8px;border-radius:50%;background:#8aa4bd}
+[data-sipa-aluno] .student-lesson-categorias [data-categoria-filtro=A]::before{background:#d9630f}
+[data-sipa-aluno] .student-lesson-categorias [data-categoria-filtro=B]::before{background:#1769aa}
+[data-sipa-aluno] .student-lesson-categorias [data-categoria-filtro=D]::before{background:#1f9d55}
+[data-sipa-aluno] .student-lesson-categorias button:hover{border-color:#1769aa}
+[data-sipa-aluno] .student-lesson-categorias button[aria-pressed=true]{border-color:#1769aa;background:#e8f1fa;color:#12578f;box-shadow:0 0 0 1px #1769aa inset}
+.student-lesson-categoria-conta{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 7px;border-radius:999px;background:#eef3f8;color:#475569;font-size:11.5px;font-weight:700}
+[aria-pressed=true]>.student-lesson-categoria-conta{background:#1769aa;color:#fff}
+html[data-theme=dark] [data-sipa-aluno] .student-lesson-categorias button,html[data-theme=dark] .student-lesson-categorias button{background:#172b40;border-color:#4d6a86;color:#d6e5f3}
+html[data-theme=dark] .student-lesson-categorias button[aria-pressed=true]{background:#1d3a57!important;border-color:#5aa2e6!important;color:#cfe6fb!important;box-shadow:0 0 0 1px #5aa2e6 inset!important}
+html[data-theme=dark] .student-lesson-categoria-conta{background:#22384e;color:#b6c6d6}
+html[data-theme=dark] [aria-pressed=true]>.student-lesson-categoria-conta{background:#5aa2e6;color:#0d1b2a}
+/* 16/11/2026 (pedido do usuário): "Quero adiantar minhas aulas" pergunta os dias e os horários em que o aluno pode. */
+.lesson-adiantar-escolha{width:min(560px,calc(100vw - 32px))}
+.lesson-adiantar-form{display:grid;gap:14px;padding:4px 2px 2px}
+.lesson-adiantar-intro{margin:0;font-size:13.5px;line-height:1.55;color:var(--sipa-texto-neutro)}
+.lesson-adiantar-grupo{display:grid;gap:8px;margin:0;padding:12px 14px;border:1px solid #d6e2ee;border-radius:12px;background:#f7fafd}
+.lesson-adiantar-grupo legend{padding:0 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#12578f}
+.lesson-adiantar-chips{display:flex;flex-wrap:wrap;gap:6px}
+.lesson-adiantar-dias .lesson-adiantar-chip{flex:1 1 0;min-width:52px}
+.lesson-adiantar-escolha .lesson-adiantar-chip{min-height:36px;margin:0;padding:6px 12px;border:1px solid #cbddec;border-radius:9px;background:#fff;color:var(--sipa-texto-neutro);font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.lesson-adiantar-escolha .lesson-adiantar-chip:hover{border-color:#1769aa}
+.lesson-adiantar-escolha .lesson-adiantar-chip[aria-pressed=true]{background:#1769aa;border-color:#1769aa;color:#fff}
+.lesson-adiantar-periodo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;font-size:12.5px;font-weight:700;color:#475569}
+.lesson-adiantar-escolha .lesson-adiantar-todos{min-height:0;margin:0;padding:2px 8px;border:0;background:none;color:#1769aa;font:inherit;font-size:12px;font-weight:700;text-decoration:underline;cursor:pointer}
+.lesson-adiantar-escolha .lesson-adiantar-dica{margin:-4px 0 0;font-size:12px;color:#5b6f82}
+.lesson-adiantar-aviso{margin:0;font-size:12.5px;font-weight:600;color:#12578f}
+.lesson-adiantar-escolha footer,.lesson-adiantar-dialog footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.lesson-adiantar-escolha .lesson-adiantar-enviar{min-height:40px;margin:0;padding:8px 18px;border:1px solid #1769aa;border-radius:9px;background:#1769aa;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.lesson-adiantar-escolha .lesson-adiantar-enviar:disabled{opacity:.5;cursor:not-allowed}
+html[data-theme=dark] .lesson-adiantar-grupo{background:#152b40;border-color:#30465b}
+html[data-theme=dark] .lesson-adiantar-grupo legend,html[data-theme=dark] .lesson-adiantar-aviso{color:#82c4fa}
+html[data-theme=dark] .lesson-adiantar-escolha .lesson-adiantar-chip{background:#13263a;border-color:#2b4157;color:#d6e5f3}
+html[data-theme=dark] .lesson-adiantar-escolha .lesson-adiantar-chip[aria-pressed=true]{background:#1769aa;border-color:#5aa2e6;color:#fff}
+html[data-theme=dark] .lesson-adiantar-periodo{color:#a9bccd}
+html[data-theme=dark] .lesson-adiantar-escolha .lesson-adiantar-todos{color:#82c4fa}
+/* 16/11/2026 (pedido do usuário): a aba "Avisos e ofertas" de Minhas aulas no padrão dos cartões da página. */
+.student-avisos-card{margin-top:4px;padding:22px 24px;border:1px solid #d6e2ee;border-radius:16px;background:var(--profile-card,#fff);box-shadow:0 4px 18px rgba(18,63,104,.05)}
+.student-avisos-card[hidden]{display:none}
+.student-avisos-card>h2{margin:0;font-size:18px;font-weight:700;color:var(--sipa-texto-neutro)}
+.student-avisos-ajuda{margin:4px 0 16px;font-size:13px;line-height:1.5;color:#5b6f82}
+#student-avisos .mensagens-abas{margin-bottom:14px}
+#student-avisos .mensagens-lista{gap:10px}
+#student-avisos .mensagem-item{gap:6px;padding:14px 16px;border-radius:12px;border-color:#dbe5ef;cursor:pointer;transition:border-color .15s,background .15s}
+#student-avisos .mensagem-item:hover{border-color:#8fb8e3}
+#student-avisos .mensagem-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+#student-avisos .mensagem-topo strong{font-size:14px;font-weight:700}
+#student-avisos .mensagem-situacao{margin-left:auto;padding:2px 9px;border-radius:999px;background:#eef3f8;color:#475569;font-size:11.5px;font-weight:600}
+#student-avisos .mensagem-item[data-nao-lida=true] .mensagem-situacao{background:#e2eefa;color:#12578f}
+#student-avisos .mensagem-item>span,#student-avisos .mensagem-item>p,#student-avisos .mensagem-item small{font-size:13px;line-height:1.5;color:#4b5b6b}
+#student-avisos .mensagens-paginacao{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:16px;font-size:13px}
+#student-avisos .mensagens-paginacao button{min-height:34px;padding:6px 14px;border:1px solid #cbddec;border-radius:8px;background:#fff;color:#12578f;font:inherit;font-weight:600;cursor:pointer}
+#student-avisos .mensagens-paginacao button:disabled{opacity:.45;cursor:default}
+#student-avisos .mensagens-vazio{margin:0;padding:22px;border:1px dashed #cbddec;border-radius:12px;text-align:center;font-size:13px;color:#5b6f82}
+html[data-theme=dark] .student-avisos-card{background:#13263a;border-color:#2b4157;box-shadow:none}
+html[data-theme=dark] .student-avisos-ajuda,html[data-theme=dark] #student-avisos .mensagem-item>span,html[data-theme=dark] #student-avisos .mensagem-item>p{color:#a9bccd}
+html[data-theme=dark] #student-avisos .mensagem-item{border-color:#2b4157}
+html[data-theme=dark] #student-avisos .mensagem-situacao{background:#1b2c3c;color:#b6c6d6}
+html[data-theme=dark] #student-avisos .mensagens-paginacao button{background:#13263a;border-color:#2b4157;color:#82c4fa}
+#student-avisos .mensagem-item{grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:4px}
+#student-avisos .mensagem-item>.mensagem-topo,#student-avisos .mensagem-item>:nth-child(n+4){grid-column:1/-1}
+#student-avisos .mensagem-item>:nth-child(2),#student-avisos .mensagem-item>:nth-child(3){font-size:12px;color:#6b7b8b}
+#student-avisos .mensagem-item>:nth-child(3)::before{content:"·";margin-right:10px}
+#student-avisos .mensagem-item>:nth-child(n+4){color:var(--sipa-texto-neutro)}
+/* 17/11/2026 (pedido do usuário): a aula cancelada em cartão baixo: dados da aula numa linha corrida, sem o bloco do local,
+   e uma faixa com quem cancelou ("Cancelamento feito pela Recepção") e o motivo. */
+[data-sipa-aluno] .lessons-main .student-local-lesson.local-lesson-cancelada{gap:6px;padding:10px 14px;margin-top:8px}
+[data-sipa-aluno] .lessons-main .local-lesson-cancelada .local-lesson-heading h3{font-size:14px;line-height:1.35}
+[data-sipa-aluno] .lessons-main .local-lesson-cancelada .local-lesson-status{padding:2px 9px;font-size:11px}
+[data-sipa-aluno] .lessons-main .local-lesson-cancelada .local-lesson-fields{display:flex;flex-wrap:wrap;gap:2px 16px;padding:0;border-radius:0;background:none}
+[data-sipa-aluno] .local-lesson-cancelada .local-lesson-fields>div{display:flex;align-items:baseline;gap:4px;min-width:0}
+[data-sipa-aluno] .local-lesson-cancelada .local-lesson-fields dt{font-size:11px;letter-spacing:.02em;color:#6b7785}
+[data-sipa-aluno] .local-lesson-cancelada .local-lesson-fields dt::after{content:':'}
+[data-sipa-aluno] .local-lesson-cancelada .local-lesson-fields dd{margin:0;font-size:13px}
+[data-sipa-aluno] .lessons-main .local-lesson-cancelada .local-lesson-cancel-info{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0;padding:6px 10px;border-left:3px solid #c4505a;border-radius:6px;background:#fbf2f3;font-size:13px;line-height:1.45;color:#4a2b2f}
+[data-sipa-aluno] .local-lesson-cancel-info strong{font-weight:700;color:#9b2c36}
+[data-sipa-aluno] .local-lesson-cancel-info span{min-width:0;overflow-wrap:anywhere}
+[data-sipa-aluno] .local-lesson-cancelada .confirmed-lesson-actions{padding-top:0;border-top:0}
+[data-sipa-aluno] .local-lesson-cancelada .local-lesson-history summary{min-height:28px;font-size:12px}
+@media(pointer:coarse){[data-sipa-aluno] .local-lesson-cancelada .local-lesson-history summary{min-height:36px}}
+/* 17/11/2026 (pedido do usuário): a confirmada cujo horário já começou ("Em andamento" ou "Aguardando registro de
+   presença") ganha um selo neutro, diferente do azul da confirmada. */
+[data-sipa-aluno] [data-horario-passou] .local-lesson-status{background:#eef1f5;color:#44546a}
+/* 17/11/2026 (pedido do usuário): em "Aulas realizadas e faltas", presente em verde e falta em vermelho. */
+[data-sipa-aluno] [data-status='5'] .local-lesson-status{background:#e3f4e9;color:#1f7a45;border:1px solid #b8e0c6}
+[data-sipa-aluno] [data-status='6'] .local-lesson-status{background:#fdecea;color:#b42318;border:1px solid #f3c1bb}
+[data-sipa-aluno] .lessons-main .student-local-lesson[data-status='5']{border-left:4px solid #1f8a4c}
+[data-sipa-aluno] .lessons-main .student-local-lesson[data-status='6']{border-left:4px solid #b42318}
+[data-sipa-aluno] .lessons-main .local-lesson-falta-info{margin:0;padding:6px 10px;border-radius:6px;background:#fdf1f0;color:#7a1d16;font-size:13px;line-height:1.45}
+[data-sipa-aluno] .local-lesson-falta-info strong{color:#b42318}
+/* 17/11/2026 (pedido do usuário, 2ª vez): TODOS os cartões de Minhas aulas baixos, como o da cancelada: dados numa linha
+   corrida, o local numa linha só e "Detalhes e histórico" com o "Cancelar aula" na mesma linha, sem borda no rodapé. */
+[data-sipa-aluno] .lessons-main .student-local-lesson.confirmed-lesson{gap:6px;padding:10px 14px;margin-top:8px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson .local-lesson-heading h3{font-size:14px;line-height:1.35}
+[data-sipa-aluno] .lessons-main .confirmed-lesson .local-lesson-status{padding:2px 9px;font-size:11px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson .local-lesson-fields{display:flex;flex-wrap:wrap;gap:2px 16px;padding:0;border-radius:0;background:none}
+[data-sipa-aluno] .confirmed-lesson .local-lesson-fields>div{display:flex;align-items:baseline;gap:4px;min-width:0}
+[data-sipa-aluno] .confirmed-lesson .local-lesson-fields dt{font-size:11px;letter-spacing:.02em;color:#6b7785}
+[data-sipa-aluno] .confirmed-lesson .local-lesson-fields dt::after{content:':'}
+[data-sipa-aluno] .confirmed-lesson .local-lesson-fields dd{margin:0;font-size:13px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson .confirmed-lesson-location,[data-sipa-aluno] .lessons-main .confirmed-lesson .confirmed-lesson-location p{font-size:12px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson .confirmed-lesson-actions{align-items:center;padding-top:0;border-top:0}
+[data-sipa-aluno] .lessons-main .confirmed-lesson .local-lesson-history summary{min-height:28px;font-size:12px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson .confirmed-lesson-actions>.local-lesson-cancel{min-height:30px;padding:0 14px;font-size:12.5px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson .local-lesson-falta-info{padding:4px 10px;font-size:12.5px}
+@media(pointer:coarse){[data-sipa-aluno] .lessons-main .confirmed-lesson .local-lesson-history summary{min-height:36px}[data-sipa-aluno] .lessons-main .confirmed-lesson .confirmed-lesson-actions>.local-lesson-cancel{min-height:36px}}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .confirmed-lesson .local-lesson-fields{background:none!important}
+/* 17/11/2026 (pedido do usuário): o cartão do atestado (Atestados médicos) mais baixo, no padrão dos outros cartões. */
+[data-sipa-aluno] .lessons-main .student-local-lesson.medical-request-card{gap:6px;padding:10px 14px}
+[data-sipa-aluno] .medical-request-card .local-lesson-heading h3{font-size:14px;line-height:1.35}
+[data-sipa-aluno] .medical-request-card .local-lesson-heading>*:not(h3){font-size:11.5px}
+[data-sipa-aluno] .lessons-main .medical-request-card>.local-lesson-fields{display:flex;flex-wrap:wrap;gap:2px 16px;padding:0;border-radius:0;background:none}
+[data-sipa-aluno] .medical-request-card .local-lesson-fields>div{display:flex;align-items:baseline;gap:4px;min-width:0}
+[data-sipa-aluno] .medical-request-card .local-lesson-fields dt{font-size:11px;letter-spacing:.02em;color:#6b7785}
+[data-sipa-aluno] .medical-request-card .local-lesson-fields dt::after{content:':'}
+[data-sipa-aluno] .medical-request-card .local-lesson-fields dd{margin:0;font-size:13px}
+[data-sipa-aluno] .medical-request-card .medical-request-document{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;font-size:12px}
+[data-sipa-aluno] .medical-request-card .medical-request-document button{min-height:28px;padding:0 12px;font-size:12px}
+[data-sipa-aluno] .medical-request-card .medical-request-observations,[data-sipa-aluno] .medical-request-card .medical-request-credit{margin:0;font-size:12.5px;line-height:1.45}
+[data-sipa-aluno] .medical-request-card .medical-request-progress{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 0;padding:6px 0 0;border-top:1px solid #e6eef6}
+[data-sipa-aluno] .medical-request-card .medical-request-progress li{display:flex;align-items:baseline;gap:5px;flex:0 1 auto;min-width:0;margin:0;padding:0 0 0 8px;font-size:11.5px;line-height:1.4}
+[data-sipa-aluno] .medical-request-card .medical-request-progress li strong{font-size:11.5px}
+[data-sipa-aluno] .medical-request-card .medical-request-progress li span{font-size:11px;color:#6b7785}
+[data-sipa-aluno] .medical-request-card .medical-request-progress li span::before{content:'· '}
+@media(pointer:coarse){[data-sipa-aluno] .medical-request-card .medical-request-document button{min-height:36px}}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .medical-request-card>.local-lesson-fields{background:none!important}
+html[data-sipa-theme=aluno][data-theme=dark] .medical-request-card .medical-request-progress{border-top-color:#2b4560}
+/* 17/11/2026 (pedido do usuário): a faixa da aula com atestado pelo resultado (verde aprovado, azul em análise, vermelho
+   só recusado) e o selo no mesmo tom; o vermelho de cancelamento parecia erro no atestado. */
+[data-sipa-aluno] .lessons-main .local-lesson-cancelada .local-lesson-atestado-info.aprovado{border-left-color:#1f8a4c;background:#ecf8f0;color:#1d4d33}
+[data-sipa-aluno] .local-lesson-atestado-info.aprovado strong{color:#1f7a45}
+[data-sipa-aluno] .lessons-main .local-lesson-cancelada .local-lesson-atestado-info.analise{border-left-color:#1769aa;background:#eef5fc;color:#1d3a55}
+[data-sipa-aluno] .local-lesson-atestado-info.analise strong{color:#12578f}
+[data-sipa-aluno] [data-atestado='aprovado'] .local-lesson-status{background:#e3f4e9;color:#1f7a45;border:1px solid #b8e0c6}
+[data-sipa-aluno] [data-atestado='analise'] .local-lesson-status{background:#eaf3fb;color:#12578f;border:1px solid #c9dbeb}
+[data-sipa-aluno] [data-atestado='recusado'] .local-lesson-status{background:#fdecea;color:#b42318;border:1px solid #f3c1bb}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .local-lesson-cancelada .local-lesson-atestado-info.aprovado{background:#173a27!important;border-left-color:#5bc489!important;color:#d3f0de!important}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .local-lesson-cancelada .local-lesson-atestado-info.analise{background:#1b3248!important;border-left-color:#6fb6f2!important;color:#d6e8f8!important}
+html[data-sipa-theme=aluno][data-theme=dark] [data-atestado] .local-lesson-status{background:#223f59!important;color:#cfe6fa!important}
+/* 17/11/2026 (pedido do usuário): o cartão único do atestado (aula, resultado, acompanhamento e documento). */
+[data-sipa-aluno] .lessons-main .medical-request-unico .local-lesson-atestado-info{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0;padding:7px 10px;border-left:3px solid #1769aa;border-radius:6px;font-size:13px;line-height:1.45}
+[data-sipa-aluno] .lessons-main .medical-request-unico .local-lesson-atestado-info.aprovado{border-left-color:#1f8a4c;background:#ecf8f0;color:#1d4d33}
+[data-sipa-aluno] .lessons-main .medical-request-unico .local-lesson-atestado-info.aprovado strong{color:#1f7a45}
+[data-sipa-aluno] .lessons-main .medical-request-unico .local-lesson-atestado-info.analise{border-left-color:#1769aa;background:#eef5fc;color:#1d3a55}
+[data-sipa-aluno] .lessons-main .medical-request-unico .local-lesson-atestado-info.analise strong{color:#12578f}
+[data-sipa-aluno] .lessons-main .medical-request-unico .local-lesson-atestado-info.recusado{border-left-color:#b42318;background:#fbf2f3;color:#4a2b2f}
+[data-sipa-aluno] .lessons-main .medical-request-unico .local-lesson-atestado-info.recusado strong{color:#9b2c36}
+[data-sipa-aluno] .medical-request-unico .medical-request-document{padding-top:6px;border-top:1px solid #e6eef6;color:#5a6c7e}
+[data-sipa-aluno] .medical-request-unico .medical-request-enviado{white-space:nowrap}
+[data-sipa-aluno] .medical-request-unico .medical-request-document>span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-sipa-aluno] .medical-request-unico .medical-request-observations{color:#5a6c7e}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .medical-request-unico .local-lesson-atestado-info.aprovado{background:#173a27!important;color:#d3f0de!important}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .medical-request-unico .local-lesson-atestado-info.analise{background:#1b3248!important;color:#d6e8f8!important}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .medical-request-unico .local-lesson-atestado-info.recusado{background:#3a2b31!important;color:#ecd9dc!important}
+html[data-sipa-theme=aluno][data-theme=dark] .medical-request-unico .medical-request-document{border-top-color:#2b4560}
+/* 17/11/2026 (pedido do usuário): mais respiro entre as partes do cartão único do atestado. */
+[data-sipa-aluno] .lessons-main .student-local-lesson.medical-request-card.medical-request-unico{gap:12px;padding:16px 20px}
+[data-sipa-aluno] .lessons-main .medical-request-unico>.local-lesson-fields{gap:6px 24px}
+[data-sipa-aluno] .lessons-main .medical-request-unico .local-lesson-atestado-info{padding:10px 14px}
+[data-sipa-aluno] .medical-request-unico .medical-request-progress{gap:6px 18px;padding:10px 0 0}
+[data-sipa-aluno] .medical-request-unico .medical-request-document{padding-top:10px}
+[data-sipa-aluno] .medical-request-unico .medical-request-observations{margin-top:-4px}
+/* 17/11/2026: Interesses e Atestados médicos no mesmo cartão das outras abas (antes ficavam soltos no fundo). */
+.lessons-main :is(.student-interests,.student-medical-requests){padding:20px 22px;border:1px solid #d5e2ed;border-radius:12px;background:#f7fafd;box-shadow:0 5px 18px rgba(18,59,99,.05)}
+.lessons-main :is(.student-interests,.student-medical-requests)[hidden]{display:none}
+.lessons-main :is(.student-interests,.student-medical-requests)>h2{margin-top:0}
+html[data-theme=dark] .lessons-main :is(.student-interests,.student-medical-requests){background:#13263a;border-color:#2b4157;box-shadow:none}
+
+/* 18/11/2026: número de novidades nas abas (avisos não lidos e resultado de atestado), como o do menu. */
+.local-lesson-tabs .aba-novidade{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:20px;height:20px;padding:0 6px;margin-left:7px;border-radius:10px;background:#137c43;color:#fff;font-size:12px;font-weight:700;line-height:1;vertical-align:middle}
+.local-lesson-tabs .aba-novidade[hidden]{display:none}
+/* 18/11/2026: outras aulas abonadas pelo atestado de mais dias. */
+.medical-request-abonadas{margin:10px 0 4px;padding:10px 14px;border:1px solid #cfe9da;border-radius:10px;background:#f3fbf6}
+.medical-request-abonadas strong{display:block;margin-bottom:6px;color:#137c43;font-size:14px}
+.medical-request-abonadas ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px}
+[data-theme="dark"] .medical-request-abonadas{background:rgba(19,124,67,.14);border-color:rgba(19,124,67,.45)}
+[data-theme="dark"] .medical-request-abonadas strong{color:#6fd39b}
+/* 18/11/2026 (pedido do usuário): "Reagendar aula" ao lado do "Cancelar aula" e a janela do reagendamento. */
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar{margin:0 0 0 auto;min-height:30px;padding:0 14px;border:1px solid #1769aa;border-radius:8px;background:#fff;color:#1769aa;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;flex-shrink:0}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar+.local-lesson-cancel{margin-left:0}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar:not(:disabled):hover{background:#e8f1fa}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar:focus-visible{outline:3px solid #8cc4ee;outline-offset:2px}
+[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:767px){html body [data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar,html body[data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar{flex:1 1 100%;width:100%;min-height:36px;margin:0}}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar{background:transparent;border-color:#7cc0ff;color:#7cc0ff}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .confirmed-lesson-actions>.local-lesson-reagendar:not(:disabled):hover{background:#13304a}
+.lesson-reschedule-dialog .lesson-reschedule-atual{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:10px 12px;border:1px solid #d8e5f0;border-radius:10px;background:#f7fafd}
+.lesson-reschedule-dialog .lesson-reschedule-atual span{font-size:12px;color:var(--sipa-texto-neutro)}
+.lesson-reschedule-dialog .lesson-reschedule-atual strong{overflow-wrap:anywhere}
+.lesson-reschedule-dialog h3{margin:14px 0 6px;font-size:13px}
+.lesson-reschedule-dialog .lesson-reschedule-campo{display:grid;gap:6px;max-width:240px}
+.lesson-reschedule-dialog .lesson-reschedule-campo span{font-size:13px;font-weight:600}
+.lesson-reschedule-dialog .lesson-reschedule-campo input{min-height:42px;padding:8px 10px;border:1px solid #b8cfe3;border-radius:8px;background:#fff;color:var(--sipa-texto-neutro);font:inherit}
+.lesson-reschedule-dialog .lesson-reschedule-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
+.lesson-reschedule-dialog .lesson-reschedule-lista{display:grid;gap:6px}
+.lesson-reschedule-dialog button.lesson-reschedule-opcao{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:40px;padding:8px 12px;text-align:left}
+.lesson-reschedule-dialog button.lesson-reschedule-hora{align-items:center;padding:8px 6px;font-weight:700}
+.lesson-reschedule-dialog button.lesson-reschedule-opcao span{font-size:12px;color:var(--sipa-texto-neutro)}
+.lesson-reschedule-dialog button.lesson-reschedule-opcao[aria-pressed=true]{border:2px solid #1769aa;background:#e8f1fa}
+.lesson-reschedule-dialog .lesson-reschedule-resumo{display:grid;gap:2px;margin:12px 0 0}
+.lesson-reschedule-dialog .lesson-reschedule-resumo:empty{display:none}
+.lesson-reschedule-dialog .lesson-reschedule-resumo span{font-weight:600}
+.lesson-reschedule-dialog .lesson-reschedule-resumo small{color:var(--sipa-texto-neutro)}
+.lesson-reschedule-dialog .lesson-reschedule-vazio,.lesson-reschedule-dialog .lesson-reschedule-ajuda{color:var(--sipa-texto-neutro);font-size:13px}
+.lesson-reschedule-dialog .lesson-reschedule-fora{padding:10px 12px;border-left:3px solid #c4505a;border-radius:6px;background:#fbefef;color:#7d1f28}
+.lesson-reschedule-dialog .lesson-reschedule-erro{color:#b4232d;font-weight:600}
+.lesson-reschedule-dialog .lesson-reschedule-erro:empty{display:none}
+.lesson-reschedule-dialog [data-reschedule-confirm]{color:#fff;background:#1769aa;border-color:#1769aa}
+@media(max-width:480px){.lesson-reschedule-dialog .lesson-reschedule-campo{max-width:none}.lesson-reschedule-dialog footer button{flex:1 1 100%}}
+html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-atual{background:#0f1d2b;border-color:#2b4157}
+html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-campo input{background:#0f1d2b;border-color:#2b4157;color:inherit;color-scheme:dark}
+html[data-theme=dark] .lesson-reschedule-dialog button.lesson-reschedule-opcao[aria-pressed=true]{background:#13304a!important;border-color:#7cc0ff!important}
+html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-fora{background:#3a2b31;border-left-color:#e07a84;color:#ecd9dc}
+html[data-theme=dark] .lesson-reschedule-dialog .lesson-reschedule-erro{color:#f3b3b9}
+html[data-theme=dark] .lesson-reschedule-dialog [data-reschedule-confirm]{background:#1f78c1!important;border-color:#1f78c1!important;color:#fff!important}
+/* 25/11/2026: o botão "Enviar atestado" no aviso da falta (abono por atestado em até 72 horas). */
+[data-sipa-aluno] .lessons-main .local-lesson-falta-info .local-lesson-atestado{display:inline-flex;align-items:center;margin-left:8px;padding:3px 10px;border:1px solid #b42318;border-radius:6px;background:#fff;color:#b42318;font:600 12.5px/1.4 inherit;cursor:pointer}
+[data-sipa-aluno] .lessons-main .local-lesson-falta-info .local-lesson-atestado:hover{background:#b42318;color:#fff}
+html[data-sipa-theme=aluno][data-theme=dark] .lessons-main .local-lesson-falta-info .local-lesson-atestado{background:transparent!important;border-color:#ff9d93!important;color:#ff9d93!important}
+
+/* 14/12/2026 (rodada da agIA, seção 8): Minhas aulas da prévia previa-minhas-aulas aprovada pelo João. Cartão da próxima aula
+   (com os próximos compromissos e a faixa da agIA), filtro por tipo com a legenda, lista recolhida na entrada, meses no
+   histórico e "Ver aulas anteriores". O selo do tipo vem do shared/js/tiposAula.js. */
+
+/* Aviso de carregamento e erro (o #student-service-status de hoje, com estilo). */
+[data-sipa-aluno] .lessons-main .aulas-aviso{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 18px;padding:12px 16px;border:1px solid #c5d9eb;border-radius:10px;background:#edf5fc}
+[data-sipa-aluno] .lessons-main .aulas-aviso p{flex:1 1 240px;margin:0;font-size:14px;line-height:1.5}
+[data-sipa-aluno] .lessons-main .aulas-aviso[data-tom=erro]{border-color:#f3c1bb;background:#fdf1f0}
+[data-sipa-aluno] .lessons-main .aulas-aviso button{min-height:36px;margin:0;padding:0 14px;border:1px solid #1769aa;border-radius:8px;background:#fff;color:#1769aa;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+
+/* Selo do tipo (o de tiposAula.js) ao lado da situação, no topo do cartão. */
+.aula-selos{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+[data-sipa-aluno] .lessons-main .aula-tipo-nota{margin:0;font-size:12.5px;line-height:1.5}
+
+/* Próxima aula em destaque, com as ações, os próximos compromissos e a faixa da agIA. */
+[data-sipa-aluno] .lessons-main .proxima-aula{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);margin:0 0 22px;border:1px solid #cfe0ee;border-radius:14px;background:#fff;box-shadow:0 6px 20px rgba(18,59,99,.07);overflow:hidden}
+[data-sipa-aluno] .lessons-main .proxima-aula.proxima-aula-unica{grid-template-columns:minmax(0,1fr)}
+.proxima-aula-principal{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px 22px 18px;box-shadow:inset 4px 0 0 #1769aa}
+.proxima-aula-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.proxima-aula-rotulo{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#1769aa}
+.proxima-aula-relativo{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;background:#e6f1fb;color:#12578f;font-size:12px;font-weight:700}
+[data-sipa-aluno] main h2.proxima-aula-quando{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;margin:0;font-size:24px;font-weight:800;line-height:1.25;letter-spacing:-.3px}
+.proxima-aula-hora{font-size:18px;font-weight:600;letter-spacing:0;color:#12578f}
+.proxima-aula-selos{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+[data-sipa-aluno] .lessons-main .proxima-aula-principal>p{margin:0;font-size:13.5px;line-height:1.5}
+[data-sipa-aluno] .lessons-main .proxima-aula .proxima-aula-campos{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-sipa-aluno] .lessons-main .proxima-aula .unit-location{margin:0;padding:0}
+[data-sipa-aluno] .lessons-main .proxima-aula .lesson-attendance{margin:0}
+[data-sipa-aluno] .lessons-main .proxima-aula .confirmed-lesson-actions{align-items:center;flex-wrap:wrap}
+[data-sipa-aluno] .lessons-main .proxima-aula .confirmed-lesson-actions>:is(.local-lesson-reagendar,.local-lesson-cancel){min-height:40px;padding:0 18px;font-size:14px}
+[data-sipa-aluno] .lessons-main .proxima-aula .new-lesson-button{width:auto;height:auto;min-height:44px;padding:0 18px;font-size:14px}
+.proxima-aula-vazia{align-items:flex-start}
+.proxima-aula-seguintes{display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px 18px 16px;border-left:1px solid #e1eaf2;background:#f5f9fd}
+.seguintes-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 10px}
+[data-sipa-aluno] main .seguintes-topo h3{margin:0;font-size:12px;font-weight:800;letter-spacing:.07em;line-height:1.4;text-transform:uppercase;color:#12578f}
+[data-sipa-aluno] .lessons-main .seguintes-total{margin:-6px 0 0;font-size:12.5px;font-weight:600;line-height:1.4;color:#47637b}
+.seguintes-lista{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+[data-sipa-aluno] .lessons-main .seguinte-item{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:10px;width:100%;min-height:0;margin:0;padding:8px 10px;border:1px solid #d9e5ef;border-radius:10px;background:#fff;color:var(--sipa-texto-neutro);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+[data-sipa-aluno] .lessons-main .seguinte-item:hover{border-color:#1769aa;box-shadow:0 3px 10px rgba(23,105,170,.10)}
+[data-sipa-aluno] .lessons-main .seguinte-item:focus-visible{outline:3px solid #2388d9;outline-offset:2px}
+.seguinte-data{display:grid;place-content:center;justify-items:center;width:48px;height:48px;border-radius:10px;background:#e6f1fb;color:#12578f;line-height:1.15}
+.seguinte-data b{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.seguinte-data span{font-size:14px;font-weight:800}
+.seguinte-info{display:flex;flex-direction:column;gap:4px;min-width:0}
+.seguinte-hora{font-size:13.5px;font-weight:700}
+.seguinte-linha{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.seguinte-situacao{font-size:12px;color:#47637b}
+.seguinte-situacao[data-aguardando]{color:#8a5a00;font-weight:600}
+[data-sipa-aluno] .lessons-main .seguintes-vazio{margin:0;font-size:13px}
+[data-sipa-aluno] .lessons-main .seguintes-todas{flex:none;min-height:0;margin:0;padding:4px 2px;border:0;background:none;color:#1769aa;font:inherit;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.proxima-aula-agia{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 22px;border-top:1px solid #d3e4f2;background:linear-gradient(90deg,#e8f3fc,#f5fafe)}
+.agia-marca{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#123f68;color:#fff}
+.agia-marca svg{display:block;width:21px;height:21px}
+[data-sipa-aluno] .lessons-main .proxima-aula-agia p{flex:1 1 280px;min-width:0;margin:0;font-size:13.5px;line-height:1.5}
+.agia-destaque{font-weight:700}
+[data-sipa-aluno] .lessons-main .proxima-aula-agia a{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #1769aa;border-radius:8px;background:#fff;color:#1769aa;font-size:13.5px;font-weight:700;white-space:nowrap}
+[data-sipa-aluno] .lessons-main .proxima-aula-agia a:hover{background:#e8f1fa}
+
+/* Esqueleto do carregamento. */
+.aulas-esqueleto{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,#e3edf6 25%,#f2f7fb 50%,#e3edf6 75%);background-size:200% 100%;animation:aulas-brilho 1.3s linear infinite}
+.aulas-esqueleto-alto{height:26px}
+@keyframes aulas-brilho{from{background-position:200% 0}to{background-position:-200% 0}}
+[data-sipa-aluno] .local-lesson-tabs button:disabled{opacity:.6}
+
+/* Lista das próximas aulas recolhida na entrada (a próxima aula e os compromissos já estão no topo). */
+[data-sipa-aluno] .lessons-main .aulas-recolhida{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin-top:2px}
+[data-sipa-aluno] .lessons-main :is(.aulas-recolhida,.aulas-recolher) button{min-height:40px;margin:0;padding:0 18px;border:1px solid #1769aa;border-radius:8px;background:#fff;color:#1769aa;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+[data-sipa-aluno] .lessons-main .aulas-recolhida button{background:#1769aa;color:#fff}
+[data-sipa-aluno] .lessons-main .aulas-recolhida button:hover{background:#12578f}
+[data-sipa-aluno] .lessons-main .aulas-recolher{display:flex;justify-content:center;margin-top:12px}
+[data-sipa-aluno] .lessons-main .aulas-recolher button:hover{background:#e8f1fa}
+[data-sipa-aluno] .lessons-main :is(.lessons-card,#local-lesson-tabs){scroll-margin-top:72px}
+
+/* Filtros: tipo de aula (novo, com o selo do tipo) e categoria (o de hoje), cada um com contagem. */
+.aulas-filtros{display:grid;gap:10px;margin:-4px 0 16px}
+.aulas-filtro{display:flex;align-items:flex-start;gap:8px 12px;min-width:0}
+.aulas-filtro-rotulo{flex:0 0 84px;padding-top:9px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#47637b}
+[data-sipa-aluno] .aulas-filtro>.student-lesson-categorias{flex:1 1 auto;min-width:0;margin:0}
+[data-sipa-aluno] .student-lesson-categorias [data-tipo-filtro]::before{content:none}
+[data-sipa-aluno] .student-lesson-categorias [data-tipo-filtro]:not([data-tipo-filtro=todos]){padding-left:8px}
+.aulas-tipos-ajuda{margin-left:96px;font-size:13px}
+.aulas-tipos-ajuda>summary{display:inline-flex;align-items:center;color:#1769aa;font-weight:600;cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:3px}
+.aulas-tipos-ajuda>summary::-webkit-details-marker{display:none}
+.aulas-tipos-ajuda dl{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px 14px;margin:8px 0 0;padding:12px 14px;border:1px solid #d9e5ef;border-radius:10px;background:#fff}
+.aulas-tipos-ajuda dt{display:flex;min-width:0}
+.aulas-tipos-ajuda dd{margin:0;font-size:13px;line-height:1.45}
+
+/* Histórico por mês e aulas além dos 90 dias. */
+.aulas-mes{display:flex;align-items:center;gap:10px;margin:18px 0 0;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#47637b}
+.aulas-mes::after{content:"";flex:1;height:1px;background:#d9e5ef}
+.lessons-list>.aulas-mes:first-child{margin-top:12px}
+[data-sipa-aluno] .lessons-main .aulas-anteriores{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;margin-top:16px;padding-top:14px;border-top:1px dashed #cbddec;font-size:13px;text-align:center}
+.aulas-anteriores>span{color:#47637b}
+[data-sipa-aluno] .lessons-main .aulas-anteriores button{min-height:36px;margin:0;padding:0 16px;border:1px solid #1769aa;border-radius:8px;background:#fff;color:#1769aa;font:inherit;font-weight:700;cursor:pointer}
+[data-sipa-aluno] .lessons-main .aulas-filtro-vazio{display:grid;justify-items:center;gap:10px;padding:22px 0;text-align:center}
+[data-sipa-aluno] .lessons-main .aulas-filtro-vazio p{margin:0;padding:0}
+[data-sipa-aluno] .lessons-main .aulas-filtro-vazio button{min-height:36px;margin:0;padding:0 16px;border:1px solid #cbddec;border-radius:8px;background:#fff;color:#12578f;font:inherit;font-weight:600;cursor:pointer}
+[data-sipa-aluno] .lessons-main .aula-destacada{outline:3px solid #1769aa;outline-offset:3px}
+[data-sipa-aluno] .lessons-main [data-aula-local],[data-sipa-aluno] .lessons-main [data-medical-request-card]{scroll-margin:80px}
+
+/* Responsivo (375 / 768 / 1280). */
+@media(max-width:899px){
+ [data-sipa-aluno] .lessons-main .proxima-aula{grid-template-columns:minmax(0,1fr)}
+ .proxima-aula-seguintes{border-left:0;border-top:1px solid #e1eaf2}
+}
+/* Celular: o cartão da próxima aula fica mais baixo (campos numa linha, Reagendar e Cancelar lado a lado)
+   e cada filtro vira uma linha que desliza, como as abas. */
+@media(max-width:767px){
+ .proxima-aula-principal{gap:10px;padding:14px 14px 12px}
+ .proxima-aula-seguintes{gap:8px;padding:12px 14px 14px}
+ .proxima-aula-agia{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:8px 12px;padding:12px 14px}
+ [data-sipa-aluno] .lessons-main .proxima-aula-agia p{font-size:13px}
+ [data-sipa-aluno] .lessons-main .proxima-aula-agia a{grid-column:2;justify-self:start}
+ [data-sipa-aluno] main h2.proxima-aula-quando{font-size:20px;gap:0 10px}
+ .proxima-aula-hora{font-size:15px}
+ [data-sipa-aluno] .lessons-main .proxima-aula .proxima-aula-campos{gap:6px 10px;padding:8px 10px}
+ [data-sipa-aluno] .lessons-main .proxima-aula .proxima-aula-campos dt{font-size:11px}
+ [data-sipa-aluno] .lessons-main .proxima-aula .proxima-aula-campos dd{font-size:13px}
+ html body[data-sipa-escala=aluno] .lessons-main .proxima-aula .confirmed-lesson-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html body[data-sipa-escala=aluno] .lessons-main .proxima-aula .confirmed-lesson-actions>.local-lesson-history{grid-column:1/-1;order:1}
+ html body[data-sipa-escala=aluno] .lessons-main .proxima-aula .confirmed-lesson-actions>:is(.local-lesson-reagendar,.local-lesson-cancel){width:100%;min-width:0;margin:0;padding:0 8px}
+ [data-sipa-aluno] .lessons-main .seguinte-item{grid-template-columns:42px minmax(0,1fr);gap:8px;padding:6px 8px}
+ .seguinte-data{width:42px;height:42px}
+ .seguinte-data span{font-size:13px}
+ .seguinte-info{gap:2px}
+ .aulas-filtros{gap:4px}
+ .aulas-filtro{align-items:center;gap:8px}
+ .aulas-filtro-rotulo{flex:0 0 72px;padding-top:0;font-size:11px}
+ [data-sipa-aluno] .aulas-filtro>.student-lesson-categorias{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:3px 2px}
+ [data-sipa-aluno] .aulas-filtro>.student-lesson-categorias::-webkit-scrollbar{display:none}
+ [data-sipa-aluno] .aulas-filtro>.student-lesson-categorias>button{flex:0 0 auto;white-space:nowrap;scroll-snap-align:start}
+ .aulas-tipos-ajuda{margin-left:0}
+}
+@media(max-width:500px){
+ [data-sipa-aluno] .medical-request-unico .medical-request-document>span:nth-child(2){flex-basis:100%;white-space:normal}
+ .aulas-tipos-ajuda dl{grid-template-columns:minmax(0,1fr);gap:4px}
+ .aulas-tipos-ajuda dd{margin-bottom:8px}
+}
+@media(max-width:359px){[data-sipa-aluno] .lessons-main .proxima-aula .proxima-aula-campos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1024px),(pointer:coarse){
+ [data-sipa-aluno] .lessons-main .proxima-aula .confirmed-lesson-actions>:is(.local-lesson-reagendar,.local-lesson-cancel),
+ [data-sipa-aluno] .lessons-main .proxima-aula-agia a,
+ [data-sipa-aluno] .lessons-main :is(.aulas-anteriores,.aulas-recolhida,.aulas-recolher) button{min-height:44px}
+}
+
+/* Tema escuro. */
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .proxima-aula{background:#1b2b40;box-shadow:none}
+html[data-theme=dark] .proxima-aula-principal{box-shadow:inset 4px 0 0 #82c4fa}
+html[data-theme=dark] .proxima-aula-rotulo{color:#8cc4ef}
+html[data-theme=dark] [data-sipa-aluno] main .seguintes-topo h3{color:#8cc4ef!important}
+html[data-theme=dark] .proxima-aula-hora{color:#a8d9ff}
+html[data-theme=dark] .proxima-aula-relativo{background:#223f59;color:#cfe6fa}
+html[data-theme=dark] .proxima-aula-seguintes{background:#152536;border-color:#2b4157}
+html[data-theme=dark] :is(.seguinte-situacao,.aulas-filtro-rotulo,.aulas-mes,.aulas-anteriores>span){color:#afc3d8}
+html[data-theme=dark] .seguinte-situacao[data-aguardando]{color:#f1d79a}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .seguinte-item{background:#1b2b40;border-color:#2b4157}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .seguinte-item:hover{border-color:#82c4fa}
+html[data-theme=dark] .seguinte-data{background:#223f59;color:#cfe6fa}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .seguintes-todas{color:#82c4fa}
+html[data-theme=dark] .proxima-aula-agia{background:linear-gradient(90deg,#16314a,#132638);border-top-color:#2b4560}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .proxima-aula-agia a{background:transparent;border-color:#82c4fa;color:#82c4fa}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .proxima-aula-agia a:hover{background:#13304a}
+html[data-theme=dark] .agia-marca{background:#0b1d31;box-shadow:0 0 0 1px #2b4560}
+/* "Agendar nova aula" (o do cartão vazio, novo, e o do topo, que já existe): texto branco no azul, 5,77:1.
+   A regra :is(a,summary) do tema-aluno.css deixava os dois com 3,09:1; na tela real, o do topo continua assim. */
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .lessons-main :is(.proxima-aula,.lessons-header) .new-lesson-button{color:#fff!important}
+html[data-theme=dark] .aulas-esqueleto{background-image:linear-gradient(90deg,#22364d 25%,#2b4561 50%,#22364d 75%)}
+html[data-theme=dark] .aulas-mes::after{background:#2b4157}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-anteriores{border-top-color:#2b4157}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main :is(.aulas-anteriores button,.aulas-aviso button,.aulas-recolher button){background:transparent;border-color:#82c4fa;color:#82c4fa}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-recolher button:hover{background:#13304a}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-recolhida button{background:#1769aa;border-color:#82c4fa;color:#fff}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-recolhida button:hover{background:#1f78c1}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-filtro-vazio button{background:#13263a;border-color:#4d6a86;color:#cfe6fb}
+html[data-theme=dark] .aulas-tipos-ajuda dl{background:#13263a;border-color:#2b4157}
+html[data-theme=dark] .aulas-tipos-ajuda>summary{color:#82c4fa}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-aviso{background:#1d3044;border-color:#3a526b}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .aulas-aviso[data-tom=erro]{background:#3a2326;border-color:#7a3a36}
+html[data-theme=dark] [data-sipa-aluno] .lessons-main .aula-destacada{outline-color:#82c4fa}
+/* 14/12/2026 (rodada da agIA, seção 8, premissa 8 da prévia): as reposições geradas no cartão do atestado. */
+.medical-request-reposicoes{display:grid;gap:6px;margin:10px 0 4px;padding:10px 12px;border:1px solid #d9e5ef;border-radius:8px;background:#f7fafd;min-width:0}
+.medical-request-reposicoes-titulo{font-size:12.5px;font-weight:700;color:#12578f}
+.medical-request-reposicoes ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.medical-request-reposicoes li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13px;min-width:0}
+.medical-request-reposicoes li .tipo-aula{margin:0}
+.medical-request-reposicao-situacao{font-weight:600}
+[data-sipa-aluno] .lessons-main .medical-request-reposicoes .medical-request-reposicoes-dica{margin:0;font-size:12.5px;line-height:1.45}
+html[data-theme=dark] .medical-request-reposicoes{background:#13263a;border-color:#2b4157}
+html[data-theme=dark] .medical-request-reposicoes-titulo{color:#8cc4ef}

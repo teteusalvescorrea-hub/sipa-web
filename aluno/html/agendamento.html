@@ -15,11 +15,11 @@
 
     <meta
         name="description"
-        content="Agendamento de aulas — SIPA"
+        content="Agendamento de aulas — agIA"
     >
 
     <title>
-        Agendar Aula | SIPA
+        Agendar Aula | agIA
     </title>
 
 
@@ -58,6 +58,55 @@
     <link rel="stylesheet" href="../css/tema-aluno.css">
 <link rel="stylesheet" href="../../shared/css/agendas.css">
 <link rel="stylesheet" href="../../shared/css/escala.css">
+<link rel="stylesheet" href="../css/responsivo-aluno.css">
+<!-- modulepreload:inicio (gerado por dev/modulepreload.mjs) -->
+<link rel="modulepreload" href="../../shared/js/configuracao.js">
+<link rel="modulepreload" href="../../shared/js/ambiente.js">
+<link rel="modulepreload" href="../js/entrada.js">
+<link rel="modulepreload" href="../../shared/js/sessao.js">
+<link rel="modulepreload" href="../../shared/js/config-api.js">
+<link rel="modulepreload" href="../../shared/js/apiErro.js">
+<link rel="modulepreload" href="../../shared/js/api.js">
+<link rel="modulepreload" href="../../shared/js/services/authService.js">
+<link rel="modulepreload" href="../../shared/js/formatacao.js">
+<link rel="modulepreload" href="../../shared/js/calendario.js">
+<link rel="modulepreload" href="../../shared/js/catalogoUnidades.js">
+<link rel="modulepreload" href="../../shared/js/operacaoCarro.js">
+<link rel="modulepreload" href="../../shared/js/categorias.js">
+<link rel="modulepreload" href="../../shared/js/disponibilidade.js">
+<link rel="modulepreload" href="../js/domain/agendamentoAluno.js">
+<link rel="modulepreload" href="../js/domain/primeiraAula.js">
+<link rel="modulepreload" href="../../shared/js/marca.js">
+<link rel="modulepreload" href="../../shared/js/jornada.js">
+<link rel="modulepreload" href="../js/services/alunoIntegrado.js">
+<link rel="modulepreload" href="../js/domain/contatoRecepcao.js">
+<link rel="modulepreload" href="../../shared/components/localAula.js">
+<link rel="modulepreload" href="../js/domain/saldoAluno.js">
+<link rel="modulepreload" href="../js/dashboard.js">
+<link rel="modulepreload" href="../../shared/js/tiposAula.js">
+<link rel="modulepreload" href="../js/components/filtrosAulas.js">
+<link rel="modulepreload" href="../js/components/proximaAula.js">
+<link rel="modulepreload" href="../../shared/js/solicitacoesMedicas.js">
+<link rel="modulepreload" href="../js/components/solicitacaoMedica.js">
+<link rel="modulepreload" href="../../shared/components/situacaoMedica.js">
+<link rel="modulepreload" href="../js/components/atestadosAluno.js">
+<link rel="modulepreload" href="../js/components/preferenciasAluno.js">
+<link rel="modulepreload" href="../js/domain/habilitacaoAluno.js">
+<link rel="modulepreload" href="../js/domain/dominioAluno.js">
+<link rel="modulepreload" href="../js/components/bloqueioAgendamento.js">
+<link rel="modulepreload" href="../js/components/painelAluno.js">
+<link rel="modulepreload" href="../../shared/js/mensagensAluno.js">
+<link rel="modulepreload" href="../../shared/js/ordenacaoTabela.js">
+<link rel="modulepreload" href="../../shared/js/apresentacaoRelatorios.js">
+<link rel="modulepreload" href="../../shared/components/confirmarAcao.js">
+<link rel="modulepreload" href="../../shared/components/chatWhats.js">
+<link rel="modulepreload" href="../../shared/js/chatFontes.js">
+<link rel="modulepreload" href="../js/components/mensagensAluno.js">
+<link rel="modulepreload" href="../js/integrado.js">
+<!-- modulepreload:fim -->
+<!-- 15/12/2026 (pedido do usuário: "trocar de tela liso e rápido"): o navegador prepara a página do menu quando o mouse
+     para sobre o item (ou o dedo encosta), e a troca fica instantânea. Mensagens fica de fora (ela marca como lidas ao abrir). -->
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"selector_matches":"nav a[href$=\".html\"]"},{"not":{"href_matches":"*mensagens*"}}]},"eagerness":"moderate"}]}</script>
 </head>
 
 
@@ -84,39 +133,19 @@
         <div class="sipa-sidebar-logo-symbol">
 
             <svg
-                viewBox="0 0 70 70"
+                viewBox="0 0 100 100"
                 xmlns="http://www.w3.org/2000/svg"
-            >
-
-                <path
-                    d="M52 12H29C17 12 9 20 9 31C9 40 14 46 23 48L42 52C46 53 48 55 48 58C48 61 46 63 41 63H18"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="10"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                />
-
-                <path
-                    d="M18 58H41C53 58 61 50 61 39C61 30 56 24 47 22L28 18C24 17 22 15 22 12"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="10"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                />
-
-            </svg>
+            ><path d="M44 5h11L31 64H13Z" fill="currentColor" stroke="none"/><path d="M55 5l37 90H75L49 30Z" fill="#1fb6e8" stroke="none"/><path d="M6 95C14 72 34 56 70 50l1 8C42 63 26 76 22 95Z" fill="currentColor" stroke="none"/><path d="M15 91C22 76 36 65 60 58" fill="none" stroke="#1fb6e8" stroke-width="2.6" stroke-dasharray="6 5" stroke-linecap="round"/><path d="M40 71l10 11L86 38" fill="none" stroke="#1fb6e8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
 
         </div>
 
         <div class="sipa-sidebar-logo-text">
-            <strong>SIPA</strong>
+            <strong>ag<em style="color:#1fb6e8;font-style:normal">IA</em></strong>
 
             <span>
-                SISTEMA INTELIGENTE
+                GESTÃO INTELIGENTE
                 <br>
-                PARA AGENDAMENTOS
+                DE AGENDA
             </span>
         </div>
 
@@ -164,15 +193,6 @@
         >
             <span class="sipa-sidebar-icon" aria-hidden="true"></span>
             Meu progresso
-        </a>
-
-
-        <a
-            href="pacotes.html"
-            class="sipa-sidebar-link"
-        >
-            <span class="sipa-sidebar-icon" aria-hidden="true"></span>
-            Pacotes adicionais
         </a>
 
 
@@ -384,7 +404,6 @@
                     <div class="booking-student-info" aria-live="polite">
     <div class="booking-balance-main"><span id="booking-package-info">Consultando saldo…</span>
         <button type="button" id="booking-retry" class="booking-retry" hidden>Tentar de novo</button>
-        <select id="booking-contratacao" aria-label="Pacote contratado" style="display:none"></select>
     </div>
     <div class="booking-selection-counter"><span>Selecionadas:</span><strong id="selected-lessons-count">0</strong></div>
 </div>
@@ -776,7 +795,7 @@
             <footer class="booking-footer">
 
                 <span>
-                    SIPA — Sistema Inteligente Para Agendamentos
+                    agIA — Gestão Inteligente de Agenda
                 </span>
 
                 <div>

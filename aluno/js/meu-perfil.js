@@ -1,14 +1,15 @@
 /* =========================================
-   SIPA — MEU PERFIL
+   AgIA — MEU PERFIL
    PARTE 1 — CARREGAR DADOS DO ALUNO
    ========================================= */
 
-import { formatarCpf } from '../../shared/js/formatacao.js';
+import { formatarCpf, formatarTelefone } from '../../shared/js/formatacao.js';
 import { exigirLogin } from "../../shared/js/sessao.js";
 import { sair } from "../../shared/js/services/authService.js";
 import { obterAlunoLogado } from "../../shared/js/services/alunos.service.js";
 import { listarContratacoes }
     from "../../shared/js/services/contratacoes.service.js";
+import { rotuloCategoria } from "../../shared/js/categorias.js";
 
 
 /* =========================================
@@ -72,67 +73,12 @@ const profileSchool =
 
 
 /* =========================================
-   FORMATAR CPF
-   ========================================= */
-
-/* =========================================
-   FORMATAR TELEFONE
-   ========================================= */
-
-function formatarTelefone(telefone) {
-
-    if (!telefone) {
-
-        return "-";
-
-    }
-
-
-    const numero =
-        String(telefone).replace(
-            /\D/g,
-            ""
-        );
-
-
-    if (numero.length === 11) {
-
-        return (
-            "(" +
-            numero.substring(0, 2) +
-            ") " +
-            numero.substring(2, 7) +
-            "-" +
-            numero.substring(7, 11)
-        );
-
-    }
-
-
-    if (numero.length === 10) {
-
-        return (
-            "(" +
-            numero.substring(0, 2) +
-            ") " +
-            numero.substring(2, 6) +
-            "-" +
-            numero.substring(6, 10)
-        );
-
-    }
-
-
-    return telefone;
-
-}
-
-
-/* =========================================
    CATEGORIA
    ========================================= */
 
-function obterNomeCategoria(categoria) {
+// 07/12/2026 (rodada da agIA, G8, #13): D e A+D. O código continua "AD"; na tela, "A+D" (rotuloCategoria). Antes, o A+D
+// aparecia como A e o D como "Categoria não informada".
+export function obterNomeCategoria(categoria) {
 
     const categorias = {
 
@@ -143,7 +89,13 @@ function obterNomeCategoria(categoria) {
             "Categoria B — Carro",
 
         AB:
-            "Categoria AB — Carro + Moto"
+            "Categoria AB — Carro + Moto",
+
+        D:
+            "Categoria D — Ônibus",
+
+        AD:
+            "Categoria " + rotuloCategoria("AD") + " — Moto e Ônibus"
 
     };
 
@@ -152,6 +104,23 @@ function obterNomeCategoria(categoria) {
         categorias[categoria] ||
         "Categoria não informada"
     );
+
+}
+
+
+// 07/12/2026 (rodada da agIA, G8): o código da combinação a partir das categorias pretendidas (1 A, 2 B, 3 D), sempre
+// na ordem A, B, D ("AD" para A+D, como a API).
+export function categoriaDoAluno(categoriasPretendidas) {
+
+    const siglas = { 1: "A", 2: "B", 3: "D" };
+
+    const letras =
+        (categoriasPretendidas || [])
+            .map((item) => siglas[item?.valor]);
+
+    return ["A", "B", "D"]
+        .filter((letra) => letras.includes(letra))
+        .join("");
 
 }
 
@@ -225,11 +194,8 @@ async function carregarPerfil() {
        CATEGORIA
        ===================================== */
 
-    const siglas = { 1: "A", 2: "B" };
-
-    const categoria = aluno.categoriasPretendidas
-        .map((item) => siglas[item.valor])
-        .join("");
+    const categoria =
+        categoriaDoAluno(aluno.categoriasPretendidas);
 
 
     const nomeCategoria =
@@ -249,7 +215,7 @@ async function carregarPerfil() {
     if (profileCourseCategory) {
 
         profileCourseCategory.textContent =
-            categoria || "-";
+            rotuloCategoria(categoria) || "-";
 
     }
 
@@ -288,7 +254,8 @@ async function carregarPerfil() {
 
         profilePhone.textContent =
             formatarTelefone(
-                aluno.telefone
+                aluno.telefone,
+                "-"
             );
 
     }

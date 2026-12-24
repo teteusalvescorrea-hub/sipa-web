@@ -37,8 +37,17 @@ export class ApiErro extends Error {
         this.name = "ApiErro";
         this.status = status;
         this.titulo = corpo?.title || "";
+        // 17/11/2026: o código da recusa (ex.: "km-acima-do-ultimo"), para a tela reconhecer o caso sem depender do texto.
+        this.codigo = corpo?.codigo || null;
         this.erros = Array.isArray(corpo?.listErrors)
             ? corpo.listErrors
             : [mensagem];
     }
+}
+
+
+// Texto do erro para a tela: as mensagens da API juntas ({ mensagem } ou texto) ou, sem elas, a mensagem do erro.
+export function textoErro(erro, padrao = "Não foi possível concluir a operação.") {
+
+    return (erro?.erros || []).map((x) => x?.mensagem ?? x).filter((x) => typeof x === "string" && x).join(" ") || erro?.message || padrao;
 }

@@ -1,6 +1,18 @@
 // Somente estrutura de interface, sem dados, permissões, persistência ou API.
 // Em ambiente real só integrar após autorização do operador/unidade no servidor.
 // A demonstração local injeta callbacks próprios e nunca utiliza a sessão real.
+import { iconeSvg } from "./uiOperador.js";
+import { MARCA } from "../../../shared/js/marca.js";
+
+// 10/11/2026: o ícone de cada seção registrada depois (Recepção, Gerência e Master). Mensagens usa o balão, igual ao do
+// Instrutor e do Aluno; o grid genérico só fica para alguma seção nova sem ícone próprio.
+const ICONE_DA_SECAO = Object.freeze({
+    mensagens: "chat", antecipacao: "timer", sit: "sit", "agenda-global": "calendar", acessos: "key", relatorios: "chart",
+    auditoria: "gauge", provas: "exam", unidades: "building", permissoes: "lock", configuracoes: "sliders", "visao-geral": "home", agenda: "calendar",
+    alunos: "users", liberacoes: "unlock", cadastro: "user-plus", instrutores: "badge", perfil: "user", verificacoes: "check", recursos: "car",
+    // 06/12/2026 (indicadores): os itens novos do menu.
+    indicadores: "trend", "para-resolver": "inbox"
+});
 
 const SECOES = Object.freeze({
     "visao-geral": ["Visão geral", "Visão geral da unidade", "Acompanhe os alunos e organize as etapas do atendimento."],
@@ -9,7 +21,7 @@ const SECOES = Object.freeze({
     instrutores: ["Instrutores", "Instrutores da unidade", "Consulte os profissionais vinculados à sua unidade."],
     perfil: ["Meu perfil", "Meu perfil", "Identidade e permissões do atendimento atual."],
     agenda: ["Agenda da Unidade", "Agenda da Unidade", "Consulte as aulas e a disponibilidade dos recursos da unidade."],
-    verificacoes: ["Verificações", "Verificações", "Analise solicitações médicas de cancelamento e encaminhe os atestados para a gerência."],
+    verificacoes: ["Verificações", "Verificações", "Acompanhe os atestados dos alunos. A " + MARCA + " envia cada um direto para a decisão da Gerência."],
     recursos: ["Recursos da unidade", "Recursos da unidade", "Veículos, instrutores e equipamentos vinculados à sua unidade."]
 });
 
@@ -33,7 +45,7 @@ export function montarEstruturaOperador(raiz, template, { aoSair, aoSelecionarRe
         todos("[data-op-nav]").forEach((item) => {
             const ativo = item.dataset.opNav === secao;
             item.classList.toggle("active", ativo);
-            if (ativo) item.setAttribute("aria-current", "page");
+            if (ativo) { item.setAttribute("aria-current", "page"); item.scrollIntoView?.({ block: "nearest" }); }
             else item.removeAttribute("aria-current");
         });
         $("[data-op-breadcrumb]").textContent = rotulo;
@@ -97,6 +109,12 @@ export function montarEstruturaOperador(raiz, template, { aoSair, aoSelecionarRe
     return { navegar, registrarSecao(id,titulo,descricao=''){
         secoes[id]=[titulo,titulo,descricao];let painel=$(`[data-op-panel="${id}"]`);
         if(!painel){painel=document.createElement('section');painel.dataset.opPanel=id;painel.hidden=true;$('.op-footer').before(painel);}
-        let link=$(`[data-op-nav="${id}"]`);if(!link){link=document.createElement('a');link.className='sipa-sidebar-link';link.href='#'+id;link.dataset.opNav=id;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS(svg.namespaceURI,'use');use.setAttribute('href','#op-grid');svg.setAttribute('aria-hidden','true');svg.append(use);link.append(svg,document.createTextNode(titulo));$('.sipa-sidebar-menu').append(link);link.onclick=e=>{e.preventDefault();navegar(id);$('.op-sidebar').classList.remove('op-open');$('.op-menu-mobile')?.setAttribute('aria-expanded','false');};}return painel;
+        let link=$(`[data-op-nav="${id}"]`);if(!link){link=document.createElement('a');link.className='sipa-sidebar-link';link.href='#'+id;link.dataset.opNav=id;link.append(iconeSvg(ICONE_DA_SECAO[id]||'grid'),document.createTextNode(titulo));const ultimo=$('.sipa-sidebar-menu [data-op-ultimo]');if(ultimo)ultimo.before(link);else $('.sipa-sidebar-menu').append(link);link.onclick=e=>{e.preventDefault();navegar(id);$('.op-sidebar').classList.remove('op-open');$('.op-menu-mobile')?.setAttribute('aria-expanded','false');};}return painel;
+    },
+    // Contador no item do menu (como o de mensagens do aluno): some com zero e é anunciado ao mudar.
+    marcarContador(id,n,descricao){
+        const link=$(`[data-op-nav="${id}"]`);if(!link)return;let badge=link.querySelector('.sipa-message-count');
+        if(!badge){badge=document.createElement('span');badge.className='sipa-message-count';badge.setAttribute('aria-live','polite');link.append(badge);}
+        n=Math.max(0,Number(n)||0);badge.textContent=n>99?'99+':String(n);badge.hidden=!n;badge.title=n?n+' '+descricao:'';badge.setAttribute('aria-label',badge.title);
     }};
 }

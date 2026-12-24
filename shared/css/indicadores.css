@@ -1,0 +1,396 @@
+/* 06/12/2026 (indicadores): CSS comum das telas de indicadores da Gerência, do Master, da Recepção e do Instrutor.
+   Aparência da prévia enxuta aprovada (previas/paineis-indicadores/enxuto/painel.css), sem a casca da prévia (topo azul,
+   página e linha da data). Tudo dentro de .ind e com o prefixo ind-, para não colidir com as classes dos painéis.
+   Tema: claro e escuro do sistema (html[data-theme=dark]), com a mesma paleta do BI da Gerência (painel-gerencia.css).
+   Responsivo pela largura do próprio bloco (@container), porque em 768 px a barra lateral ainda está aberta.
+
+   RAIZ        .ind (data-ind-estado = carregando | pronto | erro | indisponivel) · .ind-carregando (troca de filtro)
+   CABEÇALHO   .ind-cab > .ind-cab-titulo + .ind-filtros (label.ind-campo > span.ind-sr + select.ind-sel)
+   SEÇÃO       .ind-secao > .ind-secao-cab (h2.ind-secao-titulo + button.ind-link) · .ind-cartao (caixa com borda fina)
+   NÚMEROS     .ind-numeros (3 colunas; .ind-numeros-4 = 4) > .ind-num: .ind-num-rot, .ind-num-val (+ .ind-num-un),
+               .ind-num-linha (.ind-delta, .ind-status, .ind-num-meta), .ind-num-extra
+   VARIAÇÃO    .ind-delta + .ind-sobe | .ind-desce (triângulo) + .ind-melhor | .ind-pior | .ind-estavel (cor)
+   STATUS      .ind-status (selo) e .ind-tag (prazo) + .ind-ok (No alvo) | .ind-warn (Atenção) | .ind-crit (Fora): ícone + palavra
+   LISTAS      .ind-listas (4 colunas; .ind-listas-auto = quantas couberem) > .ind-lista: h3.ind-lista-titulo, .ind-lista-topo
+               (.ind-lista-qtd + .ind-lista-sub), ul.ind-lista-itens > li.ind-item (.ind-item-txt > strong + span;
+               .ind-item-meta; button.ind-item-abrir quando o item abre algo), button.ind-lista-ver
+   TABELA      .ind-tabela-caixa (rola dentro, 1ª coluna fixa) > table.ind-tabela; tr.ind-rede; td.ind-melhor | td.ind-pior
+               (fundo leve + ícone + ou −); .ind-legenda (.ind-leg-melhor, .ind-leg-pior)
+   GRÁFICO     figure.ind-grafico: .ind-grafico-cab, .ind-barras-area (--n) > .ind-barras-ref (--v) + .ind-barra > i (--v),
+               .ind-barras-eixo
+   ESTADOS     .ind-estado (carregando e vazio) · .ind-erro (role=alert, com botão Tentar novamente)
+   OUTROS      .ind-link (botão com cara de link) · .ind-sr (só leitor de tela)
+   CLICÁVEIS   (15/12/2026) .ind-num.ind-abre (cartão botão) · button.ind-lista-abrir (título) e button.ind-lista-qtd (número) ·
+               button.ind-celula-abrir (célula) · button.ind-barra (barra do gráfico) */
+
+.ind{
+  --ind-card:#fff;--ind-soft:#edf4fa;--ind-line:#d6e3ef;--ind-grid:#e6eef6;--ind-eixo:#b9c9d9;
+  --ind-text:#14324f;--ind-muted:#5b7186;--ind-accent:#1769aa;--ind-accent-ink:#1769aa;--ind-ref:#5b7186;
+  --ind-hover:rgba(23,105,170,.07);--ind-foco:#2388d9;
+  --ind-ok-ink:#187535;--ind-warn-ink:#8a5a00;--ind-crit-ink:#a12b32;
+  --ind-melhor-ink:#1769aa;--ind-pior-ink:#9d4b02;--ind-estavel-ink:#5b7186;
+  --ind-fundo-melhor:#e2eefa;--ind-fundo-pior:#fbe7da;
+  --ind-ico-ok:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cmask id='m'%3E%3Crect width='16' height='16' fill='white'/%3E%3Cpath d='M4.7 8.3l2.2 2.2 4.4-4.6' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Ccircle cx='8' cy='8' r='8' mask='url(%23m)'/%3E%3C/svg%3E");
+  --ind-ico-warn:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cmask id='m'%3E%3Crect width='16' height='16' fill='white'/%3E%3Cpath d='M8 5.6v4' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='12.1' r='1.05' fill='black'/%3E%3C/mask%3E%3Cpath d='M8 .9c.5 0 .9.3 1.2.8l6.4 11.4c.5.9-.1 2-1.2 2H1.6c-1 0-1.7-1.1-1.2-2L6.8 1.7c.3-.5.7-.8 1.2-.8z' mask='url(%23m)'/%3E%3C/svg%3E");
+  --ind-ico-crit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cmask id='m'%3E%3Crect width='16' height='16' fill='white'/%3E%3Cpath d='M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3C/mask%3E%3Ccircle cx='8' cy='8' r='8' mask='url(%23m)'/%3E%3C/svg%3E");
+  --ind-ico-mais:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cmask id='m'%3E%3Crect width='16' height='16' fill='white'/%3E%3Cpath d='M8 4.6v6.8M4.6 8h6.8' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3C/mask%3E%3Ccircle cx='8' cy='8' r='8' mask='url(%23m)'/%3E%3C/svg%3E");
+  --ind-ico-menos:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cmask id='m'%3E%3Crect width='16' height='16' fill='white'/%3E%3Cpath d='M4.6 8h6.8' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3C/mask%3E%3Ccircle cx='8' cy='8' r='8' mask='url(%23m)'/%3E%3C/svg%3E");
+  --ind-ico-seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%235b7186' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  container:ind/inline-size;display:block;position:relative;min-width:0;max-width:100%;
+  color:var(--ind-text);font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.4
+}
+html[data-theme=dark] .ind{
+  --ind-card:#172b40;--ind-soft:#20364d;--ind-line:#2b4157;--ind-grid:#1f3550;--ind-eixo:#4a6178;
+  --ind-text:#e3eef8;--ind-muted:#9fb5ca;--ind-accent:#3f8fd2;--ind-accent-ink:#8cbde6;--ind-ref:#9fb5ca;
+  --ind-hover:rgba(127,179,224,.08);--ind-foco:#8cbde6;
+  --ind-ok-ink:#6fd28f;--ind-warn-ink:#f2c661;--ind-crit-ink:#ffb4b7;
+  --ind-melhor-ink:#8cbde6;--ind-pior-ink:#e4996a;--ind-estavel-ink:#9fb5ca;
+  --ind-fundo-melhor:#1d3f60;--ind-fundo-pior:#4a3020;
+  --ind-ico-seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%239fb5ca' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  color-scheme:dark
+}
+.ind *,.ind *::before,.ind *::after{box-sizing:border-box}
+.ind [hidden]{display:none!important}
+.ind :is(h2,h3,p,figure,ul){margin:0}
+.ind :focus-visible{outline:3px solid var(--ind-foco);outline-offset:2px;border-radius:4px}
+.ind .ind-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.ind-corpo{transition:opacity .18s ease}
+.ind.ind-carregando .ind-corpo{opacity:.55}
+
+/* ---------- cabeçalho do bloco (título opcional + filtros à direita) ---------- */
+.ind-cab{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:0 0 14px}
+.ind-cab:empty{display:none}
+.ind-cab-titulo{font-size:16.5px;font-weight:650;color:var(--ind-text)}
+.ind-filtros{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;min-width:0}
+.ind-campo{display:flex;min-width:0;margin:0}
+.ind .ind-filtros select.ind-sel{height:36px;min-height:36px;width:auto;min-width:0;max-width:100%;margin:0;padding:0 32px 0 12px;
+  font:inherit;font-size:13px;font-weight:600;color:var(--ind-text);background:var(--ind-card) var(--ind-ico-seta) no-repeat right 11px center/12px 12px;
+  border:1px solid var(--ind-line);border-radius:8px;appearance:none;-webkit-appearance:none;cursor:pointer;box-shadow:none}
+.ind .ind-filtros select.ind-sel:hover{border-color:var(--ind-accent)}
+html[data-theme=dark] .ind .ind-filtros select.ind-sel.ind-sel{color:var(--ind-text);background-color:var(--ind-card);border-color:var(--ind-line);color-scheme:dark}
+
+/* ---------- seções e caixa ---------- */
+.ind-secao + .ind-secao,.ind-secao + .ind-listas{margin-top:24px}
+.ind-secao-cab{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-bottom:10px}
+.ind-secao-titulo{font-size:16.5px;font-weight:650;line-height:1.25;color:var(--ind-text)}
+.ind-cartao{background:var(--ind-card);border:1px solid var(--ind-line);border-radius:8px;color:var(--ind-text);min-width:0}
+.ind button.ind-link{display:inline;min-height:0;height:auto;padding:0;margin:0;border:0;background:none;box-shadow:none;cursor:pointer;
+  font:inherit;font-size:12.5px;font-weight:650;color:var(--ind-accent-ink);text-decoration:none;white-space:nowrap}
+.ind button.ind-link:hover{text-decoration:underline;text-underline-offset:2px}
+.ind button.ind-link::after{content:" \2192"}
+.ind button.ind-link.ind-sem-seta::after{content:none}
+
+/* ---------- cartão de número ---------- */
+.ind-numeros{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ind-numeros-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ind-num{padding:15px 18px 14px;display:flex;flex-direction:column;gap:6px}
+.ind-num-rot{font-size:13px;font-weight:600;color:var(--ind-muted)}
+.ind-num-val{font-size:34px;font-weight:650;line-height:1.05;letter-spacing:-.5px;color:var(--ind-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ind-num-un{font-size:17px;font-weight:600;letter-spacing:0;color:var(--ind-muted);margin-left:3px;white-space:nowrap}
+.ind-num-un.ind-colado{margin-left:1px}
+.ind-num-linha{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:12.5px;min-height:20px}
+.ind-num-linha:empty{display:none}
+.ind-num-meta{font-size:12px;color:var(--ind-muted);white-space:nowrap}
+.ind-num-extra{margin-top:auto;padding-top:8px;border-top:1px solid var(--ind-grid);font-size:12px;color:var(--ind-muted)}
+.ind-num-extra b{font-weight:650;color:var(--ind-text)}
+
+/* variação: triângulo na direção do número; a cor diz se melhorou */
+.ind-delta{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:650;white-space:nowrap}
+.ind-delta.ind-melhor{color:var(--ind-melhor-ink)}
+.ind-delta.ind-pior{color:var(--ind-pior-ink)}
+.ind-delta.ind-estavel{color:var(--ind-estavel-ink);font-weight:600}
+.ind-delta.ind-sobe::before,.ind-delta.ind-desce::before{content:"";width:0;height:0;border-left:4.5px solid transparent;border-right:4.5px solid transparent}
+.ind-delta.ind-sobe::before{border-bottom:7px solid currentColor}
+.ind-delta.ind-desce::before{border-top:7px solid currentColor}
+
+/* status: ícone + palavra, nunca só cor */
+.ind-status,.ind-tag{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-weight:650}
+.ind-status{font-size:12px;line-height:18px;padding:1px 9px 1px 6px;border-radius:999px;color:var(--ind-muted);
+  background:color-mix(in srgb,currentColor 10%,transparent);border:1px solid color-mix(in srgb,currentColor 45%,transparent)}
+.ind-status::before,.ind-tag.ind-ok::before,.ind-tag.ind-warn::before,.ind-tag.ind-crit::before{content:"";width:13px;height:13px;flex:none;background:currentColor;
+  -webkit-mask:var(--ind-ico) center/contain no-repeat;mask:var(--ind-ico) center/contain no-repeat}
+.ind .ind-ok{--ind-ico:var(--ind-ico-ok);color:var(--ind-ok-ink)}
+.ind .ind-warn{--ind-ico:var(--ind-ico-warn);color:var(--ind-warn-ink)}
+.ind .ind-crit{--ind-ico:var(--ind-ico-crit);color:var(--ind-crit-ink)}
+.ind-tag{font-size:12px;color:var(--ind-muted);font-weight:600}
+.ind-tag.ind-ok,.ind-tag.ind-warn,.ind-tag.ind-crit{font-weight:650}
+
+/* ---------- listas "Para resolver" ---------- */
+/* 17/12/2026 (pedido do usuário): no Para resolver da Recepção, o prazo de cada item sai sem o selo vermelho ou amarelo
+   (sem ícone e na cor do texto); o texto (Atrasado, em 20 d, 2 aulas) continua. */
+[data-op-panel=para-resolver] .ind .ind-tag.ind-ok,[data-op-panel=para-resolver] .ind .ind-tag.ind-warn,[data-op-panel=para-resolver] .ind .ind-tag.ind-crit{color:var(--ind-text);font-weight:600}
+[data-op-panel=para-resolver] .ind .ind-tag.ind-ok::before,[data-op-panel=para-resolver] .ind .ind-tag.ind-warn::before,[data-op-panel=para-resolver] .ind .ind-tag.ind-crit::before{display:none}
+.ind-listas{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+/* 06/12/2026 (indicadores): min(260px,100%) para não passar da largura num celular estreito (abaixo de 300 px). */
+.ind-listas-auto{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+/* 16/12/2026: com 2 ou 3 listas (ex.: sem a de documentos de instrutor), elas ocupam a largura toda no largo, sem vão à direita. */
+@container ind (min-width:1101px){
+  .ind-listas:not(.ind-listas-auto):has(> :nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ind-listas:not(.ind-listas-auto):has(> :nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.ind-lista{padding:14px 16px 12px;display:flex;flex-direction:column}
+.ind-lista-titulo{font-size:13.5px;font-weight:650;line-height:1.3;color:var(--ind-text)}
+.ind-lista-topo{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-top:6px}
+.ind-lista-qtd{font-size:30px;font-weight:650;line-height:1;letter-spacing:-.5px;color:var(--ind-text);font-variant-numeric:tabular-nums}
+.ind-lista-qtd.ind-zero{color:var(--ind-muted);font-weight:600}
+.ind-lista-sub{font-size:12px;color:var(--ind-muted)}
+.ind-lista-itens{list-style:none;margin:12px 0 0;padding:0}
+.ind-item{border-top:1px solid var(--ind-grid);margin:0;padding:0}
+.ind-item-linha,.ind button.ind-item-abrir{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;width:100%;padding:8px 0;margin:0}
+.ind button.ind-item-abrir{min-height:0;height:auto;border:0;border-radius:4px;background:none;box-shadow:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.ind button.ind-item-abrir:hover{background:linear-gradient(var(--ind-hover),var(--ind-hover))}
+.ind button.ind-item-abrir:hover strong{text-decoration:underline;text-underline-offset:2px}
+.ind-item-txt{display:flex;flex-direction:column;min-width:0}
+.ind-item-txt strong{font-size:13px;font-weight:600;color:var(--ind-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ind-item-txt span{font-size:12px;color:var(--ind-muted);overflow-wrap:anywhere}
+.ind-item-meta{flex:none;font-size:12px;color:var(--ind-muted);text-align:right;white-space:nowrap;padding-top:1px}
+.ind-lista-vazia{margin-top:10px;font-size:12.5px;color:var(--ind-muted)}
+.ind .ind-lista>button.ind-lista-ver{margin-top:auto;padding-top:10px;align-self:flex-start}
+
+/* ---------- tabela (placar do Master, instrutores da Gerência) ---------- */
+/* relative: o texto só para leitor de tela (.ind-sr, absoluto) fica preso na rolagem da caixa, sem rolar a página */
+.ind-tabela-caixa{position:relative;overflow-x:auto;background:var(--ind-card);border:1px solid var(--ind-line);border-radius:8px;max-width:100%}
+.ind .ind-tabela{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ind-text);background:none;margin:0}
+.ind .ind-tabela th{font-size:11.5px;font-weight:600;color:var(--ind-muted);text-align:right;vertical-align:bottom;padding:10px 12px;background:var(--ind-soft);border-bottom:1px solid var(--ind-line);white-space:normal;min-width:72px}
+.ind .ind-tabela td{padding:9px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--ind-grid);background:none;color:var(--ind-text)}
+.ind-tabela tbody tr:last-child td{border-bottom:0}
+.ind-tabela :is(th,td).ind-esq{text-align:left}
+.ind-tabela th:first-child,.ind-tabela td:first-child{position:sticky;left:0;z-index:1;text-align:left;background:var(--ind-card);min-width:0}
+.ind-tabela th:first-child{background:var(--ind-soft)}
+.ind-tabela tr.ind-rede td{font-weight:650;background:var(--ind-soft);border-top:2px solid var(--ind-line);border-bottom:0}
+.ind-tabela td.ind-melhor{background:var(--ind-fundo-melhor)}
+.ind-tabela td.ind-pior{background:var(--ind-fundo-pior)}
+.ind-tabela td.ind-melhor::before,.ind-tabela td.ind-pior::before,.ind-leg-melhor::before,.ind-leg-pior::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:currentColor;
+  -webkit-mask:var(--ind-ico) center/contain no-repeat;mask:var(--ind-ico) center/contain no-repeat}
+.ind-tabela td.ind-melhor::before,.ind-leg-melhor::before{--ind-ico:var(--ind-ico-mais);color:var(--ind-melhor-ink)}
+.ind-tabela td.ind-pior::before,.ind-leg-pior::before{--ind-ico:var(--ind-ico-menos);color:var(--ind-pior-ink)}
+.ind-tabela button.ind-link::after{content:none}
+.ind-tabela button.ind-link{font-size:13px;font-weight:600;color:var(--ind-text)}
+.ind-legenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:12px;color:var(--ind-muted)}
+.ind-leg-melhor,.ind-leg-pior{display:inline-flex;align-items:center;padding:1px 8px;border-radius:4px;color:var(--ind-text)}
+.ind-leg-melhor{background:var(--ind-fundo-melhor)}
+.ind-leg-pior{background:var(--ind-fundo-pior)}
+
+/* ---------- gráfico de barras (um por tela, no máximo) ---------- */
+.ind-grafico{margin:0;padding:14px 18px 12px}
+.ind-grafico-cab{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.ind-grafico-titulo{font-size:15px;font-weight:650;color:var(--ind-text)}
+.ind-grafico-leg{font-size:12px;color:var(--ind-muted)}
+.ind-grafico-leg::before{content:"";display:inline-block;width:16px;margin-right:6px;vertical-align:middle;border-top:2px solid var(--ind-ref)}
+.ind-barras-area{position:relative;isolation:isolate;height:140px;margin-top:26px;display:grid;gap:4px;
+  grid-template-columns:repeat(var(--n,12),minmax(0,1fr));border-bottom:1px solid var(--ind-eixo)}
+.ind-barra{height:100%;display:flex;align-items:flex-end;min-width:0}
+.ind-barra i{position:relative;display:block;width:100%;max-width:44px;margin:0 auto;height:calc(var(--v)*1%);min-height:1px;background:var(--ind-accent);border-radius:4px 4px 0 0}
+.ind-barra i::before{content:attr(data-v);position:absolute;z-index:2;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:3px;padding:0 2px;
+  font-style:normal;font-size:11px;line-height:13px;color:var(--ind-muted);background:var(--ind-card);border-radius:2px;white-space:nowrap}
+.ind-barra:hover i{filter:brightness(1.1)}
+.ind-barras-ref{position:absolute;z-index:1;left:0;right:0;bottom:calc(var(--v)*1%);border-top:2px solid var(--ind-ref);pointer-events:none}
+.ind-barras-eixo{display:grid;gap:4px;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));margin-top:5px;font-size:11px;color:var(--ind-muted);text-align:center}
+.ind-barras-eixo span{min-width:0;overflow:hidden}
+
+/* ---------- carros (14/12/2026, indicadores por carro): filtros numa linha, contagem e tabela com Ações (⋯) ---------- */
+.ind-carros{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.ind-carros.ind-carros-lendo{opacity:.55}
+.ind .ind-carros-filtros{margin-left:0;align-items:center}
+.ind .ind-filtros input.ind-busca{height:36px;min-height:36px;width:200px;max-width:100%;margin:0;padding:0 12px;font:inherit;font-size:13px;
+  color:var(--ind-text);background:var(--ind-card);border:1px solid var(--ind-line);border-radius:8px;box-shadow:none}
+.ind .ind-filtros input.ind-busca:hover{border-color:var(--ind-accent)}
+.ind .ind-carros-filtros button.ind-carros-limpar{align-self:center;padding:0 4px}
+.ind-carros-contagem{font-size:12.5px;color:var(--ind-muted)}
+.ind-carros .ind-tabela-caixa{border-radius:6px}
+.ind-carro{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ind-carro strong{font-weight:650;letter-spacing:.3px}
+.ind-carro-sub{font-size:12px;color:var(--ind-muted)}
+.ind-celula-num{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:2px 8px}
+.ind-celula-num .ind-delta{font-size:11.5px}
+.ind .ind-tabela :is(th,td).ind-acoes{text-align:center;width:1%}
+/* o menu ⋯ da equipe (shared/components/menuAcoes.js), também onde o CSS do operador não entra (laboratório) */
+.ind .op-menu-acoes{position:relative;display:inline-flex}
+.ind button.op-acao-mais{min-width:32px;min-height:32px;padding:2px 6px;border:0;border-radius:6px;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.ind button.op-acao-mais:hover{background:var(--ind-hover)}
+.ind .op-menu-acoes-lista{position:absolute;z-index:25;right:0;top:calc(100% + 4px);min-width:190px;padding:6px 0;border:1px solid var(--ind-line);border-radius:10px;
+  background:var(--ind-card);box-shadow:0 8px 24px rgba(15,40,70,.18);text-align:left}
+.ind .op-menu-acoes-lista[hidden]{display:none}
+.ind button.op-menu-acoes-item{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:9px 16px;border:0;border-radius:0;background:none;box-shadow:none;
+  color:var(--ind-text);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;white-space:nowrap}
+.ind button.op-menu-acoes-item:hover,.ind button.op-menu-acoes-item:focus-visible{background:var(--ind-hover);color:var(--ind-accent-ink)}
+
+/* ---------- estados ---------- */
+.ind-estado{padding:18px 16px;font-size:13px;color:var(--ind-muted);text-align:center}
+.ind-estado.ind-cartao{background:var(--ind-card)}
+.ind-erro{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding:12px 14px;font-size:13px;
+  color:var(--ind-crit-ink);background:var(--ind-card);border:1px solid currentColor;border-radius:8px}
+.ind-esqueleto{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ind-esqueleto i{display:block;height:104px;border-radius:8px;background:var(--ind-card);border:1px solid var(--ind-line);
+  background-image:linear-gradient(90deg,transparent,var(--ind-hover),transparent);background-size:200% 100%;animation:ind-brilho 1.3s linear infinite}
+@keyframes ind-brilho{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* ---------- onde as telas entram ---------- */
+.in-indicadores{display:block;margin:0 0 18px;min-width:0}
+[data-op-panel=indicadores],[data-op-panel=para-resolver]{min-width:0}
+
+/* ---------- responsivo (largura do bloco) ---------- */
+@container ind (max-width:1100px){
+  .ind-listas{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container ind (max-width:900px){
+  .ind-numeros,.ind-numeros-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container ind (max-width:640px){
+  .ind-secao + .ind-secao,.ind-secao + .ind-listas{margin-top:20px}
+  .ind-numeros,.ind-numeros-4,.ind-esqueleto{gap:10px}
+  .ind-esqueleto{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ind-num{padding:13px 13px 12px}
+  .ind-num-val{font-size:28px}
+  .ind-num-un{font-size:15px}
+  .ind-listas{grid-template-columns:minmax(0,1fr);gap:10px}
+  .ind-filtros{margin-left:0;width:100%}
+  .ind-filtros .ind-campo{flex:1 1 0}
+  .ind .ind-filtros select.ind-sel{width:100%}
+  .ind-grafico{padding:12px 12px 10px}
+  .ind-barras-area,.ind-barras-eixo{gap:2px}
+  .ind-barra i::before{font-size:10px;padding:0}
+  .ind-barras-eixo span:nth-child(even){visibility:hidden}
+}
+/* 14/12/2026 (indicadores por carro): a tabela com cartoes vira um cartão por linha (rótulo em cima do valor).
+   14/12/2026 (indicadores de negócio): a partir de 820 px de bloco (e não 640), para as tabelas largas (placares,
+   ranking e carros) não rolarem de lado no tablet. */
+@container ind (max-width:640px){
+  .ind .ind-carros{padding:10px}
+  .ind .ind-filtros input.ind-busca{width:100%}
+  .ind .ind-carros-filtros .ind-campo{flex:1 1 140px}
+}
+@container ind (max-width:820px){
+  .ind .ind-tabela-cartoes{overflow:visible;border:0;background:none}
+  .ind .ind-tabela-cartoes .ind-tabela,.ind .ind-tabela-cartoes tbody{display:block}
+  .ind .ind-tabela-cartoes thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .ind .ind-tabela-cartoes tr{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:12px;margin:0 0 10px;
+    background:var(--ind-card);border:1px solid var(--ind-line);border-radius:8px}
+  .ind .ind-tabela-cartoes tr:last-child{margin-bottom:0}
+  .ind .ind-tabela-cartoes .ind-tabela td{position:static;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:0;border:0;
+    text-align:left;white-space:normal;background:none}
+  .ind .ind-tabela-cartoes .ind-tabela td::before{content:attr(data-rotulo);font-size:11.5px;font-weight:600;color:var(--ind-muted)}
+  /* 14/12/2026 (revisão): na célula melhor/pior o ::before é o rótulo (sem o tamanho e a máscara do ícone); o ícone + ou −
+     passa para antes do valor. */
+  .ind .ind-tabela-cartoes .ind-tabela td:is(.ind-melhor,.ind-pior)::before{display:block;width:auto;height:auto;margin:0;vertical-align:baseline;background:none;
+    -webkit-mask:none;mask:none;color:var(--ind-muted)}
+  .ind .ind-tabela-cartoes .ind-tabela td:is(.ind-melhor,.ind-pior) .ind-celula-val::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;
+    vertical-align:-1px;background:currentColor;-webkit-mask:var(--ind-ico) center/contain no-repeat;mask:var(--ind-ico) center/contain no-repeat}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-melhor .ind-celula-val::before{--ind-ico:var(--ind-ico-mais);color:var(--ind-melhor-ink)}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-pior .ind-celula-val::before{--ind-ico:var(--ind-ico-menos);color:var(--ind-pior-ink)}
+  .ind .ind-tabela-cartoes .ind-tabela td:first-child{grid-column:1/-1;padding-right:40px}
+  .ind .ind-tabela-cartoes .ind-tabela td:first-child::before{content:none}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-acoes{position:absolute;top:8px;right:8px;width:auto}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-acoes::before{content:none}
+  .ind .ind-tabela-cartoes .ind-celula-num{justify-content:flex-start}
+  .ind button.op-acao-mais{min-width:44px;min-height:44px}
+}
+@container ind (max-width:420px){
+  .ind-barra i::before{content:none}
+}
+@container ind (max-width:330px){
+  .ind-numeros,.ind-numeros-4{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.ind *{transition:none!important;animation:none!important}}
+
+/* ---------- 14/12/2026 (indicadores de negócio): tabela ordenável, célula com a linha curta (bruta · n), blocos ---------- */
+.ind .ind-tabela th button.ind-ordenar{display:inline-flex;align-items:center;gap:4px;min-height:0;height:auto;width:auto;margin:0;padding:0;border:0;border-radius:3px;
+  background:none;box-shadow:none;font:inherit;font-size:11.5px;font-weight:600;color:inherit;text-align:inherit;line-height:1.25;cursor:pointer;white-space:normal}
+.ind .ind-tabela th button.ind-ordenar:hover{color:var(--ind-text);text-decoration:underline;text-underline-offset:2px}
+.ind .ind-tabela th button.ind-ordenar::after{content:"\2195";font-size:10px;opacity:.45}
+.ind .ind-tabela th button.ind-ordenar.ind-ordem-desc::after{content:"\25BC";opacity:.9}
+.ind .ind-tabela th button.ind-ordenar.ind-ordem-asc::after{content:"\25B2";opacity:.9}
+.ind .ind-tabela th[aria-sort=ascending],.ind .ind-tabela th[aria-sort=descending]{color:var(--ind-text)}
+.ind-celula-taxa{flex-direction:column;align-items:flex-end;gap:1px}
+.ind-celula-linha{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:2px 8px}
+.ind-celula-sub{font-size:11.5px;color:var(--ind-muted);white-space:nowrap}
+.ind .ind-tabela :is(th,td).ind-pos{text-align:center;width:1%;min-width:44px;font-weight:650}
+.ind-bloco{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.ind .ind-bloco-filtros{margin-left:0;align-items:center}
+.ind .ind-bloco-filtros button.ind-bloco-limpar{align-self:center;padding:0 4px}
+.ind-bloco-contagem{font-size:12.5px;color:var(--ind-muted)}
+.ind-bloco-contagem:empty{display:none}
+.ind-bloco .ind-tabela-caixa{border-radius:6px}
+.ind-ranking.ind-lendo{opacity:.55}
+.ind-duas{display:grid;gap:14px 16px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+.ind-duas>.ind-secao{margin:0}
+.ind-duas .ind-lista{height:100%}
+.ind-cab button.ind-voltar{font-size:13.5px;margin-right:auto}
+@container ind (max-width:1100px){
+  .ind-duas{grid-template-columns:minmax(0,1fr)}
+}
+@container ind (max-width:640px){
+  .ind .ind-bloco{padding:10px}
+  .ind .ind-bloco-filtros .ind-campo{flex:1 1 140px}
+}
+@container ind (max-width:820px){
+  .ind .ind-tabela-cartoes .ind-celula-taxa{align-items:flex-start}
+  .ind .ind-tabela-cartoes .ind-celula-linha{justify-content:flex-start}
+  /* posição e nome na mesma linha do cartão */
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-pos{position:absolute;top:12px;left:12px;grid-column:auto;width:auto;min-width:0;padding:0;font-size:13px}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-pos::before{content:none}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-nome{grid-column:1/-1;padding-right:40px}
+  .ind .ind-tabela-cartoes .ind-tabela td.ind-nome::before{content:none}
+  .ind .ind-tabela-cartoes tr:has(td.ind-pos) td.ind-nome{padding-left:34px}
+}
+
+/* ---------- 15/12/2026 (pedido do João: "quando você apertar tem que ir direto pro lugar que tem as informações") ----------
+   Cartão de número, título e número da lista, célula da tabela e barra do gráfico clicáveis, com o MESMO visual: só o
+   cursor, o hover (borda ou fundo leve) e o foco visível mostram que abrem. A explicação fica no title/aria-label. */
+.ind .ind-num.ind-abre{cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.ind .ind-num.ind-abre:hover{border-color:var(--ind-accent);background:linear-gradient(var(--ind-hover),var(--ind-hover)),var(--ind-card)}
+.ind .ind-num.ind-abre:hover .ind-num-rot{color:var(--ind-accent-ink)}
+.ind .ind-num.ind-abre:focus-visible{border-radius:8px}
+.ind button.ind-lista-abrir{display:inline;min-height:0;height:auto;width:auto;max-width:100%;margin:0;padding:0;border:0;border-radius:3px;background:none;box-shadow:none;
+  font:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.ind button.ind-lista-abrir:hover{color:var(--ind-accent-ink);text-decoration:underline;text-underline-offset:2px}
+.ind button.ind-lista-qtd{min-height:0;height:auto;width:auto;margin:0;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;cursor:pointer;
+  font:inherit;font-size:30px;font-weight:650;line-height:1;letter-spacing:-.5px;color:var(--ind-text);font-variant-numeric:tabular-nums;text-align:left}
+.ind button.ind-lista-qtd.ind-zero{color:var(--ind-muted);font-weight:600}
+.ind button.ind-lista-qtd:hover{color:var(--ind-accent-ink)}
+.ind button.ind-celula-abrir{display:inline-flex;align-items:center;justify-content:inherit;gap:4px;min-height:0;height:auto;width:auto;max-width:100%;
+  margin:-2px -4px;padding:2px 4px;border:0;border-radius:4px;background:none;box-shadow:none;font:inherit;color:inherit;text-align:inherit;cursor:pointer}
+.ind button.ind-celula-abrir:hover{background:var(--ind-hover)}
+.ind button.ind-celula-abrir:hover :is(.ind-celula-val,strong){text-decoration:underline;text-underline-offset:2px}
+.ind button.ind-barra{min-width:0;min-height:0;height:100%;width:auto;margin:0;padding:0;border:0;border-radius:4px 4px 0 0;background:none;box-shadow:none;
+  font:inherit;color:inherit;cursor:pointer}
+.ind button.ind-barra:hover i,.ind button.ind-barra:focus-visible i{filter:brightness(1.15)}
+@container ind (max-width:820px){
+  .ind .ind-tabela-cartoes button.ind-celula-abrir{margin:0 -4px;justify-content:flex-start;text-align:left}
+}
+
+/* ---------- 15/12/2026 (pedido do João: "um botão de baixar em cada indicador com os dados usados") ----------
+   button.ind-baixar (exportar.js): só o ícone, 32 × 32 (alvo de toque), discreto até o hover/foco. No canto de cima do
+   cartão de número e da lista (.ind-com-baixar: posição absoluta; o rótulo/título deixa a folga), no cabeçalho da seção
+   (.ind-secao-acoes), na legenda do gráfico, na faixa em cima da tabela (.ind-tabela-barra) e no fim da barra de filtros
+   do placar/ranking. Desabilitado com aria-busy enquanto baixa. Aviso de erro: p.ind-aviso-baixar (role=alert). */
+/* 15/12/2026: o visual do modelo que o João mandou: quadradinho de 28 px com borda clara, fundo do cartão e o ícone escuro,
+   sempre visível. O ::after estende o alvo de toque para 32 px sem aumentar o desenho. */
+.ind button.ind-baixar{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;min-width:28px;min-height:28px;
+  margin:0;padding:0;border:1px solid var(--ind-line);border-radius:6px;background:var(--ind-card);box-shadow:0 1px 2px rgba(20,50,79,.06);color:var(--ind-text);cursor:pointer;line-height:1;
+  transition:color .15s ease,background-color .15s ease,border-color .15s ease}
+.ind button.ind-baixar::after{content:'';position:absolute;inset:-3px}
+.ind button.ind-baixar:hover{color:var(--ind-accent-ink);background:var(--ind-soft);border-color:var(--ind-eixo)}
+.ind button.ind-baixar:focus-visible{outline:3px solid var(--ind-foco);outline-offset:1px;border-radius:6px;color:var(--ind-accent-ink)}
+.ind button.ind-baixar:disabled,.ind button.ind-baixar[aria-busy=true]{cursor:progress;opacity:.55}
+.ind .ind-baixar-ico{display:block;width:14px;height:14px;flex:none;pointer-events:none}
+.ind .ind-com-baixar{position:relative}
+.ind :is(.ind-num,.ind-lista).ind-com-baixar>button.ind-baixar{position:absolute;top:8px;right:8px;z-index:1}
+.ind .ind-num.ind-com-baixar .ind-num-rot,.ind .ind-lista.ind-com-baixar .ind-lista-titulo{padding-right:32px}
+/* No cartão clicável, o hover do botão não acende o cartão (cada um mostra o seu). */
+.ind .ind-num.ind-abre:has(>button.ind-baixar:hover){border-color:var(--ind-line);background:var(--ind-card)}
+.ind .ind-num.ind-abre:has(>button.ind-baixar:hover) .ind-num-rot{color:var(--ind-muted)}
+.ind .ind-secao-acoes{display:inline-flex;align-items:center;gap:6px 10px;margin-left:auto;align-self:center}
+.ind .ind-secao-cab-baixar{justify-content:flex-end;margin-bottom:4px}
+.ind .ind-grafico-cab.ind-com-baixar{align-items:center}
+.ind .ind-grafico-cab.ind-com-baixar .ind-grafico-leg{margin-left:auto}
+.ind .ind-grafico-cab.ind-com-baixar>button.ind-baixar{margin:-2px 0}
+.ind .ind-tabela-barra{display:flex;justify-content:flex-end;margin:0 0 4px}
+.ind .ind-bloco-filtros>button.ind-baixar{margin-left:auto;align-self:center}
+.ind p.ind-aviso-baixar{margin:0 0 12px}
+@container ind (max-width:640px){
+  .ind :is(.ind-num,.ind-lista).ind-com-baixar>button.ind-baixar{top:6px;right:6px}
+}
+/* 15/12/2026 (pedido do usuário: as escritas cinzas em preto, como no Início da Gerência): no tema claro, os textos das
+   telas de indicadores ficam pretos (o azul e o vermelho dos destaques continuam). */
+html:not([data-theme=dark]) .ind{--ind-text:#0f172a;--ind-muted:#1f2933;--ind-ref:#1f2933}

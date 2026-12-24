@@ -1,6 +1,5 @@
 import {contaAlunoAutorizada,validarRedefinicaoAluno,registrarRedefinicaoAluno} from '../../shared/js/redefinicaoAluno.js';
 import {cadastroSemHistoriaMedicaAlheia,podeConsultarAdministrativoAluno,aulaSemAdministracaoAlheia,exigirAdministrativoAluno,vinculoAdministrativoAluno} from '../../shared/js/escopoAlunoAdministrativo.js';
-import {criarServicoAntecipacao} from '../../shared/js/servicoAntecipacao.js';
 import {validarAtestado,solicitarMedico} from '../../shared/js/solicitacoesMedicas.js';
 import {periodoDesempenho,desempenhoInstrutor} from '../../shared/js/desempenhoInstrutor.js';
 import {consultarSolicitacoesMedicas,obterSolicitacaoMedica,encaminharSolicitacaoMedica} from './solicitacoesOperador.js';
@@ -9,6 +8,7 @@ import * as regras from './dominioOperador.js';
 import {resumirCreditosRecepcao} from '../../aluno/js/domain/creditosRecepcao.js';
 import { atualizarExame } from './exames.js';
 import {editarCadastro,salvarExamesFicha,movimentarProva,linhaTempoAluno,provasDoAluno} from './fichaOperador.js';
+import {MARCA} from '../../shared/js/marca.js';
 // Porta de dados: ler() e alterar(transformacao) pertencem ao adaptador. Uma API
 // futura deve obter a identidade no servidor, filtrar consultas e autorizar cada
 // comando; nunca receber do navegador uma unidade arbitrária como autorização.
@@ -16,7 +16,6 @@ export function servicoOperador(adaptador, identidade, {prepararRedefinicao,prep
     regras.autorizar(identidade, 'consultar');
     const executar = (transformar) => adaptador.alterar(estado => transformar(estado));
     return Object.freeze({
-        ...criarServicoAntecipacao(adaptador,identidade),
         identidade,
         async detalhesInstrutor(id,consulta={}){
             const e=await adaptador.ler(),instrutor=regras.recursoAdministrativo(e,identidade,id);
@@ -44,7 +43,7 @@ export function servicoOperador(adaptador, identidade, {prepararRedefinicao,prep
                 const aluno=regras.alunoAutorizado(e,identidade,a.alunoId);if(regras.principal(aluno)!==regras.unidade(identidade.unidade))throw new Error('Atestados devem ser enviados ? recep??o da unidade principal do aluno.');const meta=await validarAtestado(arquivo),nova=solicitarMedico(aluno,a,e.recursos.map(r=>({...r,tipo:r.tipo==='Instrutores'?'instrutor':'veiculo'})),{id:operacaoId,documento:{...meta,id:operacaoId},observacoes});
                 if(nova===a)return e;
                 nova.cancelamento={...nova.cancelamento,responsavel:a.cancelamento?.responsavel||identidade.id,origem:a.cancelamento?.origem||'recepcao'};
-                const evento=nova.solicitacaoMedica.eventos.at(-1);evento.responsavel=identidade.id;evento.acao='Atestado anexado pela recepção; crédito retido para decisão da gerência.';nova.historico.at(-1).responsavel=identidade.id;
+                const evento=nova.solicitacaoMedica.eventos.at(-1);evento.responsavel=identidade.id;evento.acao='Atestado anexado; a '+MARCA+' retém o crédito até a decisão da Gerência.';nova.historico.at(-1).responsavel=identidade.id;
                 await guardarAtestado({id:operacaoId,alunoId:aluno.id,arquivo,hash:meta.hash});uploadNovo=true;
                 return {...e,aulas:e.aulas.map(x=>x.id===aulaId?nova:x)};
             });}catch(e){if(uploadNovo)await descartarUploadNaoSalvo(operacaoId);throw e;}
@@ -61,7 +60,7 @@ export function servicoOperador(adaptador, identidade, {prepararRedefinicao,prep
         async consultar() {
             const e=await adaptador.ler();
             const recursos=regras.consultarRecursos(e,identidade),ids=new Set(recursos.map(r=>r.id));
-            return {agendaMotos:regras.consultarAgendaMotos(e,identidade),agendaOnibus:regras.consultarAgendaOnibus(e,identidade),solicitacoesMedicas:consultarSolicitacoesMedicas(e,identidade),alunos:regras.consultarAlunos(e,identidade).map(a=>cadastroSemHistoriaMedicaAlheia(e,identidade,a)), cadastrosRecursos:regras.consultarCadastrosRecursos(e,identidade),recursos:recursos.map(r=>Object.fromEntries(['id','nome','tipo','categoria','categorias','unidade','ativo','disponivel','veiculoIds','instrutorId','horarioAlmoco','intervaloAlmoco','disponibilidade','disponibilidadeSemanal','bloqueios','bloqueiosUnidade','datasBloqueadas','feriadosUnidade','operacoesCarro','tipoCambio','temporarioOnibus',...(r.tipo==='Veículos'?['placa','identificacao','modelo']:[])].filter(k=>Object.hasOwn(r,k)).map(k=>[k,structuredClone(r[k])]))), aulas:regras.consultarAgenda({...e,aulas:e.aulas.map(a=>aulaSemAdministracaoAlheia(e,identidade,a))},identidade),
+            return {agendaMotos:regras.consultarAgendaMotos(e,identidade),agendaOnibus:regras.consultarAgendaOnibus(e,identidade),solicitacoesMedicas:consultarSolicitacoesMedicas(e,identidade),alunos:regras.consultarAlunos(e,identidade).map(a=>cadastroSemHistoriaMedicaAlheia(e,identidade,a)), cadastrosRecursos:regras.consultarCadastrosRecursos(e,identidade),recursos:recursos.map(r=>Object.fromEntries(['id','nome','tipo','categoria','categorias','unidade','ativo','disponivel','veiculoIds','instrutorId','horarioAlmoco','intervaloAlmoco','disponibilidade','disponibilidadeSemanal','bloqueios','bloqueiosUnidade','datasBloqueadas','feriadosUnidade','reservasProva','operacoesCarro','tipoCambio','temporarioOnibus',...(r.tipo==='Veículos'?['placa','identificacao','modelo','statusVeiculo','manutencao','preventiva']:[])].filter(k=>Object.hasOwn(r,k)).map(k=>[k,structuredClone(r[k])]))), aulas:regras.consultarAgenda({...e,aulas:e.aulas.map(a=>aulaSemAdministracaoAlheia(e,identidade,a))},identidade),
                 // Apenas ocupação dos próprios recursos, sem identidade de aluno,
                 // unidade externa ou ID de reserva de terceiros.
                 ocupacoes:e.aulas.filter(a=>a.categoria==='D'||ids.has(a.instrutorId)||ids.has(a.veiculoId)).map(a=>({categoria:a.categoria,data:a.data,inicio:a.inicio,fim:a.fim,status:a.status,instrutorId:ids.has(a.instrutorId)?a.instrutorId:undefined,veiculoId:ids.has(a.veiculoId)?a.veiculoId:undefined})),

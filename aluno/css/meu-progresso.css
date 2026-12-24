@@ -533,7 +533,7 @@ a {
    ========================================= */
 
 .progress-main {
-    width: calc(100% - 248px);
+    width: calc(100% - var(--sipa-sidebar, 244px));
 
     min-height: 100vh;
 
@@ -1123,133 +1123,157 @@ a {
 }
 
 
-/* =========================================
-   ESCALA PADRÃO
-   ========================================= */
-
-body {
-    zoom: .95;
-}
-
-/* =========================================
-   SIDEBAR — PADRÃO SIPA
-   ========================================= */
-
-.sipa-sidebar {
-    width: 228px !important;
-    padding: 22px 14px !important;
-}
-
-.sipa-sidebar-logo {
-    padding: 0 8px 20px !important;
-}
-
-.sipa-sidebar-logo-symbol {
-    width: 34px !important;
-    height: 34px !important;
-    min-width: 34px !important;
-}
-
-.sipa-sidebar-logo-symbol svg {
-    width: 34px !important;
-    height: 34px !important;
-}
-
-.sipa-sidebar-logo-text strong {
-    font-size: 17px !important;
-}
-
-.sipa-sidebar-logo-text span {
-    font-size: 6px !important;
-}
-
-.sipa-sidebar-menu {
-    margin-top: 25px !important;
-    gap: 5px !important;
-}
-
-.sipa-sidebar-title {
-    font-size: 7px !important;
-}
-
-.sipa-sidebar-link {
-    min-height: 42px !important;
-    padding: 8px 10px !important;
-    border-radius: 9px !important;
-    gap: 10px !important;
-    font-size: 10px !important;
-}
-
-.sipa-sidebar-icon {
-    width: 28px !important;
-    height: 28px !important;
-    min-width: 28px !important;
-    border-radius: 8px !important;
-    font-size: 13px !important;
-}
-
-.sipa-sidebar-bottom {
-    padding-top: 18px !important;
-}
-
-.sipa-sidebar-unit {
-    padding: 10px !important;
-}
-
-.sipa-sidebar-unit-text strong {
-    font-size: 8px !important;
-}
-
-.sipa-sidebar-unit-text small {
-    font-size: 7px !important;
-}
-
-.sipa-sidebar-logout {
-    min-height: 38px !important;
-    font-size: 9px !important;
-}
-
-/* =========================================
-   CORREÇÃO DE ESCALA — MEU PROGRESSO
-   ========================================= */
-
-html,
-body {
-    zoom: 1 !important;
-}
 /* Resumo por categoria: apenas a apresentação local, alimentada pelo serviço existente. */
-[data-sipa-local=aluno] .progress-main h1 { font-size:28px; }
-[data-sipa-local=aluno] .progress-main h2 { font-size:19px; line-height:1.4; }
-[data-sipa-local=aluno] .progress-header p { font-size:14px; }
-[data-sipa-local=aluno] .progress-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:stretch; }
-[data-sipa-local=aluno] .progress-card.category-progress-card { padding:18px; min-height:0; border-radius:14px; }
-[data-sipa-local=aluno] .category-progress-card dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px; margin:14px 0 0; }
-[data-sipa-local=aluno] .category-progress-card dt { font-size:12px; color:var(--sipa-texto-neutro); }
-[data-sipa-local=aluno] .category-progress-card dd { font-size:26px; line-height:1.4; font-weight:700; color:var(--sipa-texto-neutro); margin:2px 0 0; }
-[data-sipa-local=aluno] .progress-link-unit { font-size:14px; line-height:1.5; padding:12px 16px; color:var(--sipa-texto-neutro); }
-[data-sipa-local=aluno] .progress-bar-section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding:0; background:none; border:none; box-shadow:none; }
-[data-sipa-local=aluno] .category-evolution { background:#f7fafd; border:1px solid #d8e5f0; border-radius:14px; padding:18px; min-width:0; }
-[data-sipa-local=aluno] .progress-overview>.category-evolution { margin:0; }
-[data-sipa-local=aluno] .progress-overview>article h2 { margin-top:0; }
-[data-sipa-local=aluno] .category-evolution p { font-size:14px; color:var(--sipa-texto-neutro); margin:8px 0; }
-[data-sipa-local=aluno] .category-evolution > strong { font-size:24px; color:#1769aa; }
-[data-sipa-local=aluno] .category-progress-track { height:9px; border-radius:8px; background:#dceaf7; overflow:hidden; margin-top:12px; }
-[data-sipa-local=aluno] .category-progress-track > span { display:block; height:100%; border-radius:inherit; background:#1769aa; }
-[data-sipa-local=aluno] .progress-main [hidden] { display:none !important; }
-@media(max-width:650px) { [data-sipa-local=aluno] .progress-overview,[data-sipa-local=aluno] .progress-bar-section { grid-template-columns:minmax(0,1fr); } [data-sipa-local=aluno] .progress-main h1 { font-size:26px; } }
+[data-sipa-aluno] .progress-main h1 { font-size:28px; }
+[data-sipa-aluno] .progress-main h2 { font-size:var(--sipa-font-section); line-height:1.4; }
+[data-sipa-aluno] .progress-header p { font-size:14px; }
+[data-sipa-aluno] .progress-overview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:stretch; }
+[data-sipa-aluno] .progress-card.category-progress-card { padding:18px; min-height:0; border-radius:14px; container-type:inline-size; }
+[data-sipa-aluno] .category-progress-card dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:14px 0 0; }
+[data-sipa-aluno] .category-progress-card dl>div { display:flex; flex-direction:column-reverse; justify-content:flex-end; min-width:0; padding:10px 12px; border:1px solid #e3edf6; border-radius:10px; background:#f7fafd; }
+[data-sipa-aluno] .category-progress-card dt { font-size:12px; line-height:1.3; color:var(--sipa-texto-neutro); }
+[data-sipa-aluno] .category-progress-card dd { font-size:24px; line-height:1.2; font-weight:700; color:#12578f; margin:0 0 4px; }
+/* 4 números lado a lado só quando o próprio card tem largura para os rótulos (o card ocupa meia tela até 650px). */
+@container (min-width:480px) { [data-sipa-aluno] .category-progress-card dl { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+[data-sipa-aluno] .progress-link-unit { font-size:14px; line-height:1.5; padding:12px 16px; color:var(--sipa-texto-neutro); }
+[data-sipa-aluno] .progress-bar-section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; padding:0; background:none; border:none; box-shadow:none; }
+[data-sipa-aluno] .category-evolution { background:#f7fafd; border:1px solid #d8e5f0; border-radius:14px; padding:18px; min-width:0; }
+[data-sipa-aluno] .progress-overview>.category-evolution { margin:0; }
+[data-sipa-aluno] .progress-overview>article h2 { margin-top:0; }
+[data-sipa-aluno] .category-evolution p { font-size:14px; color:var(--sipa-texto-neutro); margin:8px 0; }
+[data-sipa-aluno] .category-evolution > strong { font-size:24px; color:#1769aa; }
+/* Sem porcentagem ("Ainda não iniciado"): o texto um pouco menor que o número. */
+[data-sipa-aluno] .category-evolution > strong.category-evolution-texto { font-size:18px; line-height:1.3; }
+[data-sipa-aluno] .category-progress-track { height:9px; border-radius:8px; background:#dceaf7; overflow:hidden; margin-top:12px; }
+[data-sipa-aluno] .category-progress-track > span { display:block; height:100%; border-radius:inherit; background:#1769aa; }
+[data-sipa-aluno] .progress-main [hidden] { display:none !important; }
+@media(max-width:650px) { [data-sipa-aluno] .progress-overview,[data-sipa-aluno] .progress-bar-section { grid-template-columns:minmax(0,1fr); } [data-sipa-aluno] .progress-main h1 { font-size:26px; } }
 
-[data-sipa-local=aluno] .progress-action-button { font-size:14px; padding:10px 14px; }
+[data-sipa-aluno] .progress-action-button { font-size:14px; padding:10px 14px; }
 
-[data-sipa-local=aluno] .progress-admin-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px; align-items:stretch; }
-[data-sipa-local=aluno] .progress-admin-section { background:var(--progress-card); color:var(--sipa-texto-neutro); border:1px solid var(--progress-border); min-width:0; }
-[data-sipa-local=aluno] .progress-admin-section dl { margin:12px 0 0; }
-[data-sipa-local=aluno] .progress-admin-section dl>div,[data-sipa-local=aluno] .progress-admin-section li { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--progress-border-light); font-size:14px; overflow-wrap:anywhere; }
-[data-sipa-local=aluno] .progress-admin-section dt { color:var(--sipa-texto-neutro); }
-[data-sipa-local=aluno] .progress-admin-section dd { margin:0; text-align:right; font-size:14px; }
-[data-sipa-local=aluno] .progress-admin-section small { display:block; color:var(--sipa-texto-neutro); font-size:12px; margin-top:4px; }
-[data-sipa-local=aluno] .progress-admin-provas li { flex-wrap:wrap; }
-[data-sipa-local=aluno] .progress-admin-provas li strong { font-size:14px; font-weight:600; }
-[data-sipa-local=aluno] .progress-admin-provas h3 { font-size:15px; margin:16px 0 4px; }
-[data-sipa-local=aluno] .progress-admin-provas ol { list-style:none; margin:0; padding:0; }
-[data-sipa-local=aluno] .progress-admin-note { color:var(--sipa-texto-neutro); font-size:13px; line-height:1.5; margin:8px 0; }
-@media(max-width:650px){[data-sipa-local=aluno] .progress-admin-grid { grid-template-columns:minmax(0,1fr); } [data-sipa-local=aluno] .progress-admin-section dl>div,[data-sipa-local=aluno] .progress-admin-section li { flex-wrap:wrap; } [data-sipa-local=aluno] .progress-admin-section dd { text-align:left; }}
+/* Sua habilitação: um card só, na altura do conteúdo. Exames em 4 cards (2 em telas estreitas) e provas como etapas.
+   Só o ícone e a borda do selo mudam de cor (verde aprovado, cinza pendente, laranja vencendo/vencido); o resto segue o azul do SIPA. */
+[data-sipa-aluno] .progress-admin-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin-top:16px; align-items:start; }
+[data-sipa-aluno] .progress-admin-section { background:var(--progress-card); color:var(--sipa-texto-neutro); border:1px solid var(--progress-border); min-width:0; }
+[data-sipa-aluno] .progress-habilitacao { padding:18px; border-radius:14px; container-type:inline-size; }
+[data-sipa-aluno] .progress-habilitacao>header { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 16px; }
+[data-sipa-aluno] .progress-habilitacao h2 { margin:0; }
+[data-sipa-aluno] .progress-habilitacao-resumo { margin:0; font-size:14px; font-weight:600; color:#12578f; }
+[data-sipa-aluno] .progress-habilitacao h3 { font-size:15px; margin:16px 0 8px; }
+[data-sipa-aluno] .progress-exames,[data-sipa-aluno] .progress-etapas { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+[data-sipa-aluno] .progress-exames { grid-template-columns:repeat(4,minmax(0,1fr)); }
+[data-sipa-aluno] .progress-exame { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; padding:12px; border:1px solid #d8e5f0; border-radius:10px; background:#fff; }
+[data-sipa-aluno] .progress-habilitacao .progress-exame strong { display:block; margin:0; font-size:14px; font-weight:600; line-height:1.3; color:var(--sipa-texto-neutro); overflow-wrap:anywhere; }
+[data-sipa-aluno] .progress-habilitacao .progress-exame small { display:block; margin:0; font-size:12px; line-height:1.35; color:var(--sipa-texto-neutro); }
+[data-sipa-aluno] .progress-habilitacao .progress-exame .progress-exame-registro { font-size:11px; }
+[data-sipa-aluno] .progress-selo { --selo:#5f6b7a; display:inline-flex; align-items:center; gap:5px; padding:3px 9px 3px 6px; border:1.5px solid var(--selo); border-radius:999px; background:transparent; color:var(--sipa-texto-neutro); font-size:12px; font-weight:600; line-height:1.3; white-space:nowrap; }
+[data-sipa-aluno] .progress-selo svg { flex:none; width:14px; height:14px; fill:none; stroke:var(--selo); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+[data-sipa-aluno] .progress-selo[data-tom=ok] { --selo:#1a7f37; }
+[data-sipa-aluno] .progress-selo[data-tom=alerta] { --selo:#b54708; }
+[data-sipa-aluno] .progress-etapas { grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); }
+[data-sipa-aluno] .progress-etapa { display:flex; align-items:flex-start; gap:10px; min-width:0; padding:12px; border:1px solid #d8e5f0; border-radius:10px; background:#fff; }
+[data-sipa-aluno] .progress-etapa-marca { flex:none; display:grid; place-items:center; width:24px; height:24px; box-sizing:border-box; border:2px solid #b8cfe3; border-radius:50%; color:#47637b; font-size:11px; font-weight:700; }
+[data-sipa-aluno] .progress-etapa-texto { display:flex; flex-direction:column; gap:2px; min-width:0; }
+[data-sipa-aluno] .progress-habilitacao .progress-etapa-texto strong { display:block; margin:0; font-size:13px; font-weight:600; line-height:1.3; color:var(--sipa-texto-neutro); }
+[data-sipa-aluno] .progress-etapa-situacao { font-size:13px; line-height:1.35; color:var(--sipa-texto-neutro); overflow-wrap:anywhere; }
+[data-sipa-aluno] .progress-habilitacao .progress-etapa-texto small { display:block; margin:0; font-size:12px; line-height:1.35; color:var(--sipa-texto-neutro); }
+[data-sipa-aluno] .progress-etapa[data-estado=feito] .progress-etapa-marca { border-color:#1769aa; background:#1769aa; color:#fff; }
+[data-sipa-aluno] .progress-etapa[data-estado=atual] { border-color:#1769aa; }
+[data-sipa-aluno] .progress-etapa[data-estado=atual] .progress-etapa-marca { border-color:#1769aa; color:#12578f; }
+[data-sipa-aluno] .progress-etapa[data-estado=falhou] .progress-etapa-marca { border-color:#b54708; color:#b54708; }
+[data-sipa-aluno] .progress-admin-note { color:var(--sipa-texto-neutro); font-size:13px; line-height:1.5; margin:8px 0; }
+[data-sipa-aluno] .progress-habilitacao>.progress-admin-note { margin:12px 0 0; }
+@container (max-width:640px) { [data-sipa-aluno] .progress-exames { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:500px) { [data-sipa-aluno] .progress-habilitacao { padding:14px; } [data-sipa-aluno] .progress-exame,[data-sipa-aluno] .progress-etapa { padding:10px; } [data-sipa-aluno] .progress-selo { white-space:normal; } }
+/* 17/11/2026 (pedido do usuário): Meu progresso mais limpo: um cartão por categoria (lado a lado em tela larga), números
+   menores e o avanço dentro do cartão, em uma linha com selo e barra. */
+[data-sipa-aluno] .progress-overview{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+[data-sipa-aluno] .progress-card.category-progress-card{display:flex;flex-direction:column;padding:16px 18px}
+[data-sipa-aluno] .category-progress-card>h2{font-size:15px;margin:0}
+@media (min-width:768px){[data-sipa-aluno] .category-progress-card dl{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;margin:12px 0 0}}
+[data-sipa-aluno] .category-progress-card dl>div{padding:8px 10px}
+[data-sipa-aluno] .category-progress-card dd{font-size:19px;line-height:1.15;color:#14263a;margin:0 0 2px}
+[data-sipa-aluno] .category-progress-card dt{font-size:11.5px}
+[data-sipa-aluno] .category-evolution.category-evolution-dentro{margin:14px 0 0;padding:12px 0 0;border:0;border-top:1px solid #e3ecf4;border-radius:0;background:none}
+[data-sipa-aluno] .category-evolution-linha{display:flex;align-items:center;justify-content:space-between;gap:8px}
+[data-sipa-aluno] .category-evolution-titulo{font-size:13px;font-weight:700;color:#14263a}
+[data-sipa-aluno] .category-evolution-dentro>.category-evolution-linha>strong{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:999px;background:#eaf3fb;color:#12578f;font-size:12.5px;font-weight:700;line-height:1}
+[data-sipa-aluno] .category-evolution-dentro>.category-evolution-linha>strong.category-evolution-texto{background:#f1f4f7;color:#5a6c7e}
+[data-sipa-aluno] .category-evolution-dentro>p{margin:6px 0 0;font-size:12.5px}
+[data-sipa-aluno] .category-evolution-dentro .category-progress-track{height:7px;margin-top:8px}
+html[data-sipa-theme=aluno][data-theme=dark] .category-progress-card dd{color:#e6eef6!important}
+html[data-sipa-theme=aluno][data-theme=dark] .category-evolution.category-evolution-dentro{border-top-color:#2b4560!important;background:none!important}
+html[data-sipa-theme=aluno][data-theme=dark] .category-evolution-titulo{color:#e6eef6}
+html[data-sipa-theme=aluno][data-theme=dark] .category-evolution-dentro>.category-evolution-linha>strong{background:#1b3248;color:#bfe0fb}
+/* 17/11/2026: o PDF do agendamento da prova como botão (antes ficava como texto solto). */
+[data-sipa-aluno] .progress-agendamentos-prova{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid #e3ecf4}
+[data-sipa-aluno] .progress-agendamentos-prova>h3{flex:1 1 100%;margin:0 0 2px}
+[data-sipa-aluno] .progress-pdf-prova{display:inline-flex;align-items:center;gap:10px;min-height:42px;padding:8px 14px;border:1px solid #bcd3e8;border-radius:10px;background:#fff;color:#12578f;font:inherit;font-size:13.5px;font-weight:600;line-height:1.35;text-align:left;cursor:pointer}
+[data-sipa-aluno] .progress-pdf-prova::before{content:"PDF";flex:none;padding:3px 6px;border-radius:5px;background:#e3eefa;color:#12578f;font-size:10.5px;font-weight:800;letter-spacing:.04em}
+[data-sipa-aluno] .progress-pdf-prova:hover{background:#eef5fc;border-color:#1769aa}
+[data-sipa-aluno] .progress-pdf-prova:disabled{opacity:.6;cursor:default}
+html[data-sipa-theme=aluno][data-theme=dark] .progress-agendamentos-prova{border-top-color:#2b4560}
+html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova{background:#16293d;border-color:#2b4560;color:#bfe0fb}
+html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova::before{background:#1b3248;color:#bfe0fb}
+/* 04/12/2026 (tarefa 13): com mais de uma prova futura, a mais próxima em destaque (borda forte e selo "Próxima"). */
+[data-sipa-aluno] .progress-pdf-prova.progress-pdf-prova-proxima{border-color:#1769aa;background:#eaf3fb;box-shadow:inset 3px 0 0 #1769aa}
+[data-sipa-aluno] .progress-pdf-prova-selo{flex:none;padding:2px 8px;border-radius:999px;background:#1769aa;color:#fff;font-size:11px;font-weight:700;line-height:1.4}
+html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova.progress-pdf-prova-proxima{background:#1b3248;border-color:#69a2ff;box-shadow:inset 3px 0 0 #69a2ff}
+html[data-sipa-theme=aluno][data-theme=dark] .progress-pdf-prova-selo{background:#69a2ff;color:#0f1d2c}
+
+/* 24/11/2026: o pedido de liberação para agendar, na etapa "Liberação para agendamento". */
+[data-sipa-aluno] .progress-liberacao-botao { justify-self:start; margin-top:8px; padding:8px 14px; border:0; border-radius:10px; background:#1769aa; color:#fff; font-weight:700; font-size:13px; cursor:pointer; }
+[data-sipa-aluno] .progress-liberacao-botao:disabled { opacity:.6; cursor:wait; }
+[data-sipa-aluno] .progress-liberacao-botao:focus-visible { outline:3px solid #8bc1ee; outline-offset:2px; }
+
+/* 14/12/2026 (rodada da agIA, jornada, prévia aprovada): "Sua jornada" com as etapas da API por fase, o próximo passo, o
+   pedido de liberação e o aviso da agIA. Estados novos: aguardando (ainda será liberada) e dispensada (já habilitado). */
+[data-sipa-aluno] .progress-aviso-agia{display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 14px;align-items:start;margin:18px 0 0;padding:16px 18px;border:1px solid #b9d5ee;border-radius:14px;background:#eef6fd;color:#10233f}
+[data-sipa-aluno] .progress-agia-selo{grid-row:1/span 4;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;border:1px solid #b9d5ee;color:#0b2f55}
+[data-sipa-aluno] .progress-agia-selo svg{width:28px;height:28px}
+[data-sipa-aluno] .progress-aviso-de{margin:0;font-size:12px;font-weight:600;color:#47637b}
+[data-sipa-aluno] .progress-aviso-agia strong{font-size:17px;line-height:1.3;color:#0d3a63}
+[data-sipa-aluno] .progress-aviso-agia p{margin:0;font-size:14px;line-height:1.45}
+[data-sipa-aluno] .progress-aviso-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:8px}
+[data-sipa-aluno] .progress-aviso-acoes span{font-size:13px;color:#47637b}
+[data-sipa-aluno] .progress-aviso-botao,[data-sipa-aluno] .progress-proxima .progress-liberacao-botao{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border:0;border-radius:10px;background:#1769aa;color:#fff;font-family:inherit;font-size:14px;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer}
+[data-sipa-aluno] .progress-aviso-botao:focus-visible{outline:3px solid #8bc1ee;outline-offset:2px}
+[data-sipa-aluno] .progress-jornada-barra{margin-top:10px}
+[data-sipa-aluno] .progress-jornada-autoescola{margin:18px 0 0;font-size:14px;color:var(--sipa-texto-neutro);overflow-wrap:anywhere}
+[data-sipa-aluno] .progress-jornada-matricula+.progress-jornada-matricula{margin-top:8px;padding-top:4px;border-top:1px solid #e3ecf4}
+[data-sipa-aluno] .progress-proxima{display:grid;gap:6px;margin:14px 0 4px;padding:14px 16px;border:1px solid #d8e5f0;border-left:4px solid #1769aa;border-radius:10px;background:#f7fafd}
+[data-sipa-aluno] .progress-proxima[data-tom=espera]{border-left-color:#c98a1c}
+[data-sipa-aluno] .progress-proxima[data-tom=ok]{border-left-color:#1a7f37}
+[data-sipa-aluno] .progress-proxima[data-tom=alerta]{border-left-color:#b42318}
+[data-sipa-aluno] .progress-proxima strong{font-size:15px;line-height:1.35;color:#0d3a63}
+[data-sipa-aluno] .progress-proxima p{margin:0;font-size:14px;line-height:1.45;color:var(--sipa-texto-neutro);overflow-wrap:anywhere}
+[data-sipa-aluno] .progress-proxima .progress-liberacao-botao{justify-self:start;margin-top:4px}
+[data-sipa-aluno] .progress-jornada-etapas{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+[data-sipa-aluno] .progress-etapa:is([data-estado=aguardando],[data-estado=dispensada]){background:#f5f8fb}
+[data-sipa-aluno] .progress-etapa:is([data-estado=aguardando],[data-estado=dispensada]) .progress-etapa-marca{border-color:#d3dde6;color:#5a6c7e}
+[data-sipa-aluno] .progress-etapa[data-estado=dispensada] .progress-etapa-marca{border-style:dashed}
+[data-sipa-aluno] .progress-etapa[data-estado=falhou]{border-color:#f0c7a8}
+[data-sipa-aluno] .progress-etapa-selo{font-size:12px;font-weight:700;color:#12578f}
+[data-sipa-aluno] .progress-etapa[data-estado=feito] .progress-etapa-selo{color:#1a7f37}
+[data-sipa-aluno] .progress-etapa[data-estado=atual] .progress-etapa-selo{color:#9a5b00}
+[data-sipa-aluno] .progress-etapa[data-estado=falhou] .progress-etapa-selo{color:#b54708}
+[data-sipa-aluno] .progress-etapa:is([data-estado=aguardando],[data-estado=dispensada]) .progress-etapa-selo{color:#5a6c7e}
+@media(max-width:500px){[data-sipa-aluno] .progress-aviso-agia{grid-template-columns:minmax(0,1fr)}[data-sipa-aluno] .progress-agia-selo{grid-row:auto}[data-sipa-aluno] .progress-aviso-botao{flex:1 1 auto}}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-aviso-agia{background:#13263a;border-color:#2f5677;color:#e6eef6}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-agia-selo{background:#0f1c2a;border-color:#2f5677;color:#e6eef6}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-aviso-agia strong{color:#bfe0fb}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] :is(.progress-aviso-de,.progress-aviso-acoes span){color:#a9bccd}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] :is(.progress-aviso-botao,.progress-proxima .progress-liberacao-botao){background:#1769aa;color:#fff;box-shadow:inset 0 0 0 1px #2388d9}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-proxima{background:#13263a;border-color:#2b4560}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-proxima[data-tom=espera]{border-left-color:#d9a441}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-proxima[data-tom=ok]{border-left-color:#4cc27a}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-proxima[data-tom=alerta]{border-left-color:#ffb4ab}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-proxima:not([data-tom]){border-left-color:#3997e5}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-proxima strong{color:#bfe0fb}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-jornada-matricula+.progress-jornada-matricula{border-top-color:#2b4560}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-etapa-selo{color:#bfe0fb}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-etapa[data-estado=feito] .progress-etapa-selo{color:#9fe0b8}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-etapa[data-estado=atual] .progress-etapa-selo{color:#f3d38b}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-etapa[data-estado=falhou] .progress-etapa-selo{color:#f5a65b}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-etapa:is([data-estado=aguardando],[data-estado=dispensada]) .progress-etapa-selo{color:#a9bccd}
+html[data-sipa-theme=aluno][data-theme=dark] [data-sipa-aluno] .progress-etapa:is([data-estado=aguardando],[data-estado=dispensada]) .progress-etapa-marca{border-color:var(--sipa-border);color:#a9bccd}

@@ -4,10 +4,11 @@
 .op-unidade .op-main {padding-bottom:24px}
 .op-unidade .op-main>article:first-child {margin:14px 0 0;padding:12px 16px;box-shadow:none;border-radius:10px}
 .op-unidade .op-main>article:first-child h2 {font-size:11px;letter-spacing:.6px;color:var(--progress-blue)}
-.op-unidade [data-op-panel]>article+article {margin-top:16px}
+.op-unidade [data-op-panel]>:is(article,.op-card)+:is(article,.op-card),.op-unidade [data-op-panel]>:is(article,.op-card)+[data-adm-extra]>:first-child,.op-unidade [data-adm-extra]>*+* {margin-top:16px}
 .op-unidade .op-card {padding:18px;border-radius:12px;box-shadow:0 3px 14px #163d6308}
 .op-unidade .op-card>h2 {margin-bottom:12px}
 .op-unidade .op-notice {display:block;padding:12px 16px}
+.op-unidade .op-notice[hidden] {display:none}
 .op-unidade .op-notice p {margin-top:4px}
 .op-unidade label {display:grid;gap:6px;font-size:12px;min-width:0;color:var(--sipa-texto-neutro)}
 .op-unidade input,.op-unidade select,.op-unidade textarea {font:inherit;width:100%;min-height:40px;border:1px solid var(--op-line);border-radius:8px;padding:9px 11px;background:var(--progress-card);color:var(--sipa-texto-neutro);max-width:100%}
@@ -27,7 +28,10 @@
 html[data-theme=dark] .op-unidade [data-op-panel=cadastro] [aria-invalid=true] {border-color:#ffb4b7}
 html[data-theme=dark] .op-unidade .op-cadastro-erro {color:#ffb4b7}
 @media(max-width:760px){.op-unidade .op-cadastro-quantidades{grid-template-columns:minmax(0,1fr)}}
-.op-unidade .op-local-filters {display:grid;grid-template-columns:minmax(160px,1.4fr) repeat(4,minmax(100px,1fr));gap:10px;margin-bottom:12px}
+.op-unidade .op-local-filters {display:grid;grid-template-columns:minmax(160px,1.4fr) repeat(4,minmax(100px,1fr)) auto;gap:10px;margin-bottom:12px}
+/* 07/12/2026 (Adriano 7.2 e 7.6): com a modalidade de ingresso e a LADV, são 7 filtros: 4 por linha (a busca mais larga),
+   3 até 1180 px e 2 no celular, sem rolagem lateral. */
+.op-unidade .op-local-filters.op-filtros-aptidao {grid-template-columns:minmax(170px,1.5fr) repeat(3,minmax(0,1fr))}
 .op-unidade .op-aluno-filter {display:grid;gap:6px;min-width:0;align-content:start}
 .op-unidade .op-aluno-filter-input {display:flex;align-items:stretch;gap:5px;min-width:0}
 .op-unidade .op-aluno-filter-input :is(input,select) {min-width:0;flex:1;width:0}
@@ -36,7 +40,7 @@ html[data-theme=dark] .op-unidade .op-cadastro-erro {color:#ffb4b7}
 .op-unidade .op-aluno-search-button {display:grid;place-items:center;width:38px;min-height:40px;flex-shrink:0;border:1px solid var(--op-line);border-radius:8px;background:var(--op-soft);color:var(--progress-blue)}
 .op-unidade .op-aluno-search-button svg {width:16px;height:16px}
 .op-unidade .op-aluno-search-button:hover {border-color:var(--progress-blue);background:var(--progress-card-hover)}
-.op-unidade .op-aluno-filter-actions {grid-column:1/-1;display:flex;justify-content:flex-end}
+.op-unidade .op-aluno-filter-actions {display:flex;align-items:flex-end}
 .op-unidade .op-aluno-filter-actions button {min-height:32px;padding:6px 10px;font-size:11px}
 @media(max-width:760px){.op-unidade .op-local-filters>.op-aluno-filter:first-child{grid-column:1/-1}}
 .op-unidade .op-help {color:var(--sipa-texto-neutro);font-size:12px;line-height:1.65;margin:8px 0}
@@ -96,6 +100,7 @@ html[data-theme=dark] .op-unidade [data-op-confirmar-cadastro] {background:#1829
 html[data-theme=dark] .op-unidade .op-confirm-item {background:#203247}
 @media(max-width:520px){.op-unidade .op-confirm-item{padding:8px 10px}.op-unidade [data-op-confirmar-cadastro]>.op-dialog-heading h2{font-size:20px}.op-unidade .op-confirm-actions button{padding:9px 11px;font-size:12px}}
 .op-unidade .op-dialog button {margin:3px}
+.op-unidade .op-dialog .sipa-select-busca-botao {margin:0}
 .op-unidade .op-dialog details {margin-top:18px}
 .op-unidade .op-dialog summary {cursor:pointer;font-size:13px;font-weight:600}
 .op-unidade .op-demo-feedback {color:var(--progress-blue);background:var(--op-soft);border:1px solid var(--op-line);padding:12px;border-radius:8px}
@@ -104,19 +109,22 @@ html[data-theme=dark] .op-unidade .op-confirm-item {background:#203247}
 .op-unidade .op-menu-mobile {display:none}
 .op-unidade .op-topbar {flex-wrap:wrap}
 .op-unidade .op-topbar .op-unit-chip {margin-left:auto}
+/* 13/11/2026: seletor de unidade de quem atende mais de uma (fica no lugar do chip). */
+.op-unidade .op-topbar .op-unit-select {width:auto;min-width:170px;max-width:240px;margin:0;padding:8px 11px;border-radius:8px;border:1px solid #c6d8e8;background:#f7fafd80;font:inherit;font-size:11px;font-weight:600;color:var(--sipa-texto-neutro);cursor:pointer}
 html[data-theme=dark] .operador-page {--progress-bg:#101c2c;--progress-bg-secondary:#101c2c;--progress-card:#18293d;--progress-card-hover:#20364d;--progress-text:#e7eff7;--progress-text-secondary:#b5c8db;--progress-text-muted:#b5c8db;--progress-border:#3a5068;--progress-border-light:#3a5068;--progress-blue:#82c4ff;--progress-blue-dark:#1769aa;background:#101c2c;color:var(--sipa-texto-claro)}
 html[data-theme=dark] .op-unidade {--op-soft:#20364d;--op-muted:#b5c8db;--op-line:#3a5068}
 html[data-theme=dark] .operador-page .op-button-primary {background:#1769aa;border-color:#337fb8;color:#fff}
 html[data-theme=dark] .operador-page .op-button-outline,html[data-theme=dark] .operador-page .op-close {color:#82c4ff;border-color:#54708c}
 html[data-theme=dark] .operador-page .op-button-outline:hover:not(:disabled) {background:#29425e}
-html[data-theme=dark] .operador-page :is(.op-notice,.op-badge,.op-unit-chip,.op-agenda-filter-panel,.op-agenda .op-agenda-modos,.op-agenda-day,.op-month-day,.op-month-weekday,.op-slot-disponivel,.op-aula-card,.op-aula-destaque) {background:#20364d;border-color:#3a5068;color:#d6e7f6}
+html[data-theme=dark] .operador-page :is(.op-notice,.op-badge,.op-unit-chip,.op-unit-select,.op-agenda-filter-panel,.op-agenda .op-agenda-modos,.op-agenda-day,.op-month-day,.op-month-weekday,.op-slot-disponivel,.op-aula-card,.op-aula-destaque) {background:#20364d;border-color:#3a5068;color:#d6e7f6}
 html[data-theme=dark] .operador-page :is(.op-agenda-nav h2,.op-notice strong,.op-day-heading,.op-slot-disponivel,.op-month-count,.op-month-special,.op-month-event,.op-summary-list li,.op-booking-resumo,.op-day-heading span,.op-agenda-toolbar>label,.op-agenda-legenda,.op-agenda-filter-panel summary,.op-aula-data,.op-aula-recursos,.op-aula-horario,.op-aula-destaque h3,.op-close) {color:#b5c8db}
 html[data-theme=dark] .operador-page :is(.op-agenda-slot>time,.op-day-heading,.op-month-day.op-closed,.op-month-day.op-outside,.op-week-grid .op-agenda-fechada,.op-slot-almoco) {background:#293749;border-color:#3a5068;color:#b5c8db}
 html[data-theme=dark] .operador-page .op-month-event {background:#29425e}
 html[data-theme=dark] .operador-page .op-aula-evento {background:#20364d;border-color:#3a5068}
 html[data-theme=dark] .operador-page .op-evento-nome {color:var(--sipa-texto-claro)}
 html[data-theme=dark] .op-unidade [role=alert],html[data-theme=dark] .op-unidade [data-erro=true] {color:#ffb4b7}
-@media(max-width:1180px){.op-unidade .op-local-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1180px){.op-unidade .op-local-filters,.op-unidade .op-local-filters.op-filtros-aptidao{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.op-unidade .op-local-filters.op-filtros-aptidao{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.op-unidade .op-main{margin-left:0;padding:0 16px 24px}.op-unidade .op-sidebar{display:flex;visibility:hidden;transform:translateX(-100%);width:228px;z-index:1200}.op-unidade .op-sidebar.op-open{visibility:visible;transform:none;box-shadow:14px 0 50px #071b4260}.op-unidade .op-menu-mobile{display:inline-flex}.op-unidade .op-topbar{gap:8px;padding:12px 0}.op-unidade .op-topbar>span:first-of-type{display:none}.op-unidade .op-local-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.op-unidade .op-local-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.op-unidade .op-local-filters>label:first-child{grid-column:1/-1}.op-unidade .op-form-grid{grid-template-columns:1fr}.op-unidade .op-header{align-items:flex-start;flex-wrap:wrap}.op-unidade .op-card{padding:14px}.op-unidade .op-dialog{padding:18px}.op-unidade .op-topbar .op-unit-chip{font-size:9px;padding:7px}.op-unidade .op-topbar button{padding:7px;min-height:36px}.op-unidade .op-fields{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){.op-unidade *{scroll-behavior:auto;transition:none}}
 /* Neutraliza somente o antigo cabeçalho horizontal móvel do Operador. */
@@ -165,11 +173,6 @@ html[data-theme=dark] .operador-page .op-unidade .op-acompanhamento [aria-invali
 .op-tentativas-anteriores h4{margin:18px 0 10px}
 .op-prova-resultado{padding:10px 12px;margin:8px 0;border:1px solid var(--op-line);border-radius:8px;background:var(--op-soft);overflow-wrap:anywhere}
 .op-prova-resultado p{margin:5px 0 0;color:var(--sipa-texto-neutro);line-height:1.5}
-.op-timeline-filtros{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;align-items:end}
-.op-timeline-evento{border-left:2px solid var(--op-line);padding:8px 12px;margin:0 0 8px;background:var(--op-soft);border-radius:0 8px 8px 0;overflow-wrap:anywhere}
-.op-timeline-evento>strong{display:block;margin-top:4px;font-size:14px}
-.op-timeline-evento p{margin:5px 0;font-size:13px}
-.op-timeline-evento small{font-size:11px;color:var(--sipa-texto-neutro)}
 .op-linha-tempo h5{font-size:13px;margin:16px 0 8px}
 .op-unidade .op-dialog [data-op-editar-cadastro] [aria-invalid=true]{border:2px solid #b42318}
 html[data-theme=dark] .operador-page .op-unidade .op-dialog [data-op-editar-cadastro] [aria-invalid=true]{border-color:#ffb4ab}
@@ -181,6 +184,17 @@ html[data-theme=dark] .operador-page .op-unidade :is(.op-prova-form,[data-op-aca
 .op-acompanhamento[data-op-exames-ficha] .op-acompanhamento-simples>label:first-child{grid-template-columns:minmax(0,1fr) minmax(130px,1fr)}
 @media(min-width:761px){.op-prova-form{grid-template-columns:minmax(0,1fr) minmax(140px,.7fr) auto;align-items:end}.op-prova-form>.op-ficha-acoes{grid-column:3;grid-row:1}.op-prova-form>p{grid-row:2;grid-column:1/-1}.op-prova-form .op-button{font-size:12px;padding:8px 10px}}
 @media(max-width:760px){.op-acompanhamento[data-op-exames-ficha]{grid-template-columns:1fr}}
+/* Autorizações (LADV e liberação): um bloco por autorização, com os quatro campos lado a lado. */
+.op-acompanhamento[data-op-exames-ficha]+h4{margin:22px 0 0}
+/* 08/12/2026 (rodada da agIA, B2): o bloco do curso teórico ("Processo de formação") entre os exames e as autorizações, com o mesmo respiro. */
+.op-acompanhamento[data-op-curso-teorico]{margin-top:22px}
+.op-acompanhamento[data-op-curso-teorico]+h4{margin:22px 0 0}
+.op-acompanhamento[data-op-autorizacao]{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;align-items:end;margin-top:10px;padding:14px 16px;border:1px solid var(--op-line);border-radius:10px;background:var(--op-soft)}
+.op-acompanhamento[data-op-autorizacao]>h4{grid-column:1/-1;margin:0}
+.op-unidade .op-dialog .op-acompanhamento[data-op-autorizacao]>label{display:grid;gap:6px;margin:0;min-width:0}
+.op-acompanhamento[data-op-autorizacao]>button{grid-column:1/-1}
+@media(max-width:900px){.op-acompanhamento[data-op-autorizacao]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.op-acompanhamento[data-op-autorizacao]{grid-template-columns:minmax(0,1fr)}}
 /* Um único backdrop nativo, independente da aba. Conter a rolagem evita
    movimentar/recompor a página filtrada quando o conteúdo chega ao limite. */
 .op-unidade [data-op-ficha]{overscroll-behavior:contain;scrollbar-gutter:stable}
@@ -200,9 +214,9 @@ html[data-theme=dark] .operador-page .op-unidade :is(.op-prova-form,[data-op-aca
 [data-theme=dark] .op-reserva-resultados button{background:#182b40;border-color:#38516d}
 .op-agenda-toolbar>[class]{min-width:0}
 
-/* Somente as divisórias existentes da agenda da Recepção; espessuras preservadas. */
-#operador-conteudo .op-agenda :is(.op-week-grid,.op-agenda-day,.op-agenda-slot,.op-day-heading,.op-week-hours>*,.op-agenda-slot>time,.op-month-grid){border-color:#000000}
-#operador-conteudo .op-agenda .op-month-grid{background:#000000}
+/* Somente as divisórias existentes da agenda da Recepção; espessuras preservadas. 10/11/2026: o tom suave das agendas. */
+#operador-conteudo .op-agenda :is(.op-week-grid,.op-agenda-day,.op-agenda-slot,.op-day-heading,.op-week-hours>*,.op-agenda-slot>time,.op-month-grid){border-color:var(--agenda-divisoria,#4b5563)}
+#operador-conteudo .op-agenda .op-month-grid{background:var(--agenda-divisoria,#4b5563)}
 
 /* Detalhes de veículos e equipamentos: somente leitura e ações já autorizadas. */
 .op-unidade .op-dialog.op-resource-details{width:min(900px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:24px;flex-direction:column;overflow:hidden;font-size:13px;background:var(--progress-card);box-shadow:0 12px 36px #10284024}
@@ -255,3 +269,411 @@ html[data-theme=dark] .op-resource-state:is([data-situacao=Inativo],[data-situac
  .op-ficha-instrutor .op-instrutor-historico td::before{content:attr(data-label);display:block;font-size:.9em;font-weight:600}
 }
 @media(max-width:600px){.op-ficha-instrutor .op-instrutor-total-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.op-ficha-instrutor .op-instrutor-indicadores{gap:8px}.op-ficha-instrutor .op-instrutor-filtros>label{flex-basis:120px}}
+/* Ficha do aluno com tamanho fixo (o da aba Cadastro): trocar de aba não mexe no tamanho; o conteúdo rola por dentro. */
+.op-unidade dialog[data-op-ficha][open]{display:flex;flex-direction:column;height:min(820px,calc(100vh - 48px));overflow:hidden}
+.op-unidade dialog[data-op-ficha] > .op-dialog-heading{flex:none}
+.op-unidade dialog[data-op-ficha] .op-ficha-conteudo{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:6px}
+/* Ficha do aluno: abas sublinhadas numa linha, nome no título, blocos com rótulos discretos. */
+.op-unidade [data-op-ficha] .op-ficha-subtitulo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-6px 0 14px;font-size:13px;color:var(--progress-text-secondary,#4c6278)}
+.op-unidade [data-op-ficha] .op-local-tabs{flex-wrap:nowrap;gap:2px;overflow-x:auto;border-bottom:1px solid var(--op-line,#d3dde6);margin-bottom:16px;scrollbar-width:thin}
+.op-unidade [data-op-ficha] .op-local-tabs .op-ficha-aba{flex:none;min-height:0;padding:10px 14px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--progress-text-secondary,#4c6278);font-weight:600;white-space:nowrap}
+.op-unidade [data-op-ficha] .op-local-tabs .op-ficha-aba:hover{color:var(--progress-blue,#1769aa);background:none}
+.op-unidade [data-op-ficha] .op-local-tabs .op-ficha-aba[aria-pressed=true]{color:var(--progress-blue,#1769aa);border-bottom-color:var(--progress-blue,#1769aa);background:none}
+.op-unidade [data-op-ficha] .op-ficha-bloco{margin:0 0 14px;padding:14px 16px;border:1px solid var(--op-line,#d3dde6);border-radius:10px}
+.op-unidade [data-op-ficha] .op-ficha-bloco>h4{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--progress-text-secondary,#4c6278)}
+.op-unidade [data-op-ficha] .op-ficha-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 20px;margin:0}
+.op-unidade [data-op-ficha] .op-ficha-campos dt{font-size:12px;color:var(--progress-text-secondary,#5d7286);margin:0 0 2px}
+.op-unidade [data-op-ficha] .op-ficha-campos dd{margin:0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.op-unidade [data-op-ficha] .op-ficha-valor-acao{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.op-unidade [data-op-ficha] .op-ficha-valor-acao .op-link{font-size:13px;font-weight:600}
+.op-unidade [data-op-ficha] .op-ficha-bloco textarea{width:100%;box-sizing:border-box;min-height:70px}
+.op-unidade [data-op-ficha] .op-ficha-acoes-notas{display:flex;justify-content:flex-end;margin-top:8px}
+.op-unidade [data-op-ficha] .op-ficha-barra{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-bottom:12px}
+
+/* Aba Provas: jornada em passos (enxuta) e uma linha por prova. */
+.op-unidade [data-op-ficha] .op-jornada{margin:0 0 16px;padding:14px 12px 12px;border-bottom:1px solid var(--op-line)}
+.op-passos{display:flex;margin:0;padding:0;list-style:none}
+.op-passo{position:relative;flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:0 2px;text-align:center}
+.op-passo::before{content:'';position:absolute;top:11px;left:calc(-50% + 15px);right:calc(50% + 15px);height:2px;border-radius:1px;background:var(--op-line)}
+.op-passo:first-child::before{display:none}
+.op-passo:is(.op-passo-feito,.op-passo-atual,.op-passo-falhou)::before{background:var(--progress-blue,#1769aa)}
+.op-passo-marca{position:relative;z-index:1;display:grid;place-items:center;width:24px;height:24px;box-sizing:border-box;border:2px solid var(--op-line);border-radius:50%;background:var(--progress-card,#fff);color:var(--op-muted);font-size:11px;font-weight:700}
+.op-passo-feito .op-passo-marca{border-color:var(--progress-blue,#1769aa);background:var(--progress-blue,#1769aa);color:#fff}
+.op-passo-atual .op-passo-marca{border-color:var(--progress-blue,#1769aa);color:var(--progress-blue,#1769aa);box-shadow:0 0 0 3px rgba(23,105,170,.15)}
+.op-passo-falhou .op-passo-marca{border-color:#b42318;background:#b42318;color:#fff}
+.op-passo-texto{display:flex;flex-direction:column;gap:1px;min-width:0}
+.op-passo-texto strong{font-size:12px;font-weight:600;line-height:1.25;color:var(--op-muted)}
+.op-passo-texto small{font-size:11px;line-height:1.25;color:var(--progress-blue,#1769aa)}
+.op-passo:is(.op-passo-feito) .op-passo-texto strong{color:inherit}
+.op-passo-atual .op-passo-texto strong{color:var(--progress-blue,#1769aa)}
+.op-passo-falhou .op-passo-texto :is(strong,small){color:#b42318}
+.op-unidade [data-op-ficha] .op-prova-card{margin:0;padding:14px 4px;border-bottom:1px solid var(--op-line)}
+.op-prova-card-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.op-prova-card-topo h5{margin:0;font-size:14px}
+.op-prova-card-topo small{color:var(--op-muted);font-size:12px}
+.op-unidade [data-op-ficha] .op-prova-card .op-prova-form{margin:0;padding:0;border:0;background:none}
+.op-unidade [data-op-ficha] .op-prova-card .op-prova-form>p.op-help{display:none}
+.op-badge.op-prova-situacao{flex:none;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.op-prova-situacao-ok{background:#e3f4ea;border-color:#b5dfc4;color:#1d6b3a}
+.op-prova-situacao-erro{background:#fdecea;border-color:#f3c3bd;color:#b42318}
+.op-prova-situacao-andamento{background:var(--progress-card-hover,#e6f1fb);border-color:#b9d5ee;color:var(--progress-blue,#1769aa)}
+.op-unidade [data-op-ficha] .op-prova-agendada{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.op-unidade [data-op-ficha] .op-prova-agendada label{margin:0;flex:0 1 220px}
+.op-unidade [data-op-ficha] .op-prova-agendada .op-ficha-acoes{margin:0;gap:8px}
+.op-unidade [data-op-ficha] .op-tentativas-anteriores{margin:18px 0 0}
+.op-unidade [data-op-ficha] .op-tentativas-anteriores>h4{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--op-muted)}
+.op-unidade [data-op-ficha] .op-prova-resultado{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:8px 4px;border:0;border-bottom:1px solid var(--op-line);border-radius:0;background:none}
+.op-unidade [data-op-ficha] .op-prova-resultado>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.op-unidade [data-op-ficha] .op-prova-resultado strong{font-size:13px}
+.op-unidade [data-op-ficha] .op-prova-resultado small{font-size:12px;color:var(--op-muted)}
+.op-provas-rodape{display:flex;justify-content:flex-end;margin-top:10px}
+[data-theme=dark] .op-passo-falhou .op-passo-marca{border-color:#ffb4ab;background:#ffb4ab;color:#3b0a05}
+[data-theme=dark] .op-passo-falhou .op-passo-texto :is(strong,small),[data-theme=dark] .op-prova-situacao-erro{color:#ffb4ab}
+@media(max-width:700px){.op-passo-texto strong{font-size:11px}.op-passo-texto small{display:none}}
+
+/* Histórico enxuto: filtros numa linha e um evento por linha. */
+.op-unidade [data-op-ficha] .op-timeline-filtros{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin:0 0 6px}
+.op-unidade [data-op-ficha] .op-timeline-filtros label{margin:0}
+.op-unidade [data-op-ficha] .op-timeline-filtros>.op-link{align-self:end;padding-bottom:12px}
+.op-unidade [data-op-ficha] .op-timeline-filtros>.op-acompanhamento-erro{grid-column:1/-1}
+.op-unidade [data-op-ficha] .op-timeline-dia{margin:16px 0 2px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--op-muted)}
+.op-unidade [data-op-ficha] .op-timeline-evento{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;margin:0;padding:8px 0;border:0;border-bottom:1px solid var(--op-line);border-radius:0;background:none}
+.op-unidade [data-op-ficha] .op-timeline-hora{padding-top:1px;font-size:12px;color:var(--op-muted);font-variant-numeric:tabular-nums}
+.op-unidade [data-op-ficha] .op-timeline-titulo{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.op-unidade [data-op-ficha] .op-timeline-titulo strong{font-size:13px}
+.op-unidade [data-op-ficha] .op-timeline-titulo .op-link{flex:none;font-size:12px}
+.op-unidade [data-op-ficha] .op-timeline-detalhe{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--op-muted);overflow-wrap:anywhere}
+.op-unidade [data-op-ficha] .op-timeline-paginas{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:12px;font-size:13px}
+@media(max-width:600px){.op-unidade [data-op-ficha] .op-timeline-filtros{grid-template-columns:minmax(0,1fr)}}
+
+/* Lista de alunos: a coluna Etapa (5ª) centralizada. */
+.op-unidade [data-op-panel=alunos] table :is(th,td):nth-child(5){text-align:center}
+.op-unidade [data-op-panel=alunos] table th:nth-child(5) .op-ordenar{justify-content:center}
+
+/* Aba Aulas: faixa de liberação e um card por categoria com o progresso. */
+.op-unidade [data-op-ficha] .op-aulas-liberacao{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 16px;padding:10px 14px;border-radius:10px;background:#e3f4ea;color:#1d6b3a;font-size:13px}
+.op-unidade [data-op-ficha] .op-aulas-liberacao.op-aulas-bloqueada{background:#fdecea;color:#b42318}
+.op-unidade [data-op-ficha] .op-aulas-liberacao span{color:inherit;opacity:.9}
+.op-unidade [data-op-ficha] .op-resumo-aulas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card{margin:0;padding:20px 24px;border:1px solid var(--op-line);border-radius:12px;background:none}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card>header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:12px}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card h4{margin:0;font-size:16px;white-space:nowrap}
+.op-unidade [data-op-ficha] .op-resumo-progresso{margin:0;font-size:13px;color:var(--op-muted);white-space:nowrap}
+.op-unidade [data-op-ficha] .op-resumo-progresso strong{color:var(--sipa-texto-neutro,inherit);font-size:18px}
+.op-unidade [data-op-ficha] .op-resumo-barra{display:flex;height:10px;margin:0 0 18px;overflow:hidden;border-radius:3px;background:var(--op-soft)}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card dl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card dl>div{display:flex;flex-direction:column-reverse;gap:2px;margin:0;padding:0;border:0}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card dt{font-size:13px;color:var(--op-muted)}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card dd{margin:0;font-size:24px;font-weight:700}
+[data-theme=dark] .op-unidade [data-op-ficha] .op-aulas-liberacao{background:#123524;color:#9fe0b8}
+[data-theme=dark] .op-unidade [data-op-ficha] .op-aulas-liberacao.op-aulas-bloqueada{background:#3b1512;color:#ffb4ab}
+.op-unidade [data-op-ficha] .op-aulas-liberacao.op-aulas-sem-saldo{background:#fff4e0;color:#8a5300}
+[data-theme=dark] .op-unidade [data-op-ficha] .op-aulas-liberacao.op-aulas-sem-saldo{background:#3a2a0e;color:#ffd38a}
+/* 24/11/2026 (pente-fino): aguardando a liberação para agendar é espera, não erro (tom de alerta, como o sem saldo). */
+.op-unidade [data-op-ficha] .op-aulas-liberacao.op-aulas-aguardando{background:#fff4e0;color:#8a5300}
+[data-theme=dark] .op-unidade [data-op-ficha] .op-aulas-liberacao.op-aulas-aguardando{background:#3a2a0e;color:#ffd38a}
+.op-unidade [data-op-ficha] .op-aulas-extras{justify-content:flex-end;margin-top:14px}
+
+/* Aulas: cores por situação (barra e números). */
+.op-unidade [data-op-ficha] .op-resumo-barra{gap:2px;height:14px;border-radius:7px}
+.op-resumo-seg{display:block;height:100%}
+.op-resumo-seg:first-child{border-radius:7px 0 0 7px}.op-resumo-seg:last-child{border-radius:0 7px 7px 0}
+/* Sóbrio: tons do azul do SIPA; disponível é o trilho claro. */
+.op-resumo-realizadas{--cor:#1769aa}.op-resumo-reservadas{--cor:#7fb0dc}.op-resumo-faltas{--cor:#8a9bad}.op-resumo-retidas{--cor:#b8894a}.op-resumo-disponiveis{--cor:#d6e4f0}
+.op-resumo-seg{background:var(--cor)}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card .op-resumo-item{padding:4px 2px;text-align:center;min-width:0}.op-unidade [data-op-ficha] .op-resumo-aulas-card .op-resumo-item dt{white-space:nowrap;font-size:12.5px}
+.op-unidade [data-op-ficha] .op-resumo-aulas-card .op-resumo-item dt::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--cor);vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(16,35,63,.12)}
+.op-unidade [data-op-ficha] .op-aulas-pendentes{margin:12px 0 0;padding:10px 14px;border-radius:10px;background:#fff4e0;color:#8a5300;font-size:13px}
+[data-theme=dark] .op-unidade [data-op-ficha] .op-aulas-pendentes{background:#3a2a0e;color:#ffd38a}
+/* 10/11/2026 (pente-fino: placa em uma linha só na tabela de Veículos e recursos). */
+.op-unidade [data-op-panel=recursos] .op-table td:nth-child(2){white-space:nowrap}
+
+/* 13/11/2026: janela "Agendar aula" organizada: resumo do horário, passos numerados, busca com lupa, alunos em cartões e
+   os créditos do escolhido em destaque. */
+.op-reserva-dialog{width:min(640px,calc(100vw - 32px))}
+.op-reserva{display:grid;gap:18px}
+.op-reserva-resumo{display:grid;gap:12px;padding:14px 16px;border:1px solid var(--op-line);border-radius:12px;background:var(--op-soft);color:var(--sipa-texto-neutro)}
+.op-reserva-quando{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}
+.op-reserva-quando strong{font-size:16px;color:var(--sipa-texto-neutro)}.op-reserva-quando span{font-size:14px;font-weight:600;color:var(--op-muted)}
+.op-reserva-fatos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.op-reserva-fatos div{min-width:0;padding:8px 10px;border:1px solid var(--op-line);border-radius:8px;background:var(--progress-card)}
+.op-reserva-fatos dt{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--op-muted)}
+.op-reserva-fatos dd{margin:3px 0 0;font-size:13px;font-weight:600;color:var(--sipa-texto-neutro);overflow-wrap:anywhere}
+.op-reserva-secao{display:grid;gap:10px;min-width:0}
+.op-reserva-titulo{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:700;color:var(--sipa-texto-neutro)}
+.op-reserva-numero{display:grid;place-items:center;flex:none;width:22px;height:22px;border:1px solid var(--op-line);border-radius:50%;background:var(--op-soft);color:var(--op-muted);font-size:12px;font-weight:700}
+.op-unidade .op-reserva-busca input{padding-left:38px!important;background:var(--progress-card) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%236b8299%27 stroke-width=%272%27 stroke-linecap=%27round%27%3E%3Ccircle cx=%2711%27 cy=%2711%27 r=%277%27/%3E%3Cpath d=%27m20 20-3.5-3.5%27/%3E%3C/svg%3E") 12px center/16px no-repeat}
+/* 16/11/2026 (pedido do usuário): a lista em coluna, cada aluno com a altura do próprio conteúdo. Em grade com altura
+   máxima, a altura mínima do botão comum (45 px) espremia os itens e a linha do CPF vazava por cima do aluno seguinte. */
+.op-reserva .op-reserva-resultados{display:flex;flex-direction:column;gap:6px;margin:0;max-height:252px;padding:2px 6px 2px 2px;scrollbar-width:thin;scrollbar-color:var(--op-line) transparent}
+.op-reserva .op-reserva-resultados>*{flex:none}
+.op-unidade .op-dialog .op-reserva-resultados button.op-reserva-aluno{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr) 20px;column-gap:12px;row-gap:2px;align-items:center;height:auto;min-height:0;margin:0;padding:10px 14px 10px 12px;border:1px solid var(--op-line);border-radius:12px;background:var(--progress-card);color:var(--sipa-texto-neutro);font:inherit;text-align:left;line-height:1.35;cursor:pointer;outline:none;transition:border-color .15s,background .15s,box-shadow .15s}
+.op-reserva-aluno::before{content:attr(data-iniciais);grid-row:1/span 3;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--op-soft);border:1px solid var(--op-line);color:#2a6fb5;font-size:13px;font-weight:700;letter-spacing:.02em}
+.op-reserva-aluno::after{content:"";grid-column:3;grid-row:1/span 3;width:18px;height:18px;border:1.5px solid var(--op-line);border-radius:50%;box-sizing:border-box}
+.op-reserva-aluno strong{grid-column:2;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.op-reserva-aluno span{grid-column:2;font-size:12px;color:var(--op-muted);overflow-wrap:anywhere}
+.op-unidade .op-dialog .op-reserva-resultados button.op-reserva-aluno:hover{border-color:#8fb8e3;background:var(--op-soft)}
+.op-unidade .op-dialog .op-reserva-resultados button.op-reserva-aluno:focus-visible{border-color:#3686db;box-shadow:0 0 0 3px rgba(54,134,219,.22)}
+.op-unidade .op-dialog .op-reserva-resultados button.op-reserva-aluno[aria-pressed=true]{border-color:#3686db;background:#eef5fd;box-shadow:0 0 0 1px #3686db inset}
+.op-reserva-aluno[aria-pressed=true]::before{background:#3686db;border-color:#3686db;color:#fff}
+.op-reserva-aluno[aria-pressed=true]::after{border:0;background:#3686db url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%273.2%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 12.5 4 4 8-9%27/%3E%3C/svg%3E") center/12px no-repeat}
+html[data-theme=dark] .op-unidade .op-dialog .op-reserva-resultados button.op-reserva-aluno{background:#16283b;border-color:#33495f}
+html[data-theme=dark] .op-unidade .op-dialog .op-reserva-resultados button.op-reserva-aluno:hover{background:#1b3148;border-color:#4a7aa8}
+html[data-theme=dark] .op-unidade .op-dialog .op-reserva-resultados button.op-reserva-aluno[aria-pressed=true]{background:#1d3a57;border-color:#5aa2e6;box-shadow:0 0 0 1px #5aa2e6 inset}
+html[data-theme=dark] .op-reserva-aluno::before{color:#9cc8f2}
+html[data-theme=dark] .op-reserva-aluno[aria-pressed=true]::before{color:#fff}
+.op-reserva .op-reserva-inelegivel{margin:0;border-radius:10px}
+.op-reserva-vazio{margin:0;padding:12px 14px;border:1px dashed var(--op-line);border-radius:10px;background:var(--op-soft);color:var(--op-muted);font-size:13px;line-height:1.5}
+.op-reserva-saldo{padding:11px 14px;border:1px solid var(--op-line);border-radius:10px;background:var(--op-soft);color:var(--op-muted);font-size:13px}
+.op-reserva-saldo-ativo{border-left:3px solid #3686db;background:var(--progress-card);color:var(--sipa-texto-neutro)}
+.op-reserva-saldo strong{display:block;margin-bottom:8px;font-size:14px}
+.op-reserva-chips{display:flex;flex-wrap:wrap;gap:6px}.op-reserva-chips span{padding:4px 10px;border:1px solid var(--op-line);border-radius:999px;background:var(--op-soft);font-size:12px;font-weight:600}
+.op-reserva-erro:empty{display:none}.op-reserva-erro{margin:0;color:#b42318;font-size:13px}
+.op-reserva .op-dialog-actions{margin:0;padding-top:14px;border-top:1px solid var(--op-line)}
+html[data-theme=dark] .op-reserva .op-reserva-resultados button[aria-pressed=true]{background:#1d3a57}
+html[data-theme=dark] .op-reserva-saldo-ativo{border-left-color:#5aa2e6}
+html[data-theme=dark] .op-reserva-erro{color:#ffb4ab}
+html[data-theme=dark] .op-unidade .op-reserva-busca input{background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23b5c8db%27 stroke-width=%272%27 stroke-linecap=%27round%27%3E%3Ccircle cx=%2711%27 cy=%2711%27 r=%277%27/%3E%3Cpath d=%27m20 20-3.5-3.5%27/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:12px center!important;background-size:16px!important}
+@media(max-width:560px){.op-reserva-fatos{grid-template-columns:minmax(0,1fr)}}
+/* 17/11/2026 (pedido do usuário): aba Cadastro da ficha organizada (contratação em etiquetas, validação que quebra linha,
+   locais das aulas dentro da Matrícula, campos alinhados). */
+.op-unidade [data-op-ficha] .op-ficha-campos{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px 24px;align-items:start}
+.op-unidade [data-op-ficha] .op-ficha-campos>div{min-width:0}
+.op-unidade [data-op-ficha] .op-ficha-campos dd{font-size:14px;line-height:1.4}
+.op-unidade [data-op-ficha] .op-ficha-campos .op-badge{white-space:normal;max-width:100%}
+.op-ficha-contratacoes{display:flex;flex-wrap:wrap;gap:6px}
+.op-ficha-contratacao{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border:1px solid #c9dbeb;border-radius:999px;background:#f3f8fc;color:#12578f;font-size:12.5px;font-weight:600;white-space:nowrap}
+.op-ficha-validado{display:inline-grid;gap:1px;font-size:13.5px;font-weight:600;color:#8a5a00}
+.op-ficha-validado.ok{color:#1f7a45}
+.op-ficha-validado small{font-size:12px;font-weight:500;color:#5a6c7e}
+.op-ficha-locais{display:grid;gap:4px;margin-top:14px;padding:10px 12px;border-radius:8px;background:#f3f8fc;font-size:12.5px;line-height:1.45;color:#33506b}
+.op-ficha-locais strong{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#5a6c7e}
+html[data-theme=dark] .op-ficha-contratacao{background:#1b3248;border-color:#2f5677;color:#bfe0fb}
+html[data-theme=dark] .op-ficha-locais{background:#172b40;color:#c4d4e2}
+html[data-theme=dark] .op-ficha-validado.ok{color:#8fe0ad}
+/* 06/12/2026 (Adriano 6.1): as pendências para agendar na lista (ao lado da etapa) e na ficha, também no tema escuro. */
+.op-aluno-etapa{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.op-aluno-etapa .op-badge{white-space:normal}
+html[data-theme=dark] .op-ficha-validado:not(.ok){color:#f3c46b}
+html[data-theme=dark] .op-ficha-validado small{color:#a9bccd}
+html[data-theme=dark] .operador-page .op-badge.op-aluno-pendencias{background:#3d3016;border-color:#6b5525;color:#f3d38b}
+/* 07/12/2026 (rodada da agIA, B1): o selo da Etapa na lista de alunos com contraste de 7:1 no tema claro (era 4,34:1);
+   no escuro, 9,8:1. E o espaço entre os blocos "Exames médicos" e "Avaliação psicológica" da ficha. */
+.op-aluno-etapa>.op-badge:first-child{color:#3d5266}
+html[data-theme=dark] .operador-page .op-aluno-etapa>.op-badge:first-child{background:#20364d;color:#d6e7f6}
+.op-acompanhamento[data-op-exames-ficha]+.op-acompanhamento[data-op-exames-ficha]{margin-top:22px}
+/* 07/12/2026 (Adriano 6.1, 7.2 e 7.6): os selos do status do agendamento (Não elegível, Pendente, Pedido, Liberado), da LADV e
+   da modalidade na lista e na ficha; o bloco da LADV no cadastro; as ações do contrato quebram linha no celular. */
+.op-badge.op-selo-ok{background:#e6f1ed;color:#326750;border-color:#bfd7cd}
+.op-badge.op-selo-pendente{background:#f8f0e1;color:#806028;border-color:#e6d9ba}
+.op-badge.op-selo-pedido{background:#fff1dc;color:#8a4b00;border-color:#f6d39f}
+html[data-theme=dark] .operador-page .op-badge.op-selo-ok{background:#173b2a;border-color:#2e6248;color:#9fe0bb}
+html[data-theme=dark] .operador-page .op-badge.op-selo-pendente{background:#3d3016;border-color:#6b5525;color:#f3d38b}
+html[data-theme=dark] .operador-page .op-badge.op-selo-pedido{background:#3a2608;border-color:#6b4510;color:#ffd79a}
+.op-ficha-validado>.op-badge{justify-self:start;white-space:normal}
+.op-unidade [data-op-ficha] [data-op-contrato] .op-ficha-acoes-notas{flex-wrap:wrap;gap:4px}
+.op-unidade .op-cadastro-ladv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start;min-width:0}
+.op-unidade .op-cadastro-ladv>.op-help{margin:4px 0 0}
+@media(max-width:760px){.op-unidade .op-cadastro-ladv{grid-template-columns:minmax(0,1fr)}}
+.op-aulas-depois-vencimento{display:grid;gap:4px;margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.5}
+/* 07/12/2026 (plano item 7): a visão "Pendências" das Liberações, no padrão da lista de alunos: exportar no topo, filtros
+   (2 colunas até 1180 px), contagem com chips por tipo e a tabela, que vira cartão até 900 px (sem rolagem lateral). */
+.op-unidade .op-pendencias-cabecalho{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.op-unidade .op-pendencias-cabecalho h2{margin:0}
+.op-unidade .op-pendencias-exportar{display:flex;flex-wrap:wrap;gap:8px}
+.op-unidade .op-pendencias-exportar .op-button{min-height:36px;padding:7px 14px;font-size:12px}
+.op-unidade .op-pendencias-filtros{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(180px,1.5fr) auto;gap:10px;margin:14px 0 4px}
+.op-unidade .op-pendencias-erro{grid-column:1/-1;margin:0;color:#af303b;font-size:12px}
+.op-unidade .op-pendencias-erro:empty{display:none}
+.op-unidade .op-pendencias-filtros [aria-invalid=true]{border-color:#af303b;box-shadow:0 0 0 1px #af303b20}
+.op-unidade .op-pendencias-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.op-unidade .op-pendencias-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;max-width:100%;padding:4px 10px;border:1px solid #c9dbeb;border-radius:999px;background:#f3f8fc;color:#12578f;font:inherit;font-size:12px;font-weight:600;line-height:1.3;text-align:left;cursor:pointer}
+.op-unidade .op-pendencias-chip strong{min-width:20px;padding:1px 6px;border-radius:999px;background:#fff;color:#12578f;font-size:11px;text-align:center}
+.op-unidade .op-pendencias-chip:hover{border-color:#1769aa}
+.op-unidade .op-pendencias-chip[aria-pressed=true]{background:#1769aa;border-color:#1769aa;color:#fff}
+.op-unidade .op-pendencias-chip:focus-visible{outline:3px solid #9cc8f2;outline-offset:2px}
+.op-unidade .op-pendencias-tabela{min-width:0;width:100%}
+.op-unidade .op-pendencias-tabela td{vertical-align:middle}
+.op-unidade .op-pendencias-aluno,.op-unidade .op-pendencias-tipo{display:grid;gap:2px;min-width:0}
+.op-unidade .op-pendencias-aluno .op-link{padding:0;font-size:13px}
+.op-unidade .op-pendencias-tipo strong{font-weight:600}
+.op-unidade .op-pendencias-tabela .op-badge{white-space:normal}
+.op-unidade .op-pendencias-col-acoes{width:64px;text-align:center}
+.op-unidade .op-pendencias-col-acoes .op-menu-acoes{display:inline-flex}
+.op-unidade .op-pendencias-sem-acao{color:var(--sipa-texto-neutro)}
+html[data-theme=dark] .op-unidade .op-pendencias-chip{background:#1b3248;border-color:#2f5677;color:#bfe0fb}
+html[data-theme=dark] .op-unidade .op-pendencias-chip strong{background:#10243a;color:#bfe0fb}
+html[data-theme=dark] .op-unidade .op-pendencias-chip[aria-pressed=true]{background:#2a7fc4;border-color:#2a7fc4;color:#fff}
+html[data-theme=dark] .op-unidade .op-pendencias-erro{color:#ffb4b7}
+@media(max-width:1180px){.op-unidade .op-pendencias-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}.op-unidade .op-pendencias-filtros>[data-op-pendencias-busca]{grid-column:1/-1}}
+/* 07/12/2026 (plano item 7): no cartão, o seletor mais forte vence o td da escala (body.operador-page .op-unidade .op-table td). Aluno e pendência
+   em linha inteira, no alto; unidade e data lado a lado; o ⋯ no canto. */
+@media(max-width:900px){
+ .op-unidade .op-pendencias-scroll{overflow:visible}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela,.op-unidade .op-pendencias .op-table.op-pendencias-tabela tbody{display:block}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela tr{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;margin-top:10px;padding:12px;border:1px solid var(--op-line);border-radius:10px;background:var(--op-soft)}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela td{display:block;min-width:0;padding:0;border:0;line-height:1.45}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela td::before{content:attr(data-label);display:block;margin-bottom:2px;font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--sipa-texto-neutro)}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela :is(.op-pendencias-col-aluno,.op-pendencias-col-tipo,.op-pendencias-vazio){grid-column:1/-1}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela .op-pendencias-col-aluno{order:-2;padding-right:44px}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela .op-pendencias-col-tipo{order:-1}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela .op-pendencias-col-acoes{position:absolute;top:8px;right:8px;width:auto}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela :is(.op-pendencias-col-aluno,.op-pendencias-col-acoes,.op-pendencias-vazio)::before{content:none}
+ .op-unidade .op-pendencias .op-table.op-pendencias-tabela .op-pendencias-vazio{padding:24px 0!important;text-align:center}
+}
+@media(max-width:600px){.op-unidade .op-pendencias-exportar{width:100%}.op-unidade .op-pendencias-exportar .op-button{flex:1 1 0}}
+/* 14/12/2026 (rodada da agIA, 2.1): a busca de alunos da prévia previa-busca-alunos (filtros em linha, "Mais filtros",
+   etiquetas dos filtros ativos, colunas novas e, com a lista abaixo de 760 px, um bloco por aluno). */
+.op-unidade .op-local-filters.op-busca-filtros{grid-template-columns:minmax(220px,2.2fr) repeat(4,minmax(96px,1fr)) auto}
+@media(max-width:1180px){.op-unidade .op-local-filters.op-busca-filtros{grid-template-columns:repeat(3,minmax(0,1fr))}.op-unidade .op-busca-filtros>.op-aluno-filter:first-child{grid-column:1/-1}}
+@media(max-width:760px){.op-unidade .op-local-filters.op-busca-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.op-busca-filtros>.op-busca-mais,.op-busca-filtros>.op-busca-ativos{grid-column:1/-1;min-width:0}
+.op-busca-mais>summary:focus-visible{outline:2px solid #1769aa;outline-offset:2px;border-radius:4px}
+.op-busca-painel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+@media(max-width:1180px){.op-busca-painel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.op-busca-painel{grid-template-columns:minmax(0,1fr)}}
+.op-busca-ativos{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.op-busca-ativos[hidden]{display:none}
+.op-busca-ativos>span{font-size:12px;color:var(--sipa-texto-neutro)}
+.op-busca-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;padding:4px 10px;border:1px solid #c9dbeb;border-radius:999px;background:#f3f8fc;color:#12578f;font:inherit;font-size:12.5px;font-weight:600;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.op-busca-chip:hover{border-color:#1769aa}
+.op-busca-chip:focus-visible{outline:2px solid #1769aa;outline-offset:2px}
+.op-busca-chip span{font-size:15px;line-height:1}
+html[data-theme=dark] .op-busca-chip{background:#1b3248;border-color:#2f5677;color:#bfe0fb}
+.op-unidade [data-op-panel=alunos] .op-busca-tabela :is(th,td):nth-child(4){text-align:center}
+.op-unidade [data-op-panel=alunos] .op-busca-tabela th:nth-child(4) .op-ordenar{justify-content:center}
+.op-unidade [data-op-panel=alunos] .op-busca-tabela :is(th,td):nth-child(5){text-align:left}
+.op-unidade [data-op-panel=alunos] .op-busca-tabela th:nth-child(5) .op-ordenar{justify-content:flex-start}
+.op-busca-tabela .op-etapa-celula{justify-content:center}
+.op-busca-tabela .op-busca-aluno .op-link{white-space:nowrap}
+.op-busca-tabela :is(td:nth-child(1),td:nth-child(2),td:nth-child(3)) small{white-space:nowrap}
+.op-busca-cat{font-size:14px;font-weight:700;letter-spacing:.02em}
+.op-busca-hab{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.op-busca-ok{display:inline-flex;align-items:center;gap:6px;color:#1f7a45;font-weight:600;white-space:nowrap}
+.op-busca-ok::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
+html[data-theme=dark] .op-busca-ok{color:#8fe0ad}
+.op-badge.op-busca-nao-elegivel{color:#45596d}
+.op-badge.op-status-erro{background:#fdecea;color:#a12b32;border-color:#f3c2c0}
+html[data-theme=dark] .operador-page .op-badge.op-status-ok{background:#173b2b;border-color:#2f6b4c;color:#9fe0bb}
+html[data-theme=dark] .operador-page .op-badge.op-status-pending{background:#3d3016;border-color:#6b5525;color:#f3d38b}
+html[data-theme=dark] .operador-page .op-badge.op-status-erro{background:#4a1d22;border-color:#8a3a42;color:#ffb4b7}
+.op-busca-pendencias{min-width:0;max-width:100%}
+.op-busca-pendencias[open]{flex-basis:100%}
+.op-busca-pendencias>summary{gap:6px;cursor:pointer;list-style:none}
+.op-busca-pendencias>summary::-webkit-details-marker{display:none}
+.op-busca-pendencias>summary::after{content:'';flex:none;width:5px;height:5px;margin:-3px 1px 0 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.op-busca-pendencias[open]>summary::after{margin-top:3px;transform:rotate(-135deg)}
+.op-busca-pendencias>summary:focus-visible{outline:2px solid #1769aa;outline-offset:2px}
+.op-busca-falta{margin-top:6px;font-size:11px;line-height:1.5}
+.op-busca-falta ul{margin:2px 0 0;padding-left:16px}
+#op-busca-lista{container:busca-lista/inline-size}
+#op-busca-lista>*{margin-top:4px}
+@container busca-lista (max-width:759px){
+ #op-busca-lista>.op-table-scroll{overflow:visible}
+ .op-unidade .op-table.op-busca-tabela{display:block;min-width:0;width:100%}
+ .op-busca-tabela :is(thead,tbody){display:block}
+ .op-busca-tabela thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 12px;border-radius:10px;background:var(--op-soft)}
+ .op-busca-tabela thead tr::before{content:'Ordenar por';flex-basis:100%;font-size:10px;font-weight:600;color:var(--sipa-texto-neutro)}
+ .op-unidade [data-op-panel=alunos] .op-busca-tabela th:nth-child(n){display:block;padding:0;border:0;background:none;text-align:left}
+ .op-unidade [data-op-panel=alunos] .op-busca-tabela th:nth-child(n):not([data-ordenavel]){display:none}
+ .op-busca-tabela tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"aluno acoes" "categoria unidades" "etapa agendamento";gap:10px 16px;padding:14px 2px;border-bottom:1px solid var(--op-line)}
+ .op-unidade [data-op-panel=alunos] .op-busca-tabela td:nth-child(n){display:block;min-width:0;padding:0;border:0;text-align:left}
+ .op-busca-tabela td::before{content:attr(data-label);display:block;margin-bottom:3px;font-size:.9em;font-weight:600}
+ .op-busca-tabela td:is(:first-child,:last-child)::before{content:none}
+ .op-busca-tabela td:nth-child(1){grid-area:aluno}
+ .op-busca-tabela td:nth-child(2){grid-area:categoria}
+ .op-busca-tabela td:nth-child(3){grid-area:unidades}
+ .op-busca-tabela td:nth-child(4){grid-area:etapa}
+ .op-busca-tabela td:nth-child(5){grid-area:agendamento}
+ .op-busca-tabela td:nth-child(6){grid-area:acoes;justify-self:end;align-self:start}
+ .op-busca-tabela .op-etapa-celula{justify-content:flex-start}
+ .op-busca-tabela .op-busca-aluno .op-link,.op-busca-tabela :is(td:nth-child(1),td:nth-child(2),td:nth-child(3)) small{white-space:normal}
+ .op-busca-nw{white-space:nowrap}
+}
+@container busca-lista (max-width:399px){
+ .op-busca-tabela tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"aluno aluno acoes" "categoria unidades unidades" "etapa etapa etapa" "agendamento agendamento agendamento"}
+}
+.op-busca-vazio{margin-top:12px;padding:30px 18px;border:1px dashed var(--op-line);border-radius:12px}
+.op-busca-vazio .op-button{margin-top:14px}
+/* 14/12/2026 (agIA, 2.1): "Carregando alunos…" da prévia, linhas de espera no lugar da lista. */
+.op-busca-skel{display:block;height:11px;border-radius:6px;background:linear-gradient(90deg,var(--op-soft) 0%,#d9e6f2 50%,var(--op-soft) 100%);background-size:200% 100%;animation:op-busca-brilho 1.2s linear infinite}
+.op-busca-skel+.op-busca-skel{margin-top:7px;width:60%}
+html[data-theme=dark] .op-busca-skel{background:linear-gradient(90deg,#20364d 0%,#2c4865 50%,#20364d 100%);background-size:200% 100%}
+@keyframes op-busca-brilho{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.op-busca-skel{animation:none}}
+
+/* 14/12/2026 (rodada da agIA, jornada, prévia aprovada): a aba Jornada da ficha. Stepper por fase (a fase sem etapa que
+   conta fica tracejada), o bloco da liberação e as etapas de cada fase com o selo da API. */
+.op-unidade [data-op-ficha] .op-jornada.op-jornada-aba{margin:0 0 14px}
+.op-jornada-topo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin:0 0 12px}
+.op-jornada-topo h3{margin:0;font-size:15px}
+.op-jornada-topo p{margin:0;font-size:12.5px;color:var(--op-muted)}
+.op-passo.op-passo-na .op-passo-marca{border-style:dashed}
+.op-jornada-fases .op-passo-texto strong{overflow-wrap:anywhere;hyphens:auto}
+.op-jornada-liberacao{border-left:4px solid #b9d5ee}
+.op-jornada-liberacao[data-op-jornada-liberacao="1"]{border-left-color:#e6d9ba}
+.op-jornada-liberacao:is([data-op-jornada-liberacao="2"],[data-op-jornada-liberacao="3"]){border-left-color:#1769aa}
+.op-jornada-liberacao[data-op-jornada-liberacao="4"]{border-left-color:#7fbf9a}
+.op-jornada-liberacao-topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.op-jornada-liberacao-topo h4{margin:0}
+.op-jornada-liberacao>p{margin:8px 0 0;overflow-wrap:anywhere}
+.op-jornada-falta{font-weight:600}
+.op-jornada-reqs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.op-jornada-req{padding:3px 10px;border:1px solid var(--op-line);border-radius:999px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.op-jornada-req[data-ok=sim]{background:#e6f1ed;border-color:#bfd7cd;color:#326750}
+.op-jornada-req[data-ok=nao]{background:#f8f0e1;border-color:#e6d9ba;color:#806028}
+.op-jornada-req[data-ok=dispensado]{border-style:dashed;color:var(--op-muted)}
+.op-jornada-lib-hist{margin-top:12px;font-size:13px}
+.op-jornada-lib-hist summary{cursor:pointer;font-weight:600;color:var(--progress-blue,#1769aa)}
+.op-jornada-lib-hist ol{display:grid;gap:8px;margin:8px 0 0;padding-left:18px}
+.op-jornada-lib-hist small{display:block;color:var(--op-muted);overflow-wrap:anywhere}
+.op-jornada-grade{columns:3 250px;column-gap:14px;margin-top:14px}
+.op-jornada-fase{break-inside:avoid;margin:0 0 14px;padding:12px;border:1px solid var(--op-line);border-radius:10px}
+.op-jornada-fase-topo{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 8px}
+.op-jornada-fase-topo h4{margin:0;font-size:13px}
+.op-jornada-fase-topo span{flex:none;font-size:12px;color:var(--op-muted)}
+.op-jornada-etapas{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.op-jornada-etapa{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:start;gap:8px}
+.op-jornada-etapa-marca{display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border:2px solid var(--op-line);border-radius:50%;font-size:11px;font-weight:700;color:var(--op-muted)}
+.op-jornada-etapa[data-estado=concluida] .op-jornada-etapa-marca{border-color:var(--progress-blue,#1769aa);background:var(--progress-blue,#1769aa);color:#fff}
+.op-jornada-etapa[data-estado=atual] .op-jornada-etapa-marca{border-color:var(--progress-blue,#1769aa);box-shadow:0 0 0 3px rgba(23,105,170,.15)}
+.op-jornada-etapa[data-estado=alerta] .op-jornada-etapa-marca{border-color:#b42318;background:#b42318;color:#fff}
+.op-jornada-etapa[data-estado=dispensada] .op-jornada-etapa-marca{border-style:dashed}
+.op-jornada-etapa-texto{display:flex;flex-direction:column;gap:1px;min-width:0}
+.op-jornada-etapa-texto strong{font-size:13px;overflow-wrap:anywhere}
+.op-jornada-etapa-texto small{font-size:12px;color:var(--op-muted);overflow-wrap:anywhere}
+.op-jornada-info{margin-left:6px;padding:0 6px;border:1px dashed var(--op-line);border-radius:999px;font-size:10.5px;font-weight:600;color:var(--op-muted)}
+.op-jornada-etapa .op-badge{max-width:12em;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.op-badge.op-selo-neutro{background:#f1f4f7;color:#5a6c7e;border-color:#d8e0e8}
+.op-badge.op-selo-erro{background:#fdecea;color:#b42318;border-color:#f3c3bd}
+.op-badge.op-selo-na{background:transparent;color:var(--op-muted);border:1px dashed var(--op-line)}
+@media(max-width:430px){.op-jornada-etapa{grid-template-columns:22px minmax(0,1fr)}.op-jornada-etapa .op-badge{grid-column:2;justify-self:start;max-width:none}}
+html[data-theme=dark] .operador-page .op-badge.op-selo-neutro{background:#22313f;border-color:#3a4c5e;color:#c3d0dc}
+html[data-theme=dark] .operador-page .op-badge.op-selo-erro{background:#3b1512;border-color:#6b2a24;color:#ffb4ab}
+html[data-theme=dark] .operador-page .op-badge.op-selo-na{background:transparent;color:#a9bccd}
+html[data-theme=dark] .op-jornada-req[data-ok=sim]{background:#173b2a;border-color:#2e6248;color:#9fe0bb}
+html[data-theme=dark] .op-jornada-req[data-ok=nao]{background:#3d3016;border-color:#6b5525;color:#f3d38b}
+html[data-theme=dark] .op-jornada-etapa[data-estado=alerta] .op-jornada-etapa-marca{border-color:#ffb4ab;background:#ffb4ab;color:#3b0a05}
+/* 15/12/2026 (pedido do usuário): a ficha mais larga e o "Enviar arquivo para o aluno" na linha das abas, depois de
+   "Acesso", numa linha só. No estreito, as abas quebram e o botão vai para a linha de baixo, inteiro. */
+html body.operador-page .op-unidade dialog[data-op-ficha]{width:min(1240px,calc(100vw - 32px));max-width:min(1240px,calc(100vw - 32px))}
+html body .op-unidade [data-op-ficha] .op-local-tabs{align-items:center}
+html body .op-unidade [data-op-ficha] .op-local-tabs .op-ficha-enviar-arquivo{margin-left:auto;white-space:nowrap;flex:none;min-height:38px;padding:0 18px;max-width:none}
+/* 15/12/2026 (pedido do usuário: o Cadastro da ficha estava "flutuando, sem ordem"):
+   - as ações (Vínculo e situação cadastral, Enviar mensagem) no cabeçalho de "Dados pessoais", à direita do título;
+   - os campos em 4 colunas alinhadas; a Contratação numa linha inteira, embaixo, com os pacotes lado a lado;
+   - o aviso da última ação (ex.: "Arquivo enviado") num quadro verde (vermelho no erro), abaixo do nome. */
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px}
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab>h4{margin:0}
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab .op-ficha-barra{margin:0}
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab .op-ficha-barra .op-button{min-height:36px;padding:0 14px;font-size:13px}
+@media(min-width:900px){html body .op-unidade [data-op-ficha] .op-ficha-campos{grid-template-columns:repeat(4,minmax(0,1fr))}}
+html body .op-unidade [data-op-ficha] .op-ficha-campos>div:has(.op-ficha-contratacoes){grid-column:1/-1}
+html body .op-unidade [data-op-ficha] .op-ficha-contratacoes{flex-direction:row;flex-wrap:wrap;gap:8px}
+html body .op-unidade [data-op-ficha] > .op-modal-feedback{margin:0 0 10px;padding:9px 14px;border-radius:10px;border:1px solid #b7e1c6;background:#edf8f1;color:#1f6b3d;font-size:13px;font-weight:600}
+html body .op-unidade [data-op-ficha] > .op-modal-feedback[role=alert]{border-color:#efc2c2;background:#fdf1f1;color:#a12525}
+html body .op-unidade [data-op-ficha] > .op-modal-feedback:empty{display:none}
+html[data-theme=dark] body .op-unidade [data-op-ficha] > .op-modal-feedback{background:#163b29;border-color:#2c6a49;color:#bfe9cf}
+html[data-theme=dark] body .op-unidade [data-op-ficha] > .op-modal-feedback[role=alert]{background:#3a2020;border-color:#6b3a3a;color:#f3a3a3}
+html body .op-unidade [data-op-ficha] .op-ficha-bloco-cab>h4{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--progress-text-secondary,#4c6278)}

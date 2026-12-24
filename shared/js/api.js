@@ -2,12 +2,18 @@
 
 import { API_URL } from "./config-api.js";
 import { ApiErro } from "./apiErro.js";
-import { obterToken, limparSessao } from "./sessao.js";
+import { obterToken, limparSessao, urlLogin } from "./sessao.js";
 
 
-async function requisicao(metodo, rota, corpo) {
+// opcoes.cabecalhos: cabeçalhos extras (ex.: Idempotency-Key).
+// opcoes.binario: devolve o Blob da resposta (documento do atestado).
+// opcoes.comTotal: devolve { itens, total }, com o total do X-Total-Count.
+// Corpo FormData vai como multipart, sem Content-Type (o navegador põe o boundary).
+async function requisicao(metodo, rota, corpo, opcoes = {}) {
 
-    const cabecalhos = { "Content-Type": "application/json" };
+    const multipart = typeof FormData !== "undefined" && corpo instanceof FormData;
+    const cabecalhos = multipart ? {} : { "Content-Type": "application/json" };
+    Object.assign(cabecalhos, opcoes.cabecalhos);
     const token = obterToken();
 
     if (token) {
@@ -20,7 +26,7 @@ async function requisicao(metodo, rota, corpo) {
         resposta = await fetch(`${API_URL}/${rota}`, {
             method: metodo,
             headers: cabecalhos,
-            body: corpo === undefined ? undefined : JSON.stringify(corpo)
+            body: corpo === undefined ? undefined : multipart ? corpo : JSON.stringify(corpo)
         });
     } catch {
         throw new ApiErro(0, null);
@@ -29,8 +35,12 @@ async function requisicao(metodo, rota, corpo) {
     // 401 numa tela logada: volta para o login e não resolve, para a tela não mostrar erro.
     if (resposta.status === 401 && token) {
         limparSessao();
-        window.location.href = "/login.html?sessao=expirada";
+        window.location.href = urlLogin("sessao=expirada");
         return new Promise(() => {});
+    }
+
+    if (opcoes.binario && resposta.ok) {
+        return resposta.blob();
     }
 
     const texto = await resposta.text();
@@ -48,17 +58,26 @@ async function requisicao(metodo, rota, corpo) {
         throw new ApiErro(resposta.status, dados);
     }
 
+    // opcoes.comTotal: lista paginada com o total no cabeçalho X-Total-Count (ex.: caixa de conversas).
+    if (opcoes.comTotal) {
+        const itens = Array.isArray(dados) ? dados : [], cabecalho = resposta.headers?.get?.("X-Total-Count"), total = Number(cabecalho);
+        return { itens, total: cabecalho && Number.isFinite(total) && total >= 0 ? total : itens.length };
+    }
+
     return dados;
 }
 
 
-export const Get = (rota) => requisicao("GET", rota);
+export const Get = (rota, opcoes) => requisicao("GET", rota, undefined, opcoes);
 
-export const Post = (rota, corpo) => requisicao("POST", rota, corpo ?? {});
+export const Post = (rota, corpo, opcoes) => requisicao("POST", rota, corpo ?? {}, opcoes);
 
-export const Put = (rota, corpo) => requisicao("PUT", rota, corpo ?? {});
+export const Put = (rota, corpo, opcoes) => requisicao("PUT", rota, corpo ?? {}, opcoes);
 
-export const Delete = (rota) => requisicao("DELETE", rota);
+export const Patch = (rota, corpo, opcoes) => requisicao("PATCH", rota, corpo ?? {}, opcoes);
+
+// DELETE com corpo opcional (ex.: { justificativa }).
+export const Delete = (rota, corpo, opcoes) => requisicao("DELETE", rota, corpo, opcoes);
 
 
 // Query string. Lista vira chave repetida: { status: [3, 4] } → "status=3&status=4".

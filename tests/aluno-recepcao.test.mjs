@@ -53,21 +53,22 @@ test('16/12: disponibilidade física independe das pendências, jornada e ocupa�
  c.recursos=[];r=await consultarRecursosLocais(projetarContaRecepcao(c),q,agora);assert.equal(r.horarios.length,0);assert.match(r.mensagem,/instrutor|ônibus/i);
 });
 
-test('operação D encontra recursos de outras unidades e recusa duplicidade global',async()=>{
+// 12/11/2026: um segundo instrutor com a categoria D não trava mais a operação (antes: mensagem de duplicidade e nenhum horário).
+test('operação D encontra recursos de outras unidades e aceita mais de um instrutor D',async()=>{
  const c=contexto('D');c.recursos[0].unidade='Santa Rita';c.recursos[1].unidade='Itaparica';
  const q={categoria:'D',data:'2026-12-19',unidade:'Cobilândia'},agora='2026-10-19T08:00:00';
  const antes=structuredClone(c);let d=projetarContaRecepcao(c),r=await consultarRecursosLocais(d,q,agora);
  assert.ok(r.horarios.some(h=>h.hora==='18:00'));assert.equal(elegibilidadeContaRecepcao(d,q.data),'');assert.deepEqual(c,antes);
- c.recursos.push({...c.recursos[0],id:'segundo',unidade:'Terra Vermelha'});r=await consultarRecursosLocais(projetarContaRecepcao(c),q,agora);assert.equal(r.horarios.length,0);assert.match(r.mensagem,/único/);
+ c.recursos.push({...c.recursos[0],id:'segundo',unidade:'Terra Vermelha'});r=await consultarRecursosLocais(projetarContaRecepcao(c),q,agora);assert.ok(r.horarios.some(h=>h.hora==='18:00'));assert.doesNotMatch(String(r.mensagem||''),/único/);
 });
 
 test('acompanhamento usa o cadastro próprio, preserva tentativas e omite campos administrativos internos',()=>{
  const a=contexto('D').aluno;
  a.examesAdministrativos={medico:{status:'Aprovado',fonte:'Interna',responsavel:'operador'},psicologico:{status:'Reprovado'}};
- a.etapas={ladv:{status:'Pendente'},pratica:{status:'Não informado'}};
+ a.etapas={};
  a.tentativasProvas=[{id:'p1',tipo:'praticaOnibus',ordem:1,status:'Reprovado',resultado:'Reprovado',data:'2026-12-15',historico:[{autor:'interno'}]},{id:'p2',tipo:'praticaOnibus',ordem:2,status:'Agendado',data:'2027-01-10'},{id:'outra-modalidade',tipo:'praticaCarro',status:'Agendado'}];
  const antes=structuredClone(a),r=acompanhamentoDaConta(a);assert.deepEqual(a,antes);
- assert.equal(r.exames.find(e=>e.tipo==='medico').situacao,'Aprovado');assert.equal(r.provas.find(p=>p.tipo==='praticaOnibus').tentativas.length,2);assert.ok(!r.provas.some(p=>p.tipo==='praticaCarro'));assert.equal(r.processo.find(p=>p.tipo==='ladv').situacao,'Pendente');
+ assert.equal(r.exames.find(e=>e.tipo==='medico').situacao,'Aprovado');assert.equal(r.provas.find(p=>p.tipo==='praticaOnibus').tentativas.length,2);assert.ok(!r.provas.some(p=>p.tipo==='praticaCarro'));assert.ok(!r.processo.some(p=>p.tipo==='ladv'));assert.deepEqual(r.processo,[]);
  assert.ok(!JSON.stringify(r).includes('fonte'));assert.ok(!JSON.stringify(r).includes('responsavel'));assert.ok(!JSON.stringify(r).includes('interno'));
  assert.equal(elegibilidadeContaRecepcao({aluno:a},'2026-12-16'),'');
 });

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+<script src="../../shared/js/tema.js"></script>
+<script src="../js/tema-aluno.js"></script>
+<script src="../js/sidebar-aluno.js" defer></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Antecipar aulas | agIA</title>
+<!-- 14/12/2026 (rodada da agIA, seção 7): a página Antecipar aulas, pela prévia aprovada pelo João
+     (agia-rodada-2026-12/previas/aluno/html/previa-antecipacao.html), com os dados da API (GET alunos/me/antecipacao). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- As mesmas folhas e a mesma ordem de Minhas aulas, mais as peças da página. -->
+<link rel="stylesheet" href="../css/minhas-aulas.css">
+<link rel="stylesheet" href="../../shared/css/sidebar.css">
+<link rel="stylesheet" href="../css/tema-aluno.css">
+<link rel="stylesheet" href="../../shared/css/agendas.css">
+<link rel="stylesheet" href="../../shared/css/escala.css">
+<link rel="stylesheet" href="../css/responsivo-aluno.css">
+<link rel="stylesheet" href="../css/antecipacao.css">
+
+<!-- modulepreload:inicio (gerado por dev/modulepreload.mjs) -->
+<link rel="modulepreload" href="../../shared/js/configuracao.js">
+<link rel="modulepreload" href="../../shared/js/ambiente.js">
+<link rel="modulepreload" href="../../shared/js/marca.js">
+<link rel="modulepreload" href="../js/antecipacao.js">
+<link rel="modulepreload" href="../../shared/js/sessao.js">
+<link rel="modulepreload" href="../../shared/js/formatacao.js">
+<link rel="modulepreload" href="../../shared/js/config-api.js">
+<link rel="modulepreload" href="../../shared/js/apiErro.js">
+<link rel="modulepreload" href="../../shared/js/api.js">
+<link rel="modulepreload" href="../../shared/js/services/authService.js">
+<link rel="modulepreload" href="../../shared/js/calendario.js">
+<link rel="modulepreload" href="../../shared/js/catalogoUnidades.js">
+<link rel="modulepreload" href="../../shared/js/operacaoCarro.js">
+<link rel="modulepreload" href="../../shared/js/categorias.js">
+<link rel="modulepreload" href="../../shared/js/disponibilidade.js">
+<link rel="modulepreload" href="../js/domain/agendamentoAluno.js">
+<link rel="modulepreload" href="../js/domain/primeiraAula.js">
+<link rel="modulepreload" href="../../shared/js/jornada.js">
+<link rel="modulepreload" href="../js/services/alunoIntegrado.js">
+<link rel="modulepreload" href="../js/components/adiantarAulas.js">
+<link rel="modulepreload" href="../js/domain/habilitacaoAluno.js">
+<link rel="modulepreload" href="../js/components/bloqueioAgendamento.js">
+<link rel="modulepreload" href="../../shared/js/tiposAula.js">
+<link rel="modulepreload" href="../js/components/antecipacaoAluno.js">
+<link rel="modulepreload" href="../../shared/js/mensagensAluno.js">
+<link rel="modulepreload" href="../../shared/js/ordenacaoTabela.js">
+<link rel="modulepreload" href="../../shared/js/apresentacaoRelatorios.js">
+<link rel="modulepreload" href="../../shared/components/confirmarAcao.js">
+<link rel="modulepreload" href="../../shared/components/chatWhats.js">
+<link rel="modulepreload" href="../../shared/js/chatFontes.js">
+<link rel="modulepreload" href="../js/components/mensagensAluno.js">
+<!-- modulepreload:fim -->
+<!-- 15/12/2026 (pedido do usuário: "trocar de tela liso e rápido"): o navegador prepara a página do menu quando o mouse
+     para sobre o item (ou o dedo encosta), e a troca fica instantânea. Mensagens fica de fora (ela marca como lidas ao abrir). -->
+<script type="speculationrules">{"prerender":[{"where":{"and":[{"selector_matches":"nav a[href$=\".html\"]"},{"not":{"href_matches":"*mensagens*"}}]},"eagerness":"moderate"}]}</script>
+</head>
+
+<body data-sipa-escala="aluno" data-sipa-aluno>
+
+<div class="lessons-page">
+
+<aside class="sipa-sidebar lessons-sidebar">
+ <a href="dashboard.html" class="sipa-sidebar-logo" aria-label="agIA">
+  <div class="sipa-sidebar-logo-symbol">
+   <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M44 5h11L31 64H13Z" fill="currentColor" stroke="none"/><path d="M55 5l37 90H75L49 30Z" fill="#1fb6e8" stroke="none"/><path d="M6 95C14 72 34 56 70 50l1 8C42 63 26 76 22 95Z" fill="currentColor" stroke="none"/><path d="M15 91C22 76 36 65 60 58" fill="none" stroke="#1fb6e8" stroke-width="2.6" stroke-dasharray="6 5" stroke-linecap="round"/><path d="M40 71l10 11L86 38" fill="none" stroke="#1fb6e8" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+  <div class="sipa-sidebar-logo-text">
+   <strong>ag<em style="color:#1fb6e8;font-style:normal">IA</em></strong>
+   <span>GESTÃO INTELIGENTE<br>DE AGENDA</span>
+  </div>
+ </a>
+
+ <nav class="sipa-sidebar-menu">
+  <span class="sipa-sidebar-title">MENU</span>
+  <a href="dashboard.html" class="sipa-sidebar-link"><span class="sipa-sidebar-icon" aria-hidden="true"></span><span>Início</span></a>
+  <a href="agendamento.html" class="sipa-sidebar-link"><span class="sipa-sidebar-icon" aria-hidden="true"></span><span>Agendar aula</span></a>
+  <a href="minhas-aulas.html" class="sipa-sidebar-link"><span class="sipa-sidebar-icon" aria-hidden="true"></span><span>Minhas aulas</span></a>
+  <a href="antecipacao.html" class="sipa-sidebar-link active" aria-current="page"><span class="sipa-sidebar-icon" aria-hidden="true"></span><span>Antecipar aulas</span></a>
+  <a href="meu-progresso.html" class="sipa-sidebar-link"><span class="sipa-sidebar-icon" aria-hidden="true"></span><span>Meu progresso</span></a>
+  <a href="mensagens.html" class="sipa-sidebar-link"><span class="sipa-sidebar-icon" aria-hidden="true"></span><span>Mensagens</span></a>
+  <a href="meus-documentos.html" class="sipa-sidebar-link"><span class="sipa-sidebar-icon" aria-hidden="true"></span><span>Meus documentos</span></a>
+  <span class="sipa-sidebar-title account">CONTA</span>
+  <a href="meu-perfil.html" class="sipa-sidebar-link"><span class="sipa-sidebar-icon" aria-hidden="true"></span><span>Meu perfil</span></a>
+ </nav>
+
+ <div class="sipa-sidebar-bottom">
+  <div class="sipa-sidebar-unit">
+   <span class="sipa-sidebar-status"></span>
+   <div class="sipa-sidebar-unit-text">
+    <strong>ag<em style="color:#1fb6e8;font-style:normal">IA</em></strong>
+    <small>Atendimento disponível</small>
+   </div>
+  </div>
+  <button type="button" id="antecipacao-logout" class="sipa-sidebar-logout"><span></span>Sair da conta</button>
+ </div>
+</aside>
+
+<main class="lessons-main antecipar-main">
+
+ <header class="lessons-header">
+  <div class="lessons-header-left">
+   <div>
+    <span class="lessons-eyebrow">ANTECIPAR AULAS</span>
+    <h1>Antecipar aulas</h1>
+    <p id="antecipar-conceito">A agIA utiliza sua disponibilidade para identificar oportunidades de antecipar suas aulas.</p>
+   </div>
+  </div>
+ </header>
+
+ <section class="antecipar-como" aria-labelledby="ap-como-titulo">
+  <h2 id="ap-como-titulo">Como funciona</h2>
+  <ol class="antecipar-passos">
+   <li><span class="lesson-hire-step-number" aria-hidden="true">1</span><div><strong>Você informa quando pode</strong><span>Os dias e horários em que pode vir e suas preferências de instrutor e veículo.</span></div></li>
+   <li><span class="lesson-hire-step-number" aria-hidden="true">2</span><div><strong id="ap-passo-procura">A agIA procura</strong><span>Horários livres antes das suas aulas, nas regras da sua unidade e categoria, com instrutor e veículo livres e sem conflito com suas aulas.</span></div></li>
+   <li><span class="lesson-hire-step-number" aria-hidden="true">3</span><div><strong>Você aceita ou recusa</strong><span>Ao aceitar, a mesma aula muda de horário. Nada é cancelado; o tipo da aula e o crédito continuam os mesmos.</span></div></li>
+  </ol>
+ </section>
+
+ <div class="antecipar-grade" id="antecipar-conteudo">
+  <section class="lessons-card antecipar-oportunidades" id="antecipar-oportunidades" aria-labelledby="ap-op-titulo">
+   <div id="ap-op-cabecalho"></div>
+   <div class="antecipar-retorno" id="ap-retorno" role="status" aria-live="polite" tabindex="-1"></div>
+   <div id="ap-op-corpo"></div>
+  </section>
+  <div class="antecipar-lateral" id="antecipar-lateral">
+   <section class="lessons-card antecipar-disponibilidade" id="antecipar-disponibilidade" aria-labelledby="ap-disp-titulo"></section>
+   <section class="lessons-card antecipar-acompanhar" id="antecipar-acompanhar" aria-labelledby="ap-hist-titulo"></section>
+  </div>
+ </div>
+
+ <footer class="lessons-footer">
+  <span>agIA — Gestão Inteligente de Agenda</span>
+  <span class="footer-online">● Sistema online</span>
+ </footer>
+
+</main>
+
+</div>
+
+<script type="module" src="../js/antecipacao.js"></script>
+</body>
+
+</html>

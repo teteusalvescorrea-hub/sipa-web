@@ -1,19 +1,20 @@
 import {escopoPermitido} from '../../shared/js/permissoesAdministrativas.js';
-import {resolverInstrutorCarro,recursoNaOperacaoCarro,CAMBIOS,DESLOCAMENTOS_CARRO,cambioValido,unidadeCarroPermitida,recursoCarroCompativel,recursoCarroConsultavel,operacaoCarro,localCarro,motivoCarro} from '../../shared/js/operacaoCarro.js';
+import {resolverInstrutorCarro,recursoNaOperacaoCarro,DESLOCAMENTOS_CARRO,cambioValido,unidadeCarroPermitida,recursoCarroCompativel,recursoCarroConsultavel,operacaoCarro,localCarro,motivoCarro} from '../../shared/js/operacaoCarro.js';
 // Regras puras do atendimento. O adaptador integrado deverá repetir as autorizações
 // no servidor: estas funções não substituem a autorização da API.
 import { UNIDADES_INSTITUCIONAIS, normalizarChaveUnidade } from '../../shared/js/catalogoUnidades.js';
-import { hojeBrasil, dataValida, agoraBrasil } from '../../shared/js/calendario.js';
+import { dataValida, agoraBrasil } from '../../shared/js/calendario.js';
 import { GRADE_CENTRO,motivoNovoAgendamento, validarHorario, fimDaAula, conflito, ocupaRecurso, recursoAtivo } from '../../shared/js/disponibilidade.js';
 import { calcularPrazoCancelamento, criarCancelamento,identificarMotivo,POLITICA_CANCELAMENTO } from '../../aluno/js/domain/agendamentoAluno.js';
 import { TIPOS_EXAME } from './exames.js';
 import {resumirCreditosRecepcao,motivoBloqueioCreditos} from '../../aluno/js/domain/creditosRecepcao.js';
-import {motivoAlmoco,localCategoriaD,motivoCatalogoOnibus,recursoCategoriaD,recursosOperacionaisD,onibusTemporario,ALMOCOS,INTERVALOS_ALMOCO,MATRICULAS} from '../../shared/js/categorias.js';
+import {motivoAlmoco,localCategoriaD,motivoCatalogoOnibus,recursoCategoriaD,recursosOperacionaisD,onibusTemporario,ALMOCOS,INTERVALOS_ALMOCO} from '../../shared/js/categorias.js';
+import {MARCA} from '../../shared/js/marca.js';
 
 export const unidade = valor => valor === 'Centro' ? 'Vila Velha' : normalizarChaveUnidade(valor);
 export const UNIDADES = UNIDADES_INSTITUCIONAIS.map(u => [u.id, u.nome]);
-export {ETAPAS} from '../../shared/js/elegibilidadeAluno.js';
-import {ETAPAS} from '../../shared/js/elegibilidadeAluno.js';
+export {ETAPAS,ETAPAS_INFORMATIVAS} from '../../shared/js/elegibilidadeAluno.js';
+import {ETAPAS,ETAPAS_INFORMATIVAS} from '../../shared/js/elegibilidadeAluno.js';
 export const SITUACOES = ['Não informado', 'Pendente', 'Aprovado', 'Reprovado', 'Vencido'];
 const statusExames=['Não informado','Pendente','Aprovado','Reprovado'];
 const statusPraticas=['Não solicitado','Solicitado','Agendado','Aprovado','Reprovado','Cancelado'];
@@ -60,19 +61,21 @@ export function salvarAcompanhamento(estado,identidade,id,dados,instante=new Dat
 export const principal = a => unidade(a.unidadePrincipal || a.unidade);
 export const carro = a => a.categoria.includes('B') ? unidade(a.unidadeCarro || a.unidadePrincipal || a.unidade) : '';
 export {formatarCpf} from '../../shared/js/formatacao.js';
+// 25/11/2026 (pedido do usuário): qualquer CPF de 11 dígitos vale (sem o dígito verificador), como na API; a unicidade
+// continua (o mesmo CPF não entra em duas contas).
 export function cpfValido(valor) {
-    const cpf = String(valor).replace(/\D/g, '');
-    if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
-    return [9, 10].every(n => { let soma = 0; for (let i = 0; i < n; i++) soma += Number(cpf[i]) * (n + 1 - i); return Number(cpf[n]) === (soma * 10 % 11 % 10); });
+    return /^\d{11}$/.test(String(valor ?? '').replace(/\D/g, ''));
 }
 export function autorizar(identidade, permissao) {
     if (!identidade?.id || !UNIDADES.some(([id]) => id === unidade(identidade.unidade)) || !identidade.permissoes?.includes(permissao)) throw new Error('Permissão insuficiente para esta operação.');
 }
 export function vinculo(a, identidade) {
-    if(identidade.nivel>=2)return escopoPermitido(identidade,principal(a))?'cadastro':null;
+    // 11/11/2026 (pente-fino): a Gerência e o Master também veem o aluno de outra base que faz as aulas de carro na unidade
+    // (a Recepção da unidade já via; antes a Gerência listava um aluno a menos que a própria Recepção).
+    if(identidade.nivel>=2)return escopoPermitido(identidade,principal(a))||(carro(a)&&escopoPermitido(identidade,carro(a)))?'cadastro':null;
     const u = unidade(identidade.unidade);
     if (principal(a) === u || carro(a) === u) return 'cadastro';
-    return (u === 'Vila Velha' && a.categoria.includes('A'))||(u==='Cobilândia'&&a.categoria==='D') ? 'pista' : null;
+    return (u === 'Vila Velha' && a.categoria.includes('A'))||(u==='Cobilândia'&&['D','AD'].includes(a.categoria)) ? 'pista' : null;
 }
 export function alunoAutorizado(estado, identidade, id, completo = true) {
     autorizar(identidade, 'consultar');
@@ -87,9 +90,10 @@ export function consultarAlunos(estado, identidade) {
 export function consultarRecursos(estado, identidade) {
     autorizar(identidade, 'consultar');
     const operacionais=recursosOperacionaisD(estado.recursos);
-    return estado.recursos.filter(r => !r.excluidoEm && (escopoPermitido(identidade,unidade(r.unidade))||recursoMotoCentral(r)||recursoCategoriaD(r)||recursoCarroConsultavel(r,identidade.unidade))&&(!onibusTemporario(r)||operacionais.some(x=>x.id===r.id))).map(r => structuredClone(r));
+    // 12/11/2026: o recurso sem unidade fixa (instrutor ou veículo) é da autoescola toda, como na API.
+    return estado.recursos.filter(r => !r.excluidoEm && (!r.unidade||escopoPermitido(identidade,unidade(r.unidade))||recursoMotoCentral(r)||recursoCategoriaD(r)||recursoCarroConsultavel(r,identidade.unidade))&&(!onibusTemporario(r)||operacionais.some(x=>x.id===r.id))).map(r => structuredClone(r));
 }
-export function consultarCadastrosRecursos(estado,identidade){autorizar(identidade,'consultar');return estado.recursos.filter(r=>!r.excluidoEm&&escopoPermitido(identidade,unidade(r.unidade))).map(r=>structuredClone(r));}
+export function consultarCadastrosRecursos(estado,identidade){autorizar(identidade,'consultar');return estado.recursos.filter(r=>!r.excluidoEm&&(!r.unidade||escopoPermitido(identidade,unidade(r.unidade)))).map(r=>structuredClone(r));}
 export function recursoAdministrativo(estado,identidade,id){const r=consultarCadastrosRecursos(estado,identidade).find(r=>r.id===id);if(!r)throw new Error('Cadastro de recurso fora do escopo administrativo desta unidade.');return r;}
 export const recursoMotoCentral=r=>unidade(r.unidade)==='Vila Velha'&&(r.tipo==='Veículos'?r.categoria==='A':r.tipo==='Instrutores'&&r.categorias?.includes('A'));
 export function consultarAgendaMotos(estado,identidade){
@@ -123,29 +127,86 @@ export function validarCadastroAluno(dados, identidade, alunos = [], instante = 
     const nome = String(dados.nome || '').trim(), cpf = String(dados.cpf || '').replace(/\D/g, ''), telefone = String(dados.telefone || '').replace(/\D/g, ''), email = String(dados.email || '').trim();
     if (nome.length < 5 || nome.length>180 || nome.split(/\s+/).length < 2) erros.nome='Informe o nome completo (até 180 caracteres).';
     if (!/^[\d.\-\s]+$/.test(String(dados.cpf||''))||!/^\d{11}$/.test(cpf)) erros.cpf='Informe um CPF com exatamente 11 dígitos numéricos.';
-    else if (!validarCpf(cpf)) erros.cpf='Informe um CPF válido.';
+    else if (!validarCpf(cpf)) erros.cpf='Informe os 11 números do CPF.';
     else if (alunos.some(a=>a.cpf===cpf)) erros.cpf='CPF já cadastrado. Solicite a consulta do vínculo existente.';
     if (!dataValida(dados.nascimento) || dados.nascimento >= agoraBrasil(instante).slice(0,10)) erros.nascimento='Informe uma data de nascimento válida anterior a hoje.';
     if (!/^[1-9]{2}\d{8,9}$/.test(telefone)) erros.telefone='Informe um telefone com DDD (10 ou 11 dígitos).';
-    if (email.length>200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) erros.email='Informe um e-mail válido.';
-    if (!['A','B','D','AB'].includes(categoria)) erros.categoria='Selecione a categoria.';
+    // 07/12/2026 (rodada da agIA, B1, #23): como a API (ValidarEmailOpcional), o aluno com CPF não precisa de e-mail; se vier, tem de ser válido.
+    if (email && (email.length>200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) erros.email='Informe um e-mail válido.';
+    if (!['A','B','D','AB','AD'].includes(categoria)) erros.categoria='Selecione a categoria.';
+    // Fase 1: tipo de CNH e data do contrato (até hoje) são obrigatórios; Cortesia e Permuta só o Master. O KM saiu do
+    // cadastro: sem ele, vale a unidade principal.
+    // 07/12/2026 (Adriano 7.2): o tipo de CNH aparece como "Modalidade de ingresso".
+    if (!['1','2','3','4'].includes(String(dados.tipoCnh||''))) erros.tipoCnh='Selecione a modalidade de ingresso.';
+    else if (['3','4'].includes(String(dados.tipoCnh)) && identidade?.nivel!==3) erros.tipoCnh='Somente o Master cadastra a modalidade Cortesia ou Permuta.';
+    if (!dataValida(dados.dataContrato)) erros.dataContrato='Informe a data do contrato.';
+    else if (dados.dataContrato > agoraBrasil(instante).slice(0,10)) erros.dataContrato='A data do contrato não pode ser depois de hoje.';
+    // 07/12/2026 (Adriano 7.6): a LADV do cadastro é opcional; a aprovada exige a validade (a API recusa sem ela).
+    if (['Aprovada','Aprovado'].includes(dados.ladvSituacao) && !dataValida(dados.ladvValidade)) erros.ladvValidade='Informe a validade da LADV.';
+    // 07/12/2026 (revisão da onda 1): o balcão manda a data da LADV = hoje, e a API recusa validade antes dela (com um
+    // texto sobre a "data do exame", que a tela não tem).
+    else if (['Aprovada','Aprovado'].includes(dados.ladvSituacao) && dados.ladvValidade < agoraBrasil(instante).slice(0,10)) erros.ladvValidade='A validade da LADV não pode ser antes de hoje.';
+    if (dados.km && !UNIDADES.some(([id])=>id===unidade(dados.km))) erros.km='Selecione o KM.';
     if (!UNIDADES.some(([id])=>id===unidade(identidade?.unidade))) erros.unidade='Unidade principal inválida. Confira o vínculo do operador.';
     if (['B','AB'].includes(categoria) && !UNIDADES.some(([id])=>id===unidade(dados.unidadeCarro))) erros.unidadeCarro='Selecione a unidade para aulas de carro.';
     for(const [cat,chave,nome] of [['B','quantidadeCarro','carro'],['A','quantidadeMoto','moto'],['D','quantidadeOnibus','ônibus']]){
         const valor=String(dados[chave]??'').trim();
-        if(['A','B','D','AB'].includes(categoria)&&categoria.includes(cat)&&(!/^[1-9]\d*$/.test(valor)||!Number.isSafeInteger(Number(valor))))erros[chave]=`Informe a quantidade de aulas de ${nome} (inteiro positivo).`;
+        if(['A','B','D','AB','AD'].includes(categoria)&&categoria.includes(cat)&&(!/^[1-9]\d*$/.test(valor)||!Number.isSafeInteger(Number(valor))))erros[chave]=`Informe a quantidade de aulas de ${nome} (inteiro positivo).`;
     }
     if (!String(dados.observacoes||'').trim()) erros.observacoes='Preencha as observações administrativas.';
     else if(String(dados.observacoes).length>2000)erros.observacoes='Use até 2000 caracteres nas observações.';
     return erros;
+}
+const dataCurtaBr=iso=>dataValida(iso)?iso.split('-').reverse().join('/'):'';
+// 07/12/2026 (Adriano 6.1): o status único do agendamento pelo aluno, como o back calcula (SituacaoLiberacaoEnum): 1 Não
+// elegível, 2 Pendente, 3 Pedido e 4 Liberado. Back sem o campo: deduz do contrato e das pendências. Sem contrato e sem o
+// status (modo local): null. A classe é a do selo (pendente, neutro, pedido ou ok).
+export const PENDENCIA_LIBERACAO='Liberação para agendamento';
+const SITUACOES_LIBERACAO=Object.freeze({1:['Não elegível','pendente'],2:['Pendente','neutro'],3:['Pedido','pedido'],4:['Liberado','ok']});
+const ID_SITUACAO_LIBERACAO=Object.freeze({'Não elegível':1,Pendente:2,Pedido:3,Liberado:4});
+// O que falta além da própria liberação (o que torna o aluno "Não elegível").
+export const pendenciasDeAptidao=a=>(Array.isArray(a?.pendencias)?a.pendencias:[]).filter(p=>p!==PENDENCIA_LIBERACAO);
+export function situacaoLiberacaoDoAluno(a){
+    let id=Number(a?.situacaoLiberacaoId)||ID_SITUACAO_LIBERACAO[a?.situacaoLiberacao]||0;
+    if(!SITUACOES_LIBERACAO[id]){const c=a?.contrato;if(!c)return null;id=c.agendamentoLiberadoEm?4:pendenciasDeAptidao(a).length?1:c.liberacaoSolicitadaEm?3:2;}
+    const [rotulo,classe]=SITUACOES_LIBERACAO[id];return {id,rotulo,classe};
+}
+// 07/12/2026 (Adriano 6.1): o título do "Habilitar agendamento" desabilitado (Não elegível).
+export const faltaParaHabilitar=a=>{const p=pendenciasDeAptidao(a);return 'Falta: '+(p.length?p.join(', '):'requisitos para agendar')+'.';};
+// 07/12/2026 (Adriano 7.2): o que falta para "Validar cadastro" (a API recusa sem modalidade, data do contrato ou KM).
+export const faltaParaValidar=c=>[!c?.tipoCnh&&'modalidade de ingresso',!c?.dataContrato&&'data do contrato',!c?.km&&'KM'].filter(Boolean);
+// 07/12/2026 (Adriano 7.2): as aulas marcadas depois do novo vencimento do contrato continuam (nada é cancelado).
+export function textoAulasDepoisDoVencimento(lista,validade){
+    const n=Array.isArray(lista)?lista.length:Number(lista)||0;if(n<1)return '';
+    const quando=dataValida(validade)?'depois de '+dataCurtaBr(validade):'depois do vencimento';
+    return n===1?`1 aula ${quando} continua marcada.`:`${n} aulas ${quando} continuam marcadas.`;
+}
+// 15/12/2026 (pedido do usuário): na ficha, a LADV diz só se a Recepção já enviou o documento (categoria LADV):
+// "LADV enviada" ou "LADV não enviada". O arquivo vem da API (ladv.arquivoId).
+export const textoLadvEnviada=ladv=>ladv?.arquivoId?'LADV enviada':'LADV não enviada';
+// 07/12/2026 (Adriano 7.6): o selo da LADV pela situação do back (SituacaoLadvEnum). Sem LADV (sem matrícula): ''.
+const ID_SITUACAO_LADV=Object.freeze({'Não informada':1,Pendente:2,Regular:3,'Sem validade':4,Vencida:5,Reprovada:6,Dispensada:7});
+export function seloLadv(ladv){
+    if(!ladv)return '';
+    const id=Number(ladv.situacaoId)||ID_SITUACAO_LADV[ladv.situacao]||0,validade=dataCurtaBr(ladv.validade);
+    return {1:'Sem LADV',2:'LADV pendente',3:validade?'LADV até '+validade:'',4:'LADV sem validade',5:'LADV vencida',6:'LADV reprovada',7:'LADV dispensada'}[id]||'';
+}
+// 07/12/2026 (Adriano 7.2): o que a tela faz depois do cadastro no balcão. O convite (202) e o aluno da casa habilitado
+// nesta unidade (200) não têm senha provisória para mostrar; os avisos dos anexos (contrato e LADV) vão juntos, como erro.
+export function desfechoDoCadastro(criado,nome=''){
+    const aviso=[criado?.avisoContrato,criado?.avisoLadv].filter(Boolean).join(' ');
+    const texto=criado?.conviteId?'Convite enviado. A modalidade entra na matrícula quando o aluno aceitar.':criado?.habilitado?'Aluno habilitado nesta unidade.':criado?.contaExistente?nome+' já tinha acesso à '+MARCA+' e foi cadastrado como aluno. Ele entra com o mesmo CPF e a senha que já usa.':'';
+    return {mensagem:[texto,aviso].filter(Boolean).join(' '),erro:!!aviso,senha:!texto};
 }
 export function cadastrarRecurso(estado,identidade,dados,id){
  autorizar(identidade,'cadastrar-recurso');
  const referencia=dados.categoria==='A'?'Vila Velha':dados.categoria==='D'?'Cobilândia':unidade(identidade.unidade);
  if(referencia!==unidade(identidade.unidade)||dados.unidade&&unidade(dados.unidade)!==referencia)throw new Error('Cadastro fora do escopo administrativo da unidade de referência da categoria.');
  if(dados.inicio==null&&dados.fim==null)dados={...dados,inicio:String(Math.min(...GRADE_CENTRO.semana)).padStart(2,'0')+':00',fim:String(GRADE_CENTRO.fechaTarde).padStart(2,'0')+':00'};
+ // A identificação do instrutor é um número sequencial do sistema (decisão do João em 03/11), nunca digitada.
+ if(dados.tipo==='Instrutores')dados={...dados,identificacao:String(Math.max(0,...estado.recursos.filter(r=>r.tipo==='Instrutores').map(r=>Number(r.identificacao)).filter(Number.isFinite))+1)};
  if(!['Instrutores','Veículos'].includes(dados.tipo)||String(dados.nome||'').trim().length<3||!String(dados.identificacao||'').trim())throw new Error('Informe nome, identificação e tipo do recurso.');
- if(!MATRICULAS.includes(dados.categoria)||(dados.tipo==='Veículos'&&dados.categoria==='AB'))throw new Error('Categoria de recurso inválida.');
+ if(dados.tipo==='Instrutores'?!/^(?=.)A?B?D?$/.test(dados.categoria||''):!['A','B','D'].includes(dados.categoria))throw new Error('Categoria de recurso inválida.');
  if(dados.categoria==='D'&&estado.recursos.some(r=>recursoCategoriaD(r)&&!onibusTemporario(r)&&r.tipo===dados.tipo&&r.ativo===true&&r.disponivel!==false))throw new Error('Já existe um recurso ativo desse tipo na agenda única da Categoria D. Consulte o cadastro existente; não será criada outra agenda.');
  if(dados.tipo==='Instrutores'&&![...ALMOCOS,...INTERVALOS_ALMOCO].some(([id])=>id===dados.horarioAlmoco))throw new Error('Escolha obrigatoriamente o horário de almoço do instrutor.');
  if(!/^\d{2}:00$/.test(dados.inicio)||!/^\d{2}:00$/.test(dados.fim)||dados.inicio>='19:00'||dados.fim>'19:00'||dados.inicio<'07:00'||dados.fim<=dados.inicio)throw new Error('Informe disponibilidade válida, em horas inteiras, entre 07:00 e 19:00.');
@@ -153,7 +214,7 @@ export function cadastrarRecurso(estado,identidade,dados,id){
  if(dados.tipo==='Veículos'&&dados.categoria==='B'&&(!cambioValido(dados.tipoCambio)||!unidadeCarroPermitida(dados.tipoCambio,identidade.unidade)))throw new Error('Informe o tipo de câmbio e uma unidade compatível.');
  const operacoesCarro=dados.operacoesCarro||[];
  if(!Array.isArray(operacoesCarro)||operacoesCarro.some(x=>!DESLOCAMENTOS_CARRO.some(op=>op.origem===x.origem&&op.destino===x.destino&&op.dia===x.dia&&[op.origem,op.destino].includes(unidade(identidade.unidade))))||operacoesCarro.length&&!dados.categoria.includes('B'))throw new Error('Operação de deslocamento não autorizada para este recurso.');
- const r={operacoesCarro,...(dados.tipo==='Veículos'&&dados.categoria==='B'?{tipoCambio:dados.tipoCambio}:{}),...(dados.tipo==='Instrutores'&&dados.cpf?{cpf:String(dados.cpf).replace(/\D/g,'')}:{}),id,tipo:dados.tipo,nome:String(dados.nome).trim(),identificacao:String(dados.identificacao).trim(),unidade:unidade(identidade.unidade),ativo:dados.ativo??true,disponivel:dados.disponivel??true,observacoes:String(dados.observacoes||'').trim(),origem:'manual-local',...(dados.tipo==='Instrutores'?{categorias:dados.categoria==='AB'?['A','B']:[dados.categoria],horarioAlmoco:dados.horarioAlmoco}:{categoria:dados.categoria,placa:dados.identificacao}),disponibilidade:Object.fromEntries([1,2,3,4,5].map(d=>[d,[{inicio:dados.inicio,fim:dados.fim}]]))};
+ const r={operacoesCarro,...(dados.tipo==='Veículos'&&dados.categoria==='B'?{tipoCambio:dados.tipoCambio}:{}),...(dados.tipo==='Instrutores'&&dados.cpf?{cpf:String(dados.cpf).replace(/\D/g,'')}:{}),id,tipo:dados.tipo,nome:String(dados.nome).trim(),identificacao:String(dados.identificacao).trim(),unidade:unidade(identidade.unidade),ativo:dados.ativo??true,disponivel:dados.disponivel??true,observacoes:String(dados.observacoes||'').trim(),origem:'manual-local',...(dados.tipo==='Instrutores'?{categorias:[...dados.categoria],horarioAlmoco:dados.horarioAlmoco}:{categoria:dados.categoria,placa:dados.identificacao}),disponibilidade:Object.fromEntries([1,2,3,4,5].map(d=>[d,[{inicio:dados.inicio,fim:dados.fim}]]))};
  r.disponibilidade[6]=dados.categoria==='D'?[{inicio:dados.inicio,fim:dados.fim}]:dados.inicio<'12:00'?[{inicio:dados.inicio,fim:dados.fim<'12:00'?dados.fim:'12:00'}]:[];
  if(r.tipo==='Veículos'&&['A','B','D'].includes(r.categoria)){
   const legados=estado.recursos.filter(i=>i.tipo==='Instrutores'&&i.veiculoIds?.includes(id));
@@ -166,7 +227,9 @@ export function editarInstrutor(estado,identidade,id,dados,instante=new Date()){
  autorizar(identidade,'editar-instrutor');
  const anterior=estado.recursos.find(r=>r.id===id&&r.tipo==='Instrutores');
  if(!anterior||!escopoPermitido(identidade,unidade(anterior.unidade))||unidade(dados.unidade||anterior.unidade)!==unidade(anterior.unidade))throw new Error('Instrutor fora do escopo de edição desta unidade.');
- if(Object.keys(dados).some(k=>!['nome','identificacao','categoria','unidade','inicio','fim','horarioAlmoco','ativo','disponivel','observacoes','alterarAlmoco','cpf'].includes(k)))throw new Error('Campo protegido na edição de instrutor.');
+ if(Object.keys(dados).some(k=>!['nome','identificacao','categoria','unidade','inicio','fim','horarioAlmoco','ativo','disponivel','observacoes','alterarAlmoco','cpf','email','telefone'].includes(k)))throw new Error('Campo protegido na edição de instrutor.');
+ // 18/11/2026 (tarefa 10): a identificação (código) do instrutor nunca muda: o valor enviado é ignorado.
+ dados={...dados,identificacao:anterior.identificacao};
  if(dados.ativo!=null&&typeof dados.ativo!=='boolean'||dados.disponivel!=null&&typeof dados.disponivel!=='boolean'||String(dados.observacoes||'').length>2000)throw new Error('Informe situação operacional e observações válidas.');
  const categoriaAnterior=anterior.categorias?.join(''),jornadaAnterior=anterior.disponibilidade?.[1]?.[0]||anterior.disponibilidadeSemanal?.find(f=>f.dia===1);
  const alterouJornada=dados.inicio!=null||dados.fim!=null;
@@ -174,7 +237,8 @@ export function editarInstrutor(estado,identidade,id,dados,instante=new Date()){
  // Reutiliza a validação de cadastro sem criar ID, apagar vínculos ou mudar a origem.
  if(dados.categoria!==categoriaAnterior&&['A','D'].includes(dados.categoria)&&unidade(anterior.unidade)!==(dados.categoria==='A'?'Vila Velha':'Cobilândia'))throw new Error('Categoria fora do escopo administrativo da unidade.');
  const validado=cadastrarRecurso({...estado,recursos:estado.recursos.filter(r=>r.id!==id)}, {...identidade,unidade:dados.categoria==='A'?'Vila Velha':dados.categoria==='D'?'Cobilândia':identidade.unidade,permissoes:[...identidade.permissoes,'cadastrar-recurso']},{...dados,unidade:dados.categoria==='A'?'Vila Velha':dados.categoria==='D'?'Cobilândia':identidade.unidade,tipo:'Instrutores',horarioAlmoco:dados.alterarAlmoco?dados.horarioAlmoco:anterior.horarioAlmoco||'11-12',operacoesCarro:dados.categoria.includes('B')?anterior.operacoesCarro||[]:[]},id).recursos.at(-1);
- const novo={...anterior,nome:validado.nome,identificacao:validado.identificacao,categorias:validado.categorias,ativo:dados.ativo,disponivel:dados.disponivel,observacoes:String(dados.observacoes||'').trim()};
+ const novo={...anterior,nome:validado.nome,identificacao:anterior.identificacao,categorias:validado.categorias,ativo:dados.ativo,disponivel:dados.disponivel,observacoes:String(dados.observacoes||'').trim(),
+  ...(dados.cpf!=null&&String(dados.cpf).replace(/\D/g,'')?{cpf:String(dados.cpf).replace(/\D/g,'')}:{}),...(dados.email!=null?{email:String(dados.email).trim()}:{}),...(dados.telefone!=null?{telefone:String(dados.telefone).replace(/\D/g,'')}:{})};
  if(dados.alterarAlmoco){if(!INTERVALOS_ALMOCO.some(([v])=>v===dados.horarioAlmoco))throw new Error('Selecione um dos cinco intervalos de almoço.');novo.horarioAlmoco=dados.horarioAlmoco;delete novo.intervaloAlmoco;}
  else if(dados.horarioAlmoco!==anterior.horarioAlmoco)throw new Error('Confirme explicitamente a alteração do almoço.');
  if(alterouJornada){
@@ -249,13 +313,15 @@ export function cadastrarAluno(estado, identidade, dados, id, instante = new Dat
 }
 export function registrarEtapa(estado, identidade, id, tipo, dados, instante = new Date()) {
     autorizar(identidade, 'verificar'); const a = alunoAutorizado(estado, identidade, id);
-    if (!ETAPAS[tipo] || !SITUACOES.includes(dados.status)) throw new Error('Etapa ou situação inválida.');
+    // 08/12/2026 (rodada da agIA, B2, #10): aceita também o curso teórico (ETAPAS_INFORMATIVAS), que fica fora do "Verificado".
+    const nomeEtapa = ETAPAS[tipo] || ETAPAS_INFORMATIVAS[tipo];
+    if (!nomeEtapa || !SITUACOES.includes(dados.status)) throw new Error('Etapa ou situação inválida.');
     if (a.etapas?.[tipo]?.origem === 'oficial') throw new Error('Resultados oficiais só podem ser atualizados pela fonte autorizada.');
     if (!String(dados.fonte || '').trim() || !dataValida(dados.data) || dados.data > agoraBrasil(instante).slice(0,10)) throw new Error('Informe a fonte e uma data de verificação válida.');
     if (dados.validade && (!dataValida(dados.validade) || dados.validade < dados.data)) throw new Error('Validade inválida.');
     const item = {status:dados.status, fonte:String(dados.fonte).trim().slice(0,240), data:dados.data, validade:dados.validade || '', origem:'manual-local', responsavel:identidade.id, em:instante.toISOString()};
     const etapas={...a.etapas,[tipo]:item};
-    return substituir(estado, {...a, etapas, situacao:Object.keys(ETAPAS).every(t=>etapas[t]?.status==='Aprovado')?'Verificado':'Pendente', historico:[...a.historico, {tipo:'verificacao', em:item.em, responsavel:identidade.id, depois:`${ETAPAS[tipo]}: ${dados.status}; fonte: ${item.fonte} (manual local)`}]});
+    return substituir(estado, {...a, etapas, situacao:Object.keys(ETAPAS).every(t=>etapas[t]?.status==='Aprovado')?'Verificado':'Pendente', historico:[...a.historico, {tipo:'verificacao', etapa:tipo, em:item.em, responsavel:identidade.id, depois:`${nomeEtapa}: ${dados.status}; fonte: ${item.fonte} (manual local)`}]});
 }
 export const substituir = (estado, aluno) => ({...estado, alunos:estado.alunos.map(a => a.id === aluno.id ? aluno : a)});
 const recursosPolitica = estado => estado.recursos.map(r=>({...r,tipo:r.tipo==='Instrutores'?'instrutor':r.tipo==='Veículos'?'veiculo':r.tipo,unidade:unidade(r.unidade)}));
@@ -281,7 +347,8 @@ export function resumoAulasAluno(estado, aluno) {
         const anterior=unicas.get(aula.id),instante=a=>Date.parse(a.validadaEm||a.atualizadoEm||'')||0;
         if(!anterior||instante(aula)>=instante(anterior))unicas.set(aula.id,aula);
     }
-    return Object.fromEntries(['A','B','D'].filter(c=>aluno.categoria.includes(c)).map(c=>{
+    const cats=aluno.categorias?.length?aluno.categorias:[...String(aluno.categoria||'')];
+    return Object.fromEntries(['A','B','D'].filter(c=>cats.includes(c)).map(c=>{
         const aulas=[...unicas.values()].filter(a=>a.categoria===c),quantidade=aluno.aulasAdquiridas?.[c];
         return [c,{adquiridas:Number.isInteger(quantidade)&&quantidade>=0?quantidade:null,realizadas:aulas.filter(a=>a.status===5).length,faltas:aulas.filter(a=>a.status===6).length}];
     }));
@@ -311,18 +378,24 @@ export function transferirAluno(estado, identidade, id, destino, motivo, cancela
 }
 function livreNaData(r, data, inicio, fim) {
     if ((r.datasBloqueadas || []).includes(data) || (r.feriadosUnidade || []).includes(data)) return false;
+    // 13/11/2026: o instrutor e o veículo reservados para a prova ficam fora da agenda até 13:00 desse dia.
+    if ((r.reservasProva || []).some(p => p.data === data && inicio < p.ate)) return false;
     const dia = new Date(`${data}T12:00:00Z`).getUTCDay();
     if (r.disponibilidade && !(r.disponibilidade[dia] || []).some(f => typeof f === 'string' ? f === inicio : f.inicio <= inicio && f.fim >= fim)) return false;
     if (r.disponibilidadeSemanal && !r.disponibilidadeSemanal.some(f=>f.dia===dia&&f.inicio<=inicio&&fim<=f.fim)) return false;
     return ![...(r.bloqueios || []),...(r.bloqueiosUnidade||[])].some(b=> b.data===data && (!b.inicio||b.inicio<fim && inicio<b.fim));
 }
+// 24/11/2026: o instrutor ou o veículo reservado para a prova (até 13:00) aparece com esse motivo na agenda.
+const naProva=(r,data,inicio)=>(r.reservasProva||[]).some(p=>p.data===data&&inicio<p.ate);
 export function motivoRecursoIndisponivel(estado,identidade,data,inicio,filtros={},instante=new Date()){
     autorizar(identidade,'consultar');
     const horario=motivoNovoAgendamento(data,inicio,agoraBrasil(instante),filtros.categoria);if(horario)return horario;
-    const recursos=consultarRecursos(estado,identidade),v=recursos.find(r=>r.id===filtros.veiculoId&&r.tipo==='Veículos');
+    const recursos=filtros.recursosConsultados||consultarRecursos(estado,identidade),v=recursos.find(r=>r.id===filtros.veiculoId&&r.tipo==='Veículos');
+    // Agenda do instrutor (sem veículo escolhido): o motivo vem do instrutor; o veículo é escolhido ao agendar.
+    if(!v&&filtros.instrutorId){const i=recursos.find(r=>r.id===filtros.instrutorId&&r.tipo==='Instrutores');if(!i)return 'Instrutor não cadastrado ou sem autorização operacional';if(!recursoAtivo(i))return 'Instrutor indisponível';if(!(new Date(data+'T12:00:00Z').getUTCDay()===6&&filtros.categoria!=='D')){const almoco=motivoAlmoco(i,inicio);if(almoco)return almoco;}if(naProva(i,data,inicio))return 'Instrutor na prova do Detran (até 13:00)';if(!livreNaData(i,data,inicio,fimDaAula(inicio)))return 'Instrutor fora da jornada ou bloqueado nesta data';return 'Instrutor ou veículos ocupados neste horário';}
     if(!v)return 'Veículo não cadastrado ou sem autorização operacional';
     if(!recursoAtivo(v))return 'Veículo indisponível';
-    if(!livreNaData(v,data,inicio,fimDaAula(inicio)))return 'Veículo fora da jornada ou bloqueado nesta data';
+    if(naProva(v,data,inicio))return 'Veículo na prova do Detran (até 13:00)';if(!livreNaData(v,data,inicio,fimDaAula(inicio)))return 'Veículo fora da jornada ou bloqueado nesta data';
     if(v.categoria==='B'&&!cambioValido(v.tipoCambio))return 'Defina o câmbio do veículo em Editar veículo';
     if(v.categoria==='B'&&!recursoCarroCompativel(v,{unidadeCarro:identidade.unidade,tipoCambio:v.tipoCambio},data))return 'Veículo fora da operação autorizada desta unidade nesta data';
     if(v.categoria==='D'){const motivo=motivoCatalogoOnibus(estado.recursos);if(motivo)return motivo;}
@@ -333,15 +406,15 @@ export function motivoRecursoIndisponivel(estado,identidade,data,inicio,filtros=
     const semIntervalo=jornada.filter(i=>!motivoAlmoco(i,inicio));if(!semIntervalo.length)return 'Intervalo do instrutor';
     const aulas=[...estado.aulas,...(estado.ocupacoes||[])];
     if(aulas.some(a=>a.veiculoId===v.id&&a.data===data&&ocupaRecurso(a)&&a.inicio<fimDaAula(inicio)&&inicio<a.fim))return 'Horário ocupado neste veículo';
-    if(semIntervalo.every(i=>conflito(aulas,{data,inicio,fim:fimDaAula(inicio),instrutorId:i.id,veiculoId:v.id})))return 'Instrutor ocupado em outra aula';
+    if(semIntervalo.every(i=>conflito(aulas,{data,inicio,fim:fimDaAula(inicio),instrutorId:i.id,veiculoId:v.id,categoria:v.categoria})))return 'Instrutor ocupado em outra aula';
     return 'Restrição operacional: confira o vínculo e a configuração dos recursos';
 }
 export function paresNaUnidade(estado, identidade, data, inicio, filtros = {}, instante = new Date()) {
     autorizar(identidade,'consultar'); if (motivoNovoAgendamento(data,inicio,agoraBrasil(instante),filtros.categoria||'D')) return [];
     const alunoCarro=filtros.alunoId&&filtros.categoria==='B'?alunoAutorizado(estado,identidade,filtros.alunoId):{unidadeCarro:unidade(identidade.unidade),tipoCambio:filtros.tipoCambio};
-    const recursos = consultarRecursos(estado,identidade).filter(r=>recursoAtivo(r)&&livreNaData(r,data,inicio,fimDaAula(inicio))&&(!(r.tipo==='Instrutores')||!motivoAlmoco(r,inicio)));
-    return recursos.filter(r=>r.tipo==='Instrutores'&&(!filtros.instrutorId||r.id===filtros.instrutorId)).flatMap(i=>recursos.filter(v=>v.tipo==='Veículos'&&i.categorias?.includes(v.categoria)&&(v.categoria==='B'?(i.id===resolverInstrutorCarro(estado.recursos,v)):v.instrutorId?i.id===v.instrutorId:!i.veiculoIds?.length||i.veiculoIds.includes(v.id))&&(!filtros.categoria||v.categoria===filtros.categoria)&&(!filtros.veiculoId||v.id===filtros.veiculoId)
-        && (v.categoria==='D'||v.categoria==='B'?(v.categoria==='D'||(filtros.consultaOperacional===true&&!filtros.alunoId&&!cambioValido(v.tipoCambio)?recursoNaOperacaoCarro(i,operacaoCarro(alunoCarro,data))&&recursoNaOperacaoCarro(v,operacaoCarro(alunoCarro,data)):filtros.alunoId||filtros.tipoCambio?recursoCarroCompativel(i,alunoCarro,data)&&recursoCarroCompativel(v,alunoCarro,data):['manual','automatico'].some(tipoCambio=>recursoCarroCompativel(i,{...alunoCarro,tipoCambio},data)&&recursoCarroCompativel(v,{...alunoCarro,tipoCambio},data)))):recursoMotoCentral(i)&&recursoMotoCentral(v)&&i.veiculoIds?.includes(v.id)) && !validarHorario(data,inicio,undefined,i,v.categoria) && (v.categoria!=='D'||recursosOperacionaisD(estado.recursos).some(r=>r.id===i.id)&&recursosOperacionaisD(estado.recursos).some(r=>r.id===v.id)&&localCategoriaD(data)&&!motivoCatalogoOnibus(estado.recursos)&&![...estado.aulas,...(estado.ocupacoes||[])].some(a=>a.categoria==='D'&&a.data===data&&ocupaRecurso(a)&&a.inicio<fimDaAula(inicio)&&inicio<a.fim)) && !conflito([...estado.aulas,...(estado.ocupacoes||[])],{data,inicio,fim:fimDaAula(inicio),instrutorId:i.id,veiculoId:v.id})).map(v=>({instrutorId:i.id,veiculoId:v.id,categoria:v.categoria})));
+    const recursos = (filtros.recursosConsultados||consultarRecursos(estado,identidade)).filter(r=>recursoAtivo(r)&&livreNaData(r,data,inicio,fimDaAula(inicio))&&(!(r.tipo==='Instrutores')||!motivoAlmoco(r,inicio)||(new Date(data+'T12:00:00Z').getUTCDay()===6&&filtros.categoria!=='D')));
+    return recursos.filter(r=>r.tipo==='Instrutores'&&(!filtros.instrutorId||r.id===filtros.instrutorId)).flatMap(i=>recursos.filter(v=>v.tipo==='Veículos'&&i.categorias?.includes(v.categoria)&&(!filtros.categoria||v.categoria===filtros.categoria)&&(!filtros.veiculoId||v.id===filtros.veiculoId)&&(v.categoria==='B'?(i.id===resolverInstrutorCarro(estado.recursos,v)):v.instrutorId?i.id===v.instrutorId:!i.veiculoIds?.length||i.veiculoIds.includes(v.id))
+        && (v.categoria==='D'||v.categoria==='B'?(v.categoria==='D'||(filtros.consultaOperacional===true&&!filtros.alunoId&&!cambioValido(v.tipoCambio)?recursoNaOperacaoCarro(i,operacaoCarro(alunoCarro,data))&&recursoNaOperacaoCarro(v,operacaoCarro(alunoCarro,data)):filtros.alunoId||filtros.tipoCambio?recursoCarroCompativel(i,alunoCarro,data)&&recursoCarroCompativel(v,alunoCarro,data):['manual','automatico'].some(tipoCambio=>recursoCarroCompativel(i,{...alunoCarro,tipoCambio},data)&&recursoCarroCompativel(v,{...alunoCarro,tipoCambio},data)))):recursoMotoCentral(i)&&recursoMotoCentral(v)&&i.veiculoIds?.includes(v.id)) && !validarHorario(data,inicio,undefined,i,v.categoria) && (v.categoria!=='D'||recursosOperacionaisD(estado.recursos).some(r=>r.id===i.id)&&recursosOperacionaisD(estado.recursos).some(r=>r.id===v.id)&&localCategoriaD(data)&&!motivoCatalogoOnibus(estado.recursos)&&![...estado.aulas,...(estado.ocupacoes||[])].some(a=>a.categoria==='D'&&a.data===data&&ocupaRecurso(a)&&a.inicio<fimDaAula(inicio)&&inicio<a.fim)) && !conflito([...estado.aulas,...(estado.ocupacoes||[])],{data,inicio,fim:fimDaAula(inicio),instrutorId:i.id,veiculoId:v.id,categoria:v.categoria})).map(v=>({instrutorId:i.id,veiculoId:v.id,categoria:v.categoria})));
 }
 export function agendarAula(estado, identidade, dados, id, instante = new Date()) {
     autorizar(identidade,'agendar'); const a = alunoAutorizado(estado,identidade,dados.alunoId,false);
@@ -369,7 +442,9 @@ export function detalhesAgendamento(estado,identidade,id,instante=new Date()){
  let propria=false;try{aulaOperavel(estado,identidade,id);propria=true;}catch{}
  const inicio=a.data+'T'+a.inicio+':00-03:00',valida=dataValida(a.data)&&Number.isFinite(Date.parse(inicio)),futura=Date.parse(inicio)>instante.getTime();
  return {aula:{id:a.id,categoria:a.categoria,data:a.data,inicio:a.inicio,fim:a.fim,status:a.status,instrutorId:a.instrutorId,veiculoId:a.veiculoId,unidade:a.unidade,tipoCambio:a.tipoCambio,unidadeCarro:a.unidadeCarro,localReal:structuredClone(a.localReal),alunoNome:estado.alunos.find(s=>s.id===a.alunoId)?.nome||'Aluno não informado',instrutorNome:estado.recursos.find(r=>r.id===a.instrutorId)?.nome||'Não informado',veiculoNome:v?.nome||'Não informado',...(propria?{cancelamento:structuredClone(a.cancelamento),historico:structuredClone(a.historico||[])}:{})},
- podeSolicitarMedico:propria&&principal(estado.alunos.find(s=>s.id===a.alunoId))===unidade(identidade.unidade)&&identidade.permissoes.includes('verificar')&&((a.status===1&&futura&&identidade.permissoes.includes('cancelar-aula')&&!calcularPrazoCancelamento({...a,inicio},recursosPolitica(estado),instante).dentroPrazo)||(a.status===2&&a.cancelamento?.origem==='recepcao'&&a.cancelamento.credito==='retido'&&!a.solicitacaoMedica&&instante.getTime()-Date.parse(a.cancelamento.em)<=POLITICA_CANCELAMENTO.horasAtestado*3600000)),
+ podeSolicitarMedico:propria&&principal(estado.alunos.find(s=>s.id===a.alunoId))===unidade(identidade.unidade)&&identidade.permissoes.includes('verificar')&&((a.status===1&&futura&&identidade.permissoes.includes('cancelar-aula')&&!calcularPrazoCancelamento({...a,inicio},recursosPolitica(estado),instante).dentroPrazo)||(a.status===2&&a.cancelamento?.origem==='recepcao'&&a.cancelamento.credito==='retido'&&!a.solicitacaoMedica&&instante.getTime()-Date.parse(a.cancelamento.em)<=POLITICA_CANCELAMENTO.horasAtestado*3600000)
+  // 25/11/2026 (pedido do usuário): a falta com atestado em até 72 horas do fim da aula (a falta continua; o crédito volta).
+  ||(a.status===6&&!a.solicitacaoMedica&&instante.getTime()<=Date.parse(a.data+'T'+(a.fim||a.inicio)+':00-03:00')+POLITICA_CANCELAMENTO.horasAtestado*3600000)),
  podeCancelar:valida&&propria&&identidade.permissoes.includes('cancelar-aula')&&[1,3].includes(a.status)&&futura,
  podeRegistrar:valida&&propria&&identidade.permissoes.includes('registrar-frequencia')&&a.status===1&&!futura,
  prazo:propria&&[1,3].includes(a.status)?calcularPrazoCancelamento({...a,inicio},recursosPolitica(estado),instante):null};

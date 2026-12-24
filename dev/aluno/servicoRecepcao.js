@@ -1,5 +1,4 @@
 import {lerMensagemAluno} from '../../shared/js/mensagensAluno.js';
-import {preferenciaAntecipacao} from '../../shared/js/antecipacaoAdministrativa.js';
 import {validarAtestado,solicitarMedico} from '../../shared/js/solicitacoesMedicas.js';
 import {guardarAtestado,lerAtestado,descartarUploadNaoSalvo} from './documentosMedicos.js';
 import {recursoCarroConsultavel,localCarro} from '../../shared/js/operacaoCarro.js';
@@ -12,15 +11,15 @@ import {fimDaAula} from '../../shared/js/disponibilidade.js';
 import {localCategoriaD,recursosOperacionaisD} from '../../shared/js/categorias.js';
 import {hojeBrasil} from '../../shared/js/calendario.js';
 import {EXAMES_FICHA,lerExameFicha,PROVAS_FICHA,SITUACOES_PROVA,provasDoAluno} from '../../nivel-1-operador/js/fichaOperador.js';
-import {etapaParaAgendamento,ETAPAS} from '../../shared/js/elegibilidadeAluno.js';
 
 export function acompanhamentoDaConta(aluno){
  const exames=Object.entries(EXAMES_FICHA).map(([tipo,nome])=>{
   const e=lerExameFicha(aluno,tipo);return {tipo,nome,situacao:e.status,data:e.data||'',validade:e.validade||''};
  });
  const tentativas=provasDoAluno(aluno);
- const provas=Object.entries(PROVAS_FICHA).filter(([,p])=>!p.categoria||aluno.categoria.includes(p.categoria)).map(([tipo,p])=>({tipo,nome:p.nome,tentativas:tentativas.filter(t=>t.tipo===tipo).map(t=>({id:t.id,ordem:t.ordem||1,data:t.data||'',situacao:SITUACOES_PROVA.includes(t.status)?t.status:'Registro anterior',resultado:SITUACOES_PROVA.includes(t.resultado)?t.resultado:null}))}));
- const processo=['ladv','pratica'].map(tipo=>{const e=etapaParaAgendamento(aluno,tipo);return {tipo,nome:ETAPAS[tipo],situacao:e?.status||'Não informado',data:e?.data||'',validade:e?.validade||''};});
+ const provas=Object.entries(PROVAS_FICHA).filter(([,p])=>!p.categoria||aluno.categoria.includes(p.categoria)).map(([tipo,p])=>({tipo,nome:p.nome,tentativas:tentativas.filter(t=>t.tipo===tipo&&!t.arquivada).map(t=>({id:t.id,ordem:t.ordem||1,data:t.data||'',situacao:SITUACOES_PROVA.includes(t.status)?t.status:'Registro anterior',resultado:SITUACOES_PROVA.includes(t.resultado)?t.resultado:null}))}));
+ // 08/12/2026 (rodada da agIA, B2): o processo vem vazio, como no GET alunos/me/acompanhamento (a 'pratica' saiu).
+ const processo=[];
  return {exames,provas,processo};
 }
 
@@ -75,7 +74,8 @@ export function criarServicoContaRecepcao(){
  }
  return {
   documentoMedico:id=>documentoMedico(id),metadadosDocumentoMedico:id=>documentoMedico(id,true),
-  capacidades:{cancelamento:true,configuracaoRecursos:false},dadosAlunoLocal,carregar:dadosAlunoLocal,
+  // conversa:false: a conversa com a Recepção só existe com a API; no modo local a página Mensagens mostra só os avisos.
+  capacidades:{cancelamento:true,configuracaoRecursos:false,conversa:false},dadosAlunoLocal,carregar:dadosAlunoLocal,
   alterarSenhaLocal:alterarSenhaContaRecepcao,politicaSenhaLocal:{minimo:4,maximo:128},
   sessao:async()=>{const {aluno}=await consultarMinhaContaRecepcao();return {interface:'aluno',identificador:aluno.cpf,alunoId:aluno.id};},registros:async()=>(await dadosAlunoLocal()).registros,sair:sairContaRecepcao,
   disponibilidadeLocal:async q=>calcular(await dadosAlunoLocal(),q),
@@ -104,7 +104,6 @@ export function criarServicoContaRecepcao(){
    return gerarPropostaAutomatica(d,p,calcular);
   },
   salvarPreferenciasAutomaticas:p=>salvarPreferencia('preferenciasAutomaticas',normalizarPreferenciasAutomaticas(p)),
-  salvarAvisosAntecipacao:ativo=>salvarPreferencia('antecipacao',c=>preferenciaAntecipacao(ativo,c.aluno.antecipacao)),
   marcarMensagemLida:id=>operarPainelRecepcao(c=>({aluno:lerMensagemAluno(c.aluno,id),aulas:c.aulas}),true),
   cancelarReservaLocal:(id,motivo,{aceitarConsequencias=false}={})=>operarPainelRecepcao(c=>{
    const d=projetarContaRecepcao(c),a=d.aulas.find(x=>x.id===id);if(!a||a.status!==1||Date.parse(a.inicio)<=Date.now())throw new Error('Reserva não autorizada para cancelamento.');

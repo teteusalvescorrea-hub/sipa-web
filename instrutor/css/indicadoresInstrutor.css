@@ -1,0 +1,51 @@
+/* 06/12/2026 (indicadores): o pouco que a tela de indicadores do Instrutor (instrutor/js/indicadoresInstrutor.js) precisa
+   além do CSS comum (shared/css/indicadores.css):
+   - a linha dos botões "Aula realizada" e "Aluno faltou" embaixo de cada aula da lista "Aulas sem presença marcada". Os
+     botões são os da agenda (in-button, de instrutor.css, claro e escuro). No estreito, os dois dividem a largura (alvo
+     grande para o dedo); no largo, ficam do tamanho do texto;
+   - os 3 números do mês numa linha só a partir do tablet (o comum quebra em 2 colunas até 900 px, o que deixaria um
+     cartão sozinho). No celular, ficam em 2 colunas como nas outras telas. */
+.ind .in-ind-acoes{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 10px}
+.ind .in-ind-acoes .in-button{flex:1 1 0;min-width:0;white-space:nowrap}
+@container ind (min-width:420px){
+  .ind [data-ind-secao=mes] .ind-numeros{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* 06/12/2026 (indicadores): sem "Minha satisfação" (a API não manda a média), os 2 cartões dividem a linha. */
+  .ind [data-ind-secao=mes] .ind-numeros:has(> :nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container ind (min-width:641px){
+  .ind .in-ind-acoes .in-button{flex:0 0 auto}
+}
+
+/* 15/12/2026 (pedido do João: "quando você apertar tem que ir direto pro lugar que tem as informações"): os números do
+   Início fora do bloco (cartões do dia, "Próxima aula", "Meu desempenho" e as barras do "Aulas por semana") abrem a tela
+   da informação (indicadoresInstrutor.js, ligar*). Mesmo visual de antes: só o cursor, a borda no hover e o foco visível
+   mostram que abrem; a explicação fica no title e no aria-label. */
+.in-shell .in-card.in-abre{cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}
+.in-shell .in-card.in-abre:hover{border-color:var(--in-blue)}
+.in-shell .in-card.in-abre:focus-visible{outline:3px solid var(--in-blue);outline-offset:2px}
+.in-shell .in-semana-abrir{cursor:pointer;outline:none}
+.in-shell .in-semana-alvo{fill:transparent;stroke:none}
+.in-shell .in-semana-abrir:hover .in-semana-alvo{fill:var(--in-blue);fill-opacity:.08}
+.in-shell .in-semana-abrir:focus-visible .in-semana-alvo{stroke:var(--in-blue);stroke-width:2}
+/* O bloco de destino rolado até o topo não fica embaixo da barra fixa do celular e do tablet. */
+.in-shell :is(#in-agenda-proxima,.in-agenda,.in-history-card){scroll-margin-top:16px}
+@media(max-width:1024px){.in-shell :is(#in-agenda-proxima,.in-agenda,.in-history-card){scroll-margin-top:76px}}
+
+/* 15/12/2026 (pedido do usuário: o bloco estava desorganizado): "Aulas sem presença marcada" no padrão das linhas da
+   agenda. No largo, cada aula é uma linha só: horário (azul) | aluno e veículo | "Aula realizada" (destaque) e "Aluno
+   faltou" à direita. No estreito, horário e aluno em cima e os dois botões dividindo a largura embaixo. */
+.ind [data-ind-lista=semPresenca] .ind-lista-itens{display:grid;gap:6px;margin-top:14px}
+.ind [data-ind-lista=semPresenca] .ind-item{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--in-line,var(--ind-grid));border-radius:8px;background:var(--in-card,transparent)}
+.ind [data-ind-lista=semPresenca] .ind-item-linha,.ind [data-ind-lista=semPresenca] button.ind-item-abrir{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:4px 14px;padding:4px 2px}
+.ind [data-ind-lista=semPresenca] .in-ind-quando{font-size:12.5px;font-weight:600;color:var(--in-blue,#1769aa);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ind [data-ind-lista=semPresenca] .ind-item-txt{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.ind [data-ind-lista=semPresenca] .ind-item-txt>span:not(.in-badge){flex-basis:100%}
+.ind [data-ind-lista=semPresenca] .ind-item-txt strong{white-space:normal;overflow-wrap:anywhere}
+.ind [data-ind-lista=semPresenca] .in-ind-acoes{padding:0;flex-wrap:nowrap}
+.ind [data-ind-lista=semPresenca] .in-ind-acoes .in-button{min-height:36px;padding:6px 14px;font-weight:600}
+.ind [data-ind-lista=semPresenca]>button.ind-lista-ver{padding-top:12px}
+@container ind (min-width:641px){
+  .ind [data-ind-lista=semPresenca] .ind-item{grid-template-columns:minmax(0,1fr) auto;gap:16px}
+  .ind [data-ind-lista=semPresenca] .ind-item-linha,.ind [data-ind-lista=semPresenca] button.ind-item-abrir{grid-template-columns:110px minmax(0,1fr)}
+  .ind [data-ind-lista=semPresenca] .in-ind-acoes .in-button{min-width:132px}
+}

@@ -2,7 +2,12 @@ import {localReservaCarro} from './operacaoCarro.js';
 import {dataValida,diaSemana,agoraBrasil} from './calendario.js';
 import {desenvolvimentoAtivo} from './ambiente.js';
 export const CATEGORIAS=Object.freeze(['A','B','D']);
-export const MATRICULAS=Object.freeze(['A','B','D','AB']);
+export const MATRICULAS=Object.freeze(['A','B','D','AB','AD']);
+// 07/12/2026 (rodada da agIA, B1, #13): o rótulo da combinação do aluno, como a API (CategoriaHelper.Codigo). O código
+// continua "AD"; na tela, "A+D". As combinações antigas (BD, ABD) aparecem pelas letras.
+export const ROTULOS_MATRICULA=Object.freeze({A:'A',B:'B',D:'D',AB:'AB',AD:'A+D'});
+export const rotuloCategoria=codigo=>ROTULOS_MATRICULA[codigo]??String(codigo??'');
+export const OPCOES_MATRICULA=Object.freeze(MATRICULAS.map(c=>Object.freeze([c,ROTULOS_MATRICULA[c]])));
 export const NOMES_CATEGORIA=Object.freeze({A:'Moto',B:'Carro',D:'Ônibus'});
 export const ALMOCOS=Object.freeze([['11-12','11:00 e 12:00'],['12-13','12:00 e 13:00']]);
 export const INTERVALOS_ALMOCO=Object.freeze([['11:00/12:00','11:00 às 12:00'],['12:00/13:00','12:00 às 13:00'],['13:00/14:00','13:00 às 14:00'],['11:00/13:00','11:00 às 13:00'],['12:00/14:00','12:00 às 14:00']]);
@@ -21,9 +26,11 @@ export function motivoAlmoco(instrutor,hora){
   const minutos=h=>Number(h.slice(0,2))*60+Number(h.slice(3));
   return minutos(hora)<minutos(intervalo.fim)&&minutos(hora)+50>minutos(intervalo.inicio)?'Intervalo de almoço do instrutor':'';
  }
- const h=Number(hora.slice(0,2));if(![11,12,13].includes(h))return '';
- if(!ALMOCOS.some(([id])=>id===instrutor?.horarioAlmoco))return 'Horário de almoço não configurado para este instrutor.';
- return (instrutor.horarioAlmoco==='11-12'?[11,12]:[12,13]).includes(h)?'Intervalo de almoço do instrutor':'';
+ const h=Number(hora.slice(0,2));
+ // Opção antiga ("11-12" ou "12-13"): as duas horas dela.
+ if(ALMOCOS.some(([id])=>id===instrutor?.horarioAlmoco))return (instrutor.horarioAlmoco==='11-12'?[11,12]:[12,13]).includes(h)?'Intervalo de almoço do instrutor':'';
+ // 16/11/2026 (pedido do usuário): almoço de no máximo 2 horas; sem configurar, 11:00 às 13:00 (como a API).
+ return [11,12].includes(h)?'Horário de almoço não configurado para este instrutor.':'';
 }
 export function localCategoriaD(data){
  if(typeof data==='string'&&data.includes('T')&&Number.isFinite(Date.parse(data)))data=agoraBrasil(new Date(data)).slice(0,10);
@@ -31,6 +38,13 @@ export function localCategoriaD(data){
  return {...(dia===6?LOCAIS_ONIBUS.sabado:LOCAIS_ONIBUS.semana)};
 }
 export const AVISO_ONIBUS=`Aulas de ônibus: segunda a sexta na KM Cobilândia; sábados na ${LOCAIS_ONIBUS.sabado.nome}.`;
+// 07/12/2026 (rodada da agIA, B1, #13): o local das aulas no cadastro pela autoescola: a pista de moto (A) e os locais do
+// ônibus (D); o A+D mostra os dois (antes mostrava só a pista de moto).
+export const PISTA_MOTO='Categoria A · pista KM Centro de Vila Velha: Av. Luciano das Neves, 1335 – Divino, Vila Velha – ES.';
+export function textoDaPista(codigo){
+ const c=String(codigo||'');
+ return [c.includes('A')?PISTA_MOTO:'',c.includes('D')?AVISO_ONIBUS+' '+Object.values(LOCAIS_ONIBUS).map(l=>l.nome+': '+l.endereco).join(' '):''].filter(Boolean).join(' ');
+}
 // O vínculo operacional é a habilitação D, não a unidade cadastral do recurso.
 export const recursoCategoriaD=r=>['Instrutores','instrutor'].includes(r.tipo)?r.categorias?.includes('D')===true:['Veículos','veiculo'].includes(r.tipo)&&r.categoria==='D';
 export const onibusTemporario=r=>r.temporarioOnibus==='sipa-onibus-local-v1';
@@ -44,9 +58,9 @@ export function recursosOperacionaisD(recursos){
 }
 export function motivoCatalogoOnibus(recursos){
  const ativos=recursosOperacionaisD(recursos),instrutores=ativos.filter(r=>['Instrutores','instrutor'].includes(r.tipo)),veiculos=ativos.filter(r=>['Veículos','veiculo'].includes(r.tipo));
- if(!instrutores.length)return 'Sem instrutor ativo habilitado para a operação Categoria D neste ambiente. Solicite o cadastro ou a conferência do recurso à recepção.';
- if(!veiculos.length)return 'Sem ônibus ativo na operação Categoria D neste ambiente. Solicite o cadastro ou a conferência do recurso à recepção.';
- if(instrutores.length!==1||veiculos.length!==1)return 'Configuração da Categoria D inconsistente: deve existir um único instrutor e um único ônibus ativos. Consulte a recepção; nenhuma agenda paralela será utilizada.';
- if(instrutores[0].veiculoIds?.length&&!instrutores[0].veiculoIds.includes(veiculos[0].id))return 'O instrutor de ônibus não está vinculado ao ônibus ativo.';
+ if(!instrutores.length)return 'Sem instrutor ativo habilitado para a operação Categoria D neste ambiente. Fale com a equipe da autoescola.';
+ if(!veiculos.length)return 'Sem ônibus ativo na operação Categoria D neste ambiente. Fale com a equipe da autoescola.';
+ // 12/11/2026: vários instrutores podem ter a categoria D; quem dirige o ônibus é o instrutor ligado a ele (o par da agenda),
+ // como na API, que só limita a um ônibus por autoescola.
  return '';
 }

@@ -1,6 +1,8 @@
 import {localDaReserva,localDaAula,orientacoesComparecimento} from '../../shared/components/localAula.js';
 import {localDaReservaOperacional} from '../../shared/js/categorias.js';
 import {nomeUnidadeInstitucional} from '../../shared/js/catalogoUnidades.js';
+import {ROTA_CONTRATAR_AULAS} from './domain/contatoRecepcao.js';
+import {textoDoSaldo,EXPLICACAO_USADAS} from './domain/saldoAluno.js';
 ﻿// Apresentação compartilhada. Saldo vem dos serviços; nunca é debitado pela tela.
 const texto = (id, valor) => { const node = document.getElementById(id); if (node) node.textContent = valor; };
 const statusAula = {1:'Confirmada',2:'Cancelada',3:'Aguardando aceite',4:'Recusada',5:'Realizada',6:'Falta'};
@@ -17,9 +19,11 @@ export function apresentarDashboard({aluno,resumo,aulas=[],registros=[],categori
     if((categorias.includes('D')||resumo?.categorias?.D?.total>0)&&!document.getElementById('credito-D')){const card=document.getElementById('credito-B').closest('article').cloneNode(true);for(const n of card.querySelectorAll('[id]'))n.id=n.id.replace('credito-B','credito-D');card.querySelector('.credit-heading span').textContent='Ônibus';card.querySelector('h2').textContent='Categoria D';document.querySelector('.summary-grid').append(card);}for(const categoria of ['A','B','D']) {
         const card=document.getElementById('credito-'+categoria)?.closest('article');if(card&&categorias.length)card.hidden=!categorias.includes(categoria);
         const saldo=resumo?.categorias?.[categoria]; texto('credito-'+categoria,saldo?.disponiveis??'—');
-        texto('credito-'+categoria+'-detalhe',saldo?`${saldo.total??'Total não informado'} créditos${Number.isFinite(saldo.liberadas)?' · '+saldo.liberadas+' liberadas':''} · ${saldo.reservadas} reservadas · ${saldo.realizadas} concluídas`:'Saldo por categoria ainda não informado.');
+        texto('credito-'+categoria+'-detalhe',textoDoSaldo(saldo));const detalheSaldo=document.getElementById('credito-'+categoria+'-detalhe');if(detalheSaldo)detalheSaldo.title=saldo?EXPLICACAO_USADAS:'';
     }
-    texto('creditos-resumo',resumo?`${resumo.total??'Total não informado'} créditos no total · créditos não são aulas realizadas`:'Seus saldos serão apresentados por categoria.');
+    // 16/11/2026: a grade do saldo segue quantos cartões estão visíveis (o CSS casa 1, 2 ou 3 na mesma linha).
+    const grade=document.querySelector('.summary-grid');if(grade)grade.dataset.cartoes=String(grade.querySelectorAll('.credit-card:not([hidden])').length);
+    texto('creditos-resumo',resumo?'':'Seus saldos serão apresentados por categoria.');
     const percentual=resumo?.percentual;
     texto('progress-number',percentual!=null?percentual+'%':'Ainda não iniciado');
     texto('progress-description',resumo?.realizadas>0?(resumo.total?`${resumo.realizadas} de ${resumo.total} aulas concluídas.`:`${resumo.realizadas} aulas concluídas. Total de créditos ainda não informado.`):'Sua evolução aparecerá conforme as aulas forem concluídas.');
@@ -34,7 +38,7 @@ export function apresentarDashboard({aluno,resumo,aulas=[],registros=[],categori
         selo.textContent=statusAula[numeroStatus(proxima)];const dados=document.createElement('dl');dados.className='next-class-details';const inicio=new Date(dataInicio(proxima));
         detalhe(dados,'Data',inicio.toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'long',year:'numeric'}));
         const hora=v=>new Date(v).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});detalhe(dados,'Horário',hora(dataInicio(proxima))+((proxima.fim||proxima.dataHoraFim)?' às '+hora(proxima.fim||proxima.dataHoraFim):''));
-        detalhe(dados,'Categoria',proxima.categoria?.descricao||proxima.categoria||'Não informada');
+        {const c=proxima.categoria?.descricao||proxima.categoria,nome={A:'Moto',B:'Carro',D:'Ônibus'}[c];detalhe(dados,'Categoria',c?(nome?c+' — '+nome:c):'Não informada');}
         const recusada=numeroStatus(proxima)===4;
         detalhe(dados,'Veículo',recusada?null:proxima.veiculoModelo||registros.find(r=>r.id===proxima.veiculo)?.nome);
         detalhe(dados,'Instrutor',recusada?'Aguardando nova designação':proxima.motoristaNome||registros.find(r=>r.id===proxima.instrutor)?.nome);
@@ -55,7 +59,7 @@ async function iniciarIntegrado() {
     apresentarDashboard({});
     try {
         const aluno=await obterAlunoLogado();
-        const categorias=(aluno.categoriasFormacao||[]).map(c=>({1:'A',2:'B'})[c.valor]).filter(Boolean);
+        const categorias=(aluno.categoriasFormacao||[]).map(c=>({1:'A',2:'B',3:'D'})[c.valor]).filter(Boolean);
         const dados={aluno,categorias,integrado:true,resumo:{categorias:{},total:aluno.aulasContratadas,realizadas:aluno.aulasRealizadas,percentual:aluno.aulasRealizadas>0&&Number.isFinite(aluno.percentualProgresso)?aluno.percentualProgresso:null}};
         // /me só informa saldo agregado. Não repartir artificialmente um pacote AB.
         apresentarDashboard(dados);
@@ -68,7 +72,7 @@ async function iniciarIntegrado() {
             aviso.hidden=false;
             const pendentes=respostas[1].value.filter(c=>c.status?.valor===1);
             aviso.textContent=pendentes.length?'Seu pacote está aguardando a confirmação da autoescola.':'Você não possui saldo disponível para novos agendamentos.';
-            if(!pendentes.length){const link=document.createElement('a');link.href='pacotes.html';link.textContent=' Consultar pacotes adicionais →';aviso.append(link);}
+            if(!pendentes.length){const link=document.createElement('a');link.href=ROTA_CONTRATAR_AULAS;link.textContent=' Contratar mais aulas →';aviso.append(link);}
         }
     }catch(erro){const aviso=document.getElementById('dashboard-notice');aviso.hidden=false;aviso.textContent=erro.message||'Não foi possível carregar o painel.';}
 }

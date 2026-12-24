@@ -8,7 +8,7 @@ import {movimentarProva,linhaTempoAluno} from '../nivel-1-operador/js/fichaOpera
 import {agendaDeHoje} from '../instrutor/js/agenda.js';
 import {registrarSituacao} from '../instrutor/js/dominio.js';
 import {resumirCreditos} from '../aluno/js/domain/dominioAluno.js';
-import {calcularPrazoCancelamento,horariosAntecipacao,normalizarDisponibilidadeAntecipacao,parAutomaticoCategoriaD} from '../aluno/js/domain/agendamentoAluno.js';
+import {calcularPrazoCancelamento,parAutomaticoCategoriaD} from '../aluno/js/domain/agendamentoAluno.js';
 import {criarDadosDemo} from '../dev/operador/dadosDemo.js';
 import {repositorioDemo} from '../dev/operador/repositorioDemo.js';
 const op={id:'op',nivel:1,unidade:'Cobilândia',permissoes:['consultar','cadastrar','anotar','verificar','cadastrar-recurso','agendar','cancelar-prova']},agora=new Date('2026-10-19T06:00:00-03:00');
@@ -21,11 +21,11 @@ test('atribuição automática usa somente o par único consultado para D, sem a
 });
 function fixture(){const e=criarDadosDemo();e.alunos=[{...e.alunos[0],id:'s',categoria:'D',unidade:'Cobilândia',unidadePrincipal:'Cobilândia',aulasAdquiridas:{D:8},creditos:{D:{disponiveis:6}},financeiro:'Regular',etapas:Object.fromEntries(Object.keys(ETAPAS).map(k=>[k,{status:'Aprovado'}]))}];e.aulas=[];e.recursos=[{id:'i',tipo:'Instrutores',nome:'Instrutor de teste',unidade:'Cobilândia',categorias:['D'],ativo:true,horarioAlmoco:'12-13'},{id:'v',tipo:'Veículos',nome:'Ônibus de teste',placa:'TST0D01',unidade:'Cobilândia',categoria:'D',ativo:true}];return e;}
 test('locais oficiais nos seis dias, domingo fechado, Tartarugão não é unidade',()=>{
- assert.deepEqual(MATRICULAS,['A','B','D','AB']);for(const d of ['19','20','21','22','23'])assert.equal(localCategoriaD('2026-10-'+d).nome,'KM Cobilândia');
+ assert.deepEqual(MATRICULAS,['A','B','D','AB','AD']);for(const d of ['19','20','21','22','23'])assert.equal(localCategoriaD('2026-10-'+d).nome,'KM Cobilândia');
  const sabado=localCategoriaD('2026-10-24');assert.equal(sabado.nome,LOCAIS_ONIBUS.sabado.nome);assert.equal(sabado.unidadeAdministrativa,'Cobilândia');assert.equal(sabado.latitude,-20.3621362);assert.equal(sabado.longitude,-40.3048018);assert.match(sabado.mapsUrl,/!3d-20\.3621362!4d-40\.3048018/);assert.doesNotMatch(sabado.mapsUrl,/search|Itaperuna/);assert.match(localCategoriaD('2026-10-19').endereco,/Jacinto Admiral, 125/);assert.equal(localCategoriaD('2026-10-25'),null);
 });
 test('cadastro D separado com creditos imediatos, combos não autorizados rejeitados, dados preservados',()=>{
- const e=fixture(),dados={nome:'Aluno Ônibus Teste',cpf:'93541134780',nascimento:'2000-01-01',telefone:'27999999999',email:'d@example.invalid',categoria:'D',quantidadeOnibus:'8',observacoes:'Cadastro de teste'};
+ const e=fixture(),dados={nome:'Aluno Ônibus Teste',cpf:'93541134780',nascimento:'2000-01-01',tipoCnh:'1',dataContrato:'2026-01-10',km:'Vila Velha',telefone:'27999999999',email:'d@example.invalid',categoria:'D',quantidadeOnibus:'8',observacoes:'Cadastro de teste'};
  const n=cadastrarAluno(e,op,dados,'novo',agora);assert.deepEqual(n.alunos.at(-1).aulasAdquiridas,{D:8});assert.deepEqual(Object.fromEntries(Object.entries(n.alunos.at(-1).creditos).map(([k,v])=>[k,v.disponiveis])),n.alunos.at(-1).aulasAdquiridas);assert.deepEqual(n.alunos[0],e.alunos[0]);assert.throws(()=>cadastrarAluno(e,op,{...dados,categoria:'BD'},'err',agora));
 });
 test('cadastro obrigatório de almoço e recursos D por ação explícita, sem edição de existentes',()=>{
@@ -34,7 +34,7 @@ test('cadastro obrigatório de almoço e recursos D por ação explícita, sem e
 });
 test('almoço individual em A/B/D, nenhuma opção implícita para legado',()=>{
  for(const categoria of ['A','B','D'])for(const opcao of ['11-12','12-13']){const i={categorias:[categoria],horarioAlmoco:opcao};assert.equal(!!motivoAlmoco(i,'11:00'),opcao==='11-12');assert.ok(motivoAlmoco(i,'12:00'));assert.equal(!!motivoAlmoco(i,'13:00'),opcao==='12-13');assert.equal(motivoAlmoco(i,'14:00'),'');}
- assert.match(motivoAlmoco({},'13:00'),/não configurado/);assert.equal(motivoAlmoco({},'09:00'),'');
+ assert.match(motivoAlmoco({},'12:00'),/não configurado/);assert.equal(motivoAlmoco({},'13:00'),'');assert.equal(motivoAlmoco({},'09:00'),'');
 });
 test('pares: libera 11 para segundo almoço, 13 para primeiro, sem bloquear unidade inteira',()=>{
  const e=fixture();e.recursos[0].categorias=['B'];e.recursos[1].categoria='B';e.recursos[1].tipoCambio='manual';e.recursos[0].veiculoIds=['v'];e.recursos.push({...e.recursos[0],id:'i2',veiculoIds:['v2'],horarioAlmoco:'11-12'},{...e.recursos[1],id:'v2'});
@@ -51,8 +51,6 @@ test('sábado D integral: reservas 14 a 18, almoço, agenda única e A/B somente
  const recurso={tipo:'Instrutores',nome:'Instrutor Teste',identificacao:'manual',categoria:'D',horarioAlmoco:'11-12',inicio:'07:00',fim:'19:00'};
  assert.equal(cadastrarRecurso({...fixture(),recursos:[]},op,recurso,'novo').recursos.at(-1).disponibilidade[6][0].fim,'19:00');
  assert.equal(cadastrarRecurso(fixture(),op,{...recurso,tipoCambio:'manual',categoria:'B'},'novo').recursos.at(-1).disponibilidade[6][0].fim,'12:00');
- assert.ok(horariosAntecipacao(6,'D').includes('18:00'));assert.ok(!horariosAntecipacao(6,'B').includes('18:00'));
- assert.deepEqual(normalizarDisponibilidadeAntecipacao({6:['18:00']},true,'D')[6],['18:00']);assert.throws(()=>normalizarDisponibilidadeAntecipacao({6:['18:00']},true,'B'));
  for(const horarioAlmoco of ['11-12','12-13']){
   let e=fixture();e.recursos[0].horarioAlmoco=horarioAlmoco;
   for(const hora of ['14:00','15:00','16:00','17:00','18:00']){

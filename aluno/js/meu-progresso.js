@@ -1,5 +1,5 @@
 /* =========================================
-   SIPA — MEU PROGRESSO
+   AgIA — MEU PROGRESSO
    ========================================= */
 
 import { exigirLogin } from "../../shared/js/sessao.js";
@@ -7,6 +7,8 @@ import { sair } from "../../shared/js/services/authService.js";
 import { obterAlunoLogado } from "../../shared/js/services/alunos.service.js";
 import { listarContratacoes }
     from "../../shared/js/services/contratacoes.service.js";
+import { rotuloCategoria } from "../../shared/js/categorias.js";
+import { MARCA } from "../../shared/js/marca.js";
 
 
 
@@ -119,7 +121,7 @@ const progressError =
 function mostrarErro(erro) {
 
     console.error(
-        "SIPA — Erro ao carregar o progresso:",
+        MARCA + " — Erro ao carregar o progresso:",
         erro
     );
 
@@ -136,7 +138,9 @@ function mostrarErro(erro) {
    TEXTOS DA TELA
    ========================================= */
 
-function textoDasCategorias(categorias) {
+// 07/12/2026 (rodada da agIA, G8, #13): com D (valor 3) e o rótulo pelo rotuloCategoria (A, B, D, AB e A+D). Antes, o
+// A+D aparecia como A e o D como "-".
+export function textoDasCategorias(categorias) {
 
     const temA =
         categorias.some(
@@ -148,8 +152,13 @@ function textoDasCategorias(categorias) {
             (categoria) => categoria.valor === 2
         );
 
+    const temD =
+        categorias.some(
+            (categoria) => categoria.valor === 3
+        );
+
     const texto =
-        (temA ? "A" : "") + (temB ? "B" : "");
+        rotuloCategoria((temA ? "A" : "") + (temB ? "B" : "") + (temD ? "D" : ""));
 
     return texto || "-";
 
